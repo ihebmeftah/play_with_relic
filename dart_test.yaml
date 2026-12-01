@@ -1,0 +1,2 @@
+# Test files share one PostgreSQL test database: run them one at a time.
+concurrency: 1

@@ -1,0 +1,9 @@
+# https://dart.dev/tools/private-files
+# Created by `dart pub`
+.dart_tool/
+
+# Claude Code personal overrides
+.claude/settings.local.json
+
+# Local environment (secrets) — commit .env.example instead
+.env

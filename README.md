@@ -1,0 +1,378 @@
+# play_with_relic
+
+A REST API written in Dart with the [Relic](https://docs.dartrelic.dev/) web framework. It is organised as a layered **MVC** application, stores data in **PostgreSQL** through the **drift** ORM, validates input with **acanthis** schemas (Joi/Zod-style), and uses **freezed** for immutable data classes.
+
+It currently exposes one resource, `users`, built so that new resources can copy its pattern file-for-file.
+
+---
+
+## Contents
+
+- [Quick start](#quick-start)
+- [How a request flows](#how-a-request-flows)
+- [Project structure](#project-structure)
+- [Layers in detail](#layers-in-detail)
+- [Middleware](#middleware)
+- [API reference](#api-reference)
+- [Configuration](#configuration)
+- [Database](#database)
+- [Testing](#testing)
+- [Packages used](#packages-used)
+- [Make commands](#make-commands)
+- [Adding a new resource](#adding-a-new-resource)
+- [Claude Code setup](#claude-code-setup)
+
+---
+
+## Quick start
+
+Requirements: Dart SDK **3.13+**, Docker (with Compose).
+
+```bash
+cp .env.example .env    # adjust values if needed
+make db-up              # start PostgreSQL 17 + pgAdmin, waits until healthy
+make gen                # run code generation (drift, freezed, json_serializable)
+make serve              # http://127.0.0.1:8080
+```
+
+Try it:
+
+```bash
+curl http://127.0.0.1:8080/health
+
+curl -X POST http://127.0.0.1:8080/api/v1/users \
+  -H 'content-type: application/json' \
+  -H 'x-api-key: dev-secret' \
+  -d '{"name":"Ada","email":"ada@example.com"}'
+
+curl http://127.0.0.1:8080/api/v1/users
+```
+
+pgAdmin is at <http://localhost:5050>. The server **"play_with_relic (docker)"** is already registered; the password is the `DB_PASSWORD` from `.env` (default `relic`).
+
+If PostgreSQL is not reachable, `make serve` exits immediately with a hint instead of starting a broken server.
+
+---
+
+## How a request flows
+
+```text
+HTTP request
+   │
+   ▼
+┌──────────────────── Global middleware (lib/src/app.dart) ────────────────────┐
+│ logRequests → requestId → cors → errorHandler                                │
+└──────────────────────────────────────────────────────────────────────────────┘
+   │
+   ▼
+Router (routes/)            matches method + path, e.g. POST /api/v1/users
+   │                        route-scoped middleware: apiKeyAuth on /users
+   ▼
+Controller (controllers/)   reads the request, validates input into a DTO
+   │
+   ▼
+Service (services/)         business rules (e.g. "email must be unique")
+   │
+   ▼
+Repository (repositories/)  drift queries, maps table rows ⇄ entities
+   │
+   ▼
+PostgreSQL (models/ = drift tables)
+```
+
+On the way back, the controller turns the returned **entity** into a **response DTO** and wraps it as `{"data": ...}`.
+
+If anything throws on the way, `errorHandler` turns it into a JSON error. For example, `ValidationException` becomes 422, `NotFoundException` 404 and `ConflictException` 409; anything unexpected becomes a 500 and is logged.
+
+---
+
+## Project structure
+
+```text
+play_with_relic/
+├── bin/
+│   └── play_with_relic.dart        # entry point: load config, connect DB, serve, graceful shutdown
+├── lib/
+│   ├── play_with_relic.dart        # public exports (buildApp, AppConfig, AppDatabase, openDatabase)
+│   └── src/
+│       ├── app.dart                # composition root: wires everything + global middleware
+│       ├── config/
+│       │   └── app_config.dart     # AppConfig + DatabaseConfig, loaded from env / .env
+│       ├── routes/                 # URL → controller mapping
+│       │   ├── api_routes.dart     #   builds the router, /api/v1 group, JSON 404 fallback
+│       │   ├── health_routes.dart
+│       │   └── user_routes.dart    #   /users CRUD + auth middleware
+│       ├── controllers/            # HTTP layer (the "C" in MVC)
+│       │   ├── health_controller.dart
+│       │   └── user_controller.dart
+│       ├── services/               # business logic, framework-free
+│       │   └── user_service.dart
+│       ├── repositories/           # data access (interface + drift implementation)
+│       │   └── user_repository.dart
+│       ├── models/                 # drift table definitions (the "M" in MVC)
+│       │   └── users_table.dart
+│       ├── entities/               # pure domain objects (freezed)
+│       │   └── user.dart
+│       ├── dtos/                   # request/response shapes (the "V" for a JSON API)
+│       │   └── user/
+│       │       ├── user_schemas.dart       # acanthis validation schemas
+│       │       ├── create_user_dto.dart
+│       │       ├── update_user_dto.dart
+│       │       └── user_response_dto.dart
+│       ├── database/
+│       │   ├── app_database.dart   # @DriftDatabase: tables, schema version, migrations
+│       │   └── connection.dart     # opens the PostgreSQL connection
+│       ├── middleware/
+│       │   ├── error_handler.dart
+│       │   ├── request_id.dart
+│       │   ├── cors.dart
+│       │   └── api_key_auth.dart
+│       └── core/
+│           ├── exceptions/app_exception.dart   # AppException + 400/401/404/409/422 subclasses
+│           ├── http/json_response.dart         # JsonResponse.ok / created / noContent / error
+│           ├── http/request_extensions.dart    # req.readJsonObject()
+│           ├── http/path_params.dart           # shared typed path params (idParam)
+│           └── validation/validate.dart        # acanthis issues → ValidationException
+├── test/
+│   ├── unit/                       # services, DTO validation, config (no DB)
+│   ├── integration/                # real HTTP server + real PostgreSQL test DB
+│   └── support/                    # test fakes (FakeUserRepository)
+├── docker/
+│   ├── postgres/init/              # creates the test database on first start
+│   └── pgadmin/servers.json        # pre-registers the server in pgAdmin
+├── docker-compose.yml              # postgres + pgadmin
+├── .env.example                    # all config keys (copy to .env)
+├── build.yaml                      # code generation options
+├── dart_test.yaml                  # tests run one file at a time (shared DB)
+├── makefile
+├── CLAUDE.md                       # conventions for Claude Code
+└── .claude/ , .mcp.json            # Claude Code agents, skills, settings, MCP servers
+```
+
+Files ending in `.g.dart` and `.freezed.dart` are **generated**. Never edit them by hand; run `make gen`.
+
+---
+
+## Layers in detail
+
+| Layer | Folder | Responsibility | May import |
+| --- | --- | --- | --- |
+| **Routes** | `routes/` | Map method + path to a controller method; attach route-scoped middleware. Each resource is a `RouterInjectable` class mounted into the `/api/v1` group. | controllers, middleware |
+| **Controllers** | `controllers/` | HTTP only: read params/body, validate into a DTO, call the service, return `JsonResponse`. | services, DTOs, `relic` |
+| **Services** | `services/` | Business rules. Throw `AppException` subclasses. **No Relic, no drift.** | repositories (interface), entities, DTOs |
+| **Repositories** | `repositories/` | Database queries with drift; convert rows to entities; turn Postgres unique violations into `ConflictException`. | models, database, entities |
+| **Models** | `models/` | drift table definitions → generated row classes (`UserRow`) and companions (`UsersCompanion`). | `drift`, `drift_postgres` |
+| **Entities** | `entities/` | Immutable domain objects (`User`) with `copyWith` and value equality. No JSON, no DB. | `freezed_annotation` |
+| **DTOs** | `dtos/` | Request DTOs (validated input) and response DTOs (public JSON shape). | entities, `acanthis` |
+
+Dependencies always point **downward**, so you can replace the database or the web framework without touching business logic.
+
+### Validation (acanthis)
+
+Each resource defines its rules once in a schema file:
+
+```dart
+final createUserSchema = object({
+  'name': string().max(100).refine(onCheck: (v) => v.trim().isNotEmpty, ...).transform((v) => v.trim()),
+  'email': string().email().max(254).toLowerCase(),
+});
+final updateUserSchema = createUserSchema.partial().refine(onCheck: (m) => m.isNotEmpty, ...);
+```
+
+Controllers call `CreateUserDto.validated(json)`. On failure the client gets a 422:
+
+```json
+{
+  "error": {
+    "status": 422,
+    "message": "Validation failed",
+    "details": { "email": "Value must be a valid email address" }
+  }
+}
+```
+
+Unknown fields are stripped, and transformations (trim, lowercase) are applied before the DTO is built.
+
+---
+
+## Middleware
+
+| Middleware | Scope | What it does |
+| --- | --- | --- |
+| `logRequests()` (built into Relic) | global | Logs method, status, path and duration. Disable with `LOG_REQUESTS=false`. |
+| `requestId()` | global | Gives every request an ID (or reuses an incoming `x-request-id`), stores it in the request context (`req.requestId`) and returns it in the `x-request-id` response header. |
+| `cors()` | global | Answers `OPTIONS` preflight requests with 204 and adds `access-control-allow-*` headers. Origin from `CORS_ORIGIN`. |
+| `errorHandler()` | global | Converts exceptions into JSON error responses. |
+| `apiKeyAuth()` | `/api/v1/users` | Requires `x-api-key` on writes (POST/PUT/PATCH/DELETE). Reads are public. |
+
+Global middleware sits on an outer app that forwards everything to the router. Relic only runs `use(...)` middleware for routes that matched, so this is what makes logging, CORS and request IDs also apply to 404 and 405 responses.
+
+---
+
+## API reference
+
+All responses are JSON. Successful payloads are wrapped in `{"data": ...}`; errors in `{"error": {"status", "message", "details?"}}`.
+
+| Method | Path | Auth | Success | Errors |
+| --- | --- | --- | --- | --- |
+| GET | `/health` | – | 200 `{status, database, uptimeSeconds}` | 503 if the DB is down |
+| GET | `/api/v1/users` | – | 200 list | |
+| GET | `/api/v1/users/:id` | – | 200 | 400 non-numeric id, 404 |
+| POST | `/api/v1/users` | `x-api-key` | 201 | 400 bad JSON, 401, 409 duplicate email, 422 |
+| PUT / PATCH | `/api/v1/users/:id` | `x-api-key` | 200 (partial update) | 400, 401, 404, 409, 422 |
+| DELETE | `/api/v1/users/:id` | `x-api-key` | 204 | 401, 404 |
+
+Unknown routes return a JSON 404. A wrong method on a known route returns 405 with an `allow` header.
+
+User object:
+
+```json
+{ "id": 1, "name": "Ada", "email": "ada@example.com",
+  "createdAt": "2026-12-01T22:05:30.010418Z", "updatedAt": null }
+```
+
+---
+
+## Configuration
+
+Settings are read by `AppConfig.load()` in this order, highest priority first:
+
+1. real environment variables (`PORT=9000 make serve`)
+2. the `.env` file
+3. defaults in `app_config.dart`
+
+Invalid values (such as `PORT=abc`) stop startup with a clear error. `docker-compose.yml` reads the same `.env`.
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `HOST` / `PORT` | `127.0.0.1` / `8080` | HTTP bind address |
+| `API_KEY` | `dev-secret` | Value required in `x-api-key` for writes |
+| `CORS_ORIGIN` | `*` | Allowed CORS origin |
+| `LOG_REQUESTS` | `true` | Request logging |
+| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | PostgreSQL server |
+| `DB_NAME` | `relic_app` | Main database |
+| `DB_TEST_NAME` | `relic_app_test` | Database used by integration tests |
+| `DB_USER` / `DB_PASSWORD` | `relic` / `relic` | Credentials |
+| `DB_SSL` | `false` | Require SSL |
+| `DB_LOG_SQL` | `false` | Print every SQL statement |
+| `PGADMIN_PORT` / `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` | `5050` / `admin@example.com` / `admin` | pgAdmin container |
+
+`.env` is gitignored; `.env.example` is the committed template. When you add a key, add it to both and to `AppConfig._fromLookup`.
+
+---
+
+## Database
+
+- **Engine:** PostgreSQL 17 (Docker), managed through **drift**.
+- **Schema:** tables are Dart classes in `models/`, registered in `@DriftDatabase(tables: [...])`. On an empty database, drift creates them on the first connection.
+- **Timestamps** use native `timestamp with time zone` (`PgTypes.timestampWithTimezone` with a `now()` default). Don't use drift's plain `dateTime()` with `currentDateAndTime`: it generates SQLite-only SQL.
+- **Schema changes:**
+  1. Edit or add the table.
+  2. Bump `schemaVersion` in `app_database.dart`.
+  3. Add a step in `onUpgrade`.
+  4. Run `make gen`.
+
+  During early development, `make db-reset` (which deletes all data) is the quick alternative.
+- **Connection:** a single connection with sequential queries, which is safe with drift_postgres transactions.
+
+---
+
+## Testing
+
+```bash
+make db-up       # integration tests need PostgreSQL
+make test        # all tests
+make test-unit   # unit tests only, no database needed
+```
+
+- **Unit tests** (`test/unit/`) cover services with an in-memory `FakeUserRepository`, DTO validation and config loading.
+- **Integration tests** (`test/integration/`) start the real server on a random port, connect to the `relic_app_test` database, clear tables before each test and call the API over HTTP. They cover the CRUD flow, 401/404/409/422/400, CORS, request IDs and `/health`.
+- Test files run one at a time (`dart_test.yaml`) because they share the test database.
+
+---
+
+## Packages used
+
+### Runtime
+
+| Package | Version | Why |
+| --- | --- | --- |
+| [relic](https://pub.dev/packages/relic) | ^2.0.1 | Web framework: routing, middleware, requests/responses, server |
+| [drift](https://pub.dev/packages/drift) | ^2.35.4 | ORM: typed queries, table definitions, migrations |
+| [drift_postgres](https://pub.dev/packages/drift_postgres) | ^1.3.1 | PostgreSQL backend for drift (`PgDatabase`, `PgTypes`) |
+| [postgres](https://pub.dev/packages/postgres) | ^3.7.0 | PostgreSQL driver used by drift_postgres (endpoint, SSL, error codes) |
+| [freezed_annotation](https://pub.dev/packages/freezed_annotation) | ^3.1.0 | Annotations for immutable data classes |
+| [json_annotation](https://pub.dev/packages/json_annotation) | ^4.12.0 | Annotations for JSON (de)serialization |
+| [acanthis](https://pub.dev/packages/acanthis) | ^2.0.0 | Schema validation (Joi/Zod-style) for request bodies |
+| [dotenv](https://pub.dev/packages/dotenv) | ^4.2.0 | Loads `.env` files |
+
+### Development
+
+| Package | Version | Why |
+| --- | --- | --- |
+| [build_runner](https://pub.dev/packages/build_runner) | ^2.17.1 | Runs code generators (`make gen`) |
+| [drift_dev](https://pub.dev/packages/drift_dev) | ^2.35.3 | Generates drift database/table code |
+| [freezed](https://pub.dev/packages/freezed) | ^4.0.3 | Generates `copyWith`, equality, `toString` |
+| [json_serializable](https://pub.dev/packages/json_serializable) | ^6.15.2 | Generates `fromJson` / `toJson` |
+| [test](https://pub.dev/packages/test) | ^1.25.6 | Test runner |
+| [lints](https://pub.dev/packages/lints) | ^6.0.0 | Recommended Dart lint rules |
+
+### Infrastructure (Docker)
+
+| Image | Purpose |
+| --- | --- |
+| `postgres:17-alpine` | Database (+ creates the test DB on first start) |
+| `dpage/pgadmin4:9` | Web UI for the database at <http://localhost:5050> |
+
+---
+
+## Make commands
+
+| Command | What it does |
+| --- | --- |
+| `make serve` | Run the server |
+| `make dev` | Run with hot reload (`--enable-vm-service`) |
+| `make gen` / `make watch` | Code generation once / on every change |
+| `make test` / `make test-unit` | All tests / unit tests only |
+| `make analyze` / `make format` | Static analysis / formatting |
+| `make check` | gen + format + analyze + test |
+| `make db-up` / `make db-down` | Start / stop Postgres + pgAdmin (data kept) |
+| `make db-reset` | Stop and **delete all database data** |
+| `make db-psql` | Open a `psql` shell in the container |
+| `make db-logs` | Follow Postgres logs |
+
+---
+
+## Adding a new resource
+
+Mirror the `users` files. For a resource `product`:
+
+1. `models/products_table.dart`: drift table; register it in `AppDatabase`.
+2. `entities/product.dart`: freezed entity.
+3. `dtos/product/`: schemas + create/update/response DTOs.
+4. `make gen`.
+5. `repositories/product_repository.dart`: interface + drift implementation.
+6. `services/product_service.dart`: business rules.
+7. `controllers/product_controller.dart`: `index`, `show`, `store`, `update`, `destroy`.
+8. `routes/product_routes.dart`: inject it into the `/api/v1` group in `api_routes.dart`.
+9. Wire repository → service → controller in `app.dart`.
+10. Add unit and integration tests.
+
+With Claude Code you can run `/new-resource product` to do all of this.
+
+---
+
+## Claude Code setup
+
+The repo ships with configuration for [Claude Code](https://claude.com/claude-code):
+
+| File | Purpose |
+| --- | --- |
+| `CLAUDE.md` | Architecture rules, conventions and known pitfalls (Relic, drift/Postgres) |
+| `.mcp.json` | Dart MCP server (`dart mcp-server`): analyze, format, run tests, search pub.dev |
+| `.claude/settings.json` | Allowed commands, and a hook that runs `dart format` on every edited `.dart` file |
+| `.claude/skills/new-resource` | Scaffold a full CRUD resource across all layers |
+| `.claude/skills/new-middleware` | Create and register a middleware |
+| `.claude/skills/relic-api` | Verified Relic 2.0 API reference |
+| `.claude/agents/relic-architect` | Reviews code for layering and Relic/drift mistakes (read-only) |
+| `.claude/agents/api-tester` | Writes and runs unit + integration tests |

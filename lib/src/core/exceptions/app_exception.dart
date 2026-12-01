@@ -1,0 +1,42 @@
+/// Base class for errors that map to an HTTP status code.
+///
+/// Throw these from services/controllers; `errorHandler()` middleware
+/// turns them into JSON error responses.
+class AppException implements Exception {
+  const AppException(this.statusCode, this.message, {this.details});
+
+  final int statusCode;
+  final String message;
+  final Object? details;
+
+  Map<String, Object?> toJson() => {
+    'error': {'status': statusCode, 'message': message, 'details': ?details},
+  };
+
+  @override
+  String toString() => 'AppException($statusCode): $message';
+}
+
+class BadRequestException extends AppException {
+  const BadRequestException(String message, {super.details})
+    : super(400, message);
+}
+
+class ValidationException extends AppException {
+  const ValidationException(Map<String, String> errors)
+    : super(422, 'Validation failed', details: errors);
+}
+
+class UnauthorizedException extends AppException {
+  const UnauthorizedException([String message = 'Unauthorized'])
+    : super(401, message);
+}
+
+class NotFoundException extends AppException {
+  const NotFoundException([String message = 'Resource not found'])
+    : super(404, message);
+}
+
+class ConflictException extends AppException {
+  const ConflictException(String message) : super(409, message);
+}
