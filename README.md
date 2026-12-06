@@ -1,6 +1,6 @@
 # play_with_relic
 
-A REST API written in Dart with the [Relic](https://docs.dartrelic.dev/) web framework. It is organised as a layered **MVC** application, stores data in **PostgreSQL** through the **drift** ORM, validates input with **acanthis** schemas (Joi/Zod-style), and uses **freezed** for immutable data classes.
+A REST API written in Dart with the [Relic](https://docs.dartrelic.dev/) web framework. It is organised as a layered **MVC** application, stores data in **PostgreSQL** through **[`package:orm`](https://github.com/medz/dart-orm)** (6.0.0-beta.12), validates input with **acanthis** schemas (Joi/Zod-style), and uses **freezed** for immutable data classes.
 
 It currently exposes one resource, `users`, built so that new resources can copy its pattern file-for-file.
 
@@ -31,7 +31,7 @@ Requirements: Dart SDK **3.13+**, Docker (with Compose).
 ```bash
 cp .env.example .env    # adjust values if needed
 make db-up              # start PostgreSQL 17 + pgAdmin, waits until healthy
-make gen                # run code generation (drift, freezed, json_serializable)
+make gen                # run code generation (orm client, freezed, json_serializable)
 make serve              # http://127.0.0.1:8080
 ```
 
@@ -74,10 +74,10 @@ Controller (controllers/)   reads the request, validates input into a DTO
 Service (services/)         business rules (e.g. "email must be unique")
    │
    ▼
-Repository (repositories/)  drift queries, maps table rows ⇄ entities
+Repository (repositories/)  orm queries, maps XxxRow ⇄ entities
    │
    ▼
-PostgreSQL (models/ = drift tables)
+PostgreSQL (models/ = orm @Table classes, migrations in database/migrations/)
 ```
 
 On the way back, the controller turns the returned **entity** into a **response DTO** and wraps it as `{"data": ...}`.
@@ -107,10 +107,10 @@ play_with_relic/
 │       │   └── user_controller.dart
 │       ├── services/               # business logic, framework-free
 │       │   └── user_service.dart
-│       ├── repositories/           # data access (interface + drift implementation)
+│       ├── repositories/           # data access (interface + orm implementation)
 │       │   └── user_repository.dart
-│       ├── models/                 # drift table definitions (the "M" in MVC)
-│       │   └── users_table.dart
+│       ├── models/                 # orm @Table row classes (the "M" in MVC)
+│       │   └── models.dart
 │       ├── entities/               # pure domain objects (freezed)
 │       │   └── user.dart
 │       ├── dtos/                   # request/response shapes (the "V" for a JSON API)
@@ -120,8 +120,10 @@ play_with_relic/
 │       │       ├── update_user_dto.dart
 │       │       └── user_response_dto.dart
 │       ├── database/
-│       │   ├── app_database.dart   # @DriftDatabase: tables, schema version, migrations
-│       │   └── connection.dart     # opens the PostgreSQL connection
+│       │   ├── app_database.db.dart        # GENERATED typed client (make gen-orm)
+│       │   ├── app_database.snapshot.dart  # GENERATED schema snapshot
+│       │   ├── connection.dart     # openDatabase (PostgresDriver), migrateDatabase, ping
+│       │   └── migrations/         # reviewed vNNN_*.dart + history.dart
 │       ├── middleware/
 │       │   ├── error_handler.dart
 │       │   ├── request_id.dart
@@ -149,7 +151,7 @@ play_with_relic/
 └── .claude/ , .mcp.json            # Claude Code agents, skills, settings, MCP servers
 ```
 
-Files ending in `.g.dart` and `.freezed.dart` are **generated**. Never edit them by hand; run `make gen`.
+Files ending in `.g.dart`, `.freezed.dart`, `.db.dart` and `.snapshot.dart` are **generated**. Never edit them by hand; run `make gen`.
 
 ---
 
@@ -159,9 +161,9 @@ Files ending in `.g.dart` and `.freezed.dart` are **generated**. Never edit them
 | --- | --- | --- | --- |
 | **Routes** | `routes/` | Map method + path to a controller method; attach route-scoped middleware. Each resource is a `RouterInjectable` class mounted into the `/api/v1` group. | controllers, middleware |
 | **Controllers** | `controllers/` | HTTP only: read params/body, validate into a DTO, call the service, return `JsonResponse`. | services, DTOs, `relic` |
-| **Services** | `services/` | Business rules. Throw `AppException` subclasses. **No Relic, no drift.** | repositories (interface), entities, DTOs |
-| **Repositories** | `repositories/` | Database queries with drift; convert rows to entities; turn Postgres unique violations into `ConflictException`. | models, database, entities |
-| **Models** | `models/` | drift table definitions → generated row classes (`UserRow`) and companions (`UsersCompanion`). | `drift`, `drift_postgres` |
+| **Services** | `services/` | Business rules. Throw `AppException` subclasses. **No Relic, no orm.** | repositories (interface), entities, DTOs |
+| **Repositories** | `repositories/` | Database queries with the generated orm client; convert rows to entities; turn Postgres unique violations into `ConflictException`. | models, database, entities |
+| **Models** | `models/` | `@Table` row classes (`UserRow`) — input of the orm generator. | `package:orm/schema.dart` |
 | **Entities** | `entities/` | Immutable domain objects (`User`) with `copyWith` and value equality. No JSON, no DB. | `freezed_annotation` |
 | **DTOs** | `dtos/` | Request DTOs (validated input) and response DTOs (public JSON shape). | entities, `acanthis` |
 
@@ -263,17 +265,18 @@ Invalid values (such as `PORT=abc`) stop startup with a clear error. `docker-com
 
 ## Database
 
-- **Engine:** PostgreSQL 17 (Docker), managed through **drift**.
-- **Schema:** tables are Dart classes in `models/`, registered in `@DriftDatabase(tables: [...])`. On an empty database, drift creates them on the first connection.
-- **Timestamps** use native `timestamp with time zone` (`PgTypes.timestampWithTimezone` with a `now()` default). Don't use drift's plain `dateTime()` with `currentDateAndTime`: it generates SQLite-only SQL.
+- **Engine:** PostgreSQL 17 (Docker), accessed through [`package:orm`](https://github.com/medz/dart-orm) `6.0.0-beta.12` (pre-release: pin the version, regenerate after upgrading).
+- **Schema:** `@Table` classes in `models/models.dart`. `make gen-orm` generates the typed client `AppDatabase` (`db.users.create/get/update/delete/where/orderBy/all`).
+- **Migrations** are reviewed Dart files in `database/migrations/`, listed in `history.dart`. The server (and the integration tests) apply pending ones at startup with `migrateDatabase(db)`; the ORM tracks them in the `_orm_migrations` table.
+- **Timestamps:** `DateTime` columns are `TIMESTAMPTZ`. The ORM has no `now()` default, so the repository sets `createdAt`.
 - **Schema changes:**
-  1. Edit or add the table.
-  2. Bump `schemaVersion` in `app_database.dart`.
-  3. Add a step in `onUpgrade`.
-  4. Run `make gen`.
+  1. Edit `models/models.dart`.
+  2. `make gen-orm`.
+  3. `make migration-draft V=2 NAME=add_avatar FROM=v001_initial`, then review the SQL.
+  4. Append the migration to `migrations/history.dart`. Never edit an applied migration.
 
-  During early development, `make db-reset` (which deletes all data) is the quick alternative.
-- **Connection:** a single connection with sequential queries, which is safe with drift_postgres transactions.
+  A database with tables the ORM did not create (e.g. from the old drift version) fails the catalog check: run `make db-reset` (which deletes all data).
+- **Connection:** `PostgresDriver` with a connection pool; transactions via `db.transaction((tx) async { ... })`.
 
 ---
 
@@ -298,9 +301,7 @@ make test-unit   # unit tests only, no database needed
 | Package | Version | Why |
 | --- | --- | --- |
 | [relic](https://pub.dev/packages/relic) | ^2.0.1 | Web framework: routing, middleware, requests/responses, server |
-| [drift](https://pub.dev/packages/drift) | ^2.35.4 | ORM: typed queries, table definitions, migrations |
-| [drift_postgres](https://pub.dev/packages/drift_postgres) | ^1.3.1 | PostgreSQL backend for drift (`PgDatabase`, `PgTypes`) |
-| [postgres](https://pub.dev/packages/postgres) | ^3.7.0 | PostgreSQL driver used by drift_postgres (endpoint, SSL, error codes) |
+| [orm](https://github.com/medz/dart-orm) | 6.0.0-beta.12 | ORM: model annotations, generated typed client, PostgreSQL driver, migrations (CLI `dart run orm`) |
 | [freezed_annotation](https://pub.dev/packages/freezed_annotation) | ^3.1.0 | Annotations for immutable data classes |
 | [json_annotation](https://pub.dev/packages/json_annotation) | ^4.12.0 | Annotations for JSON (de)serialization |
 | [acanthis](https://pub.dev/packages/acanthis) | ^2.0.0 | Schema validation (Joi/Zod-style) for request bodies |
@@ -311,7 +312,6 @@ make test-unit   # unit tests only, no database needed
 | Package | Version | Why |
 | --- | --- | --- |
 | [build_runner](https://pub.dev/packages/build_runner) | ^2.17.1 | Runs code generators (`make gen`) |
-| [drift_dev](https://pub.dev/packages/drift_dev) | ^2.35.3 | Generates drift database/table code |
 | [freezed](https://pub.dev/packages/freezed) | ^4.0.3 | Generates `copyWith`, equality, `toString` |
 | [json_serializable](https://pub.dev/packages/json_serializable) | ^6.15.2 | Generates `fromJson` / `toJson` |
 | [test](https://pub.dev/packages/test) | ^1.25.6 | Test runner |
@@ -332,7 +332,9 @@ make test-unit   # unit tests only, no database needed
 | --- | --- |
 | `make serve` | Run the server |
 | `make dev` | Run with hot reload (`--enable-vm-service`) |
-| `make gen` / `make watch` | Code generation once / on every change |
+| `make gen` / `make watch` | Code generation (orm + freezed) once / freezed on every change |
+| `make gen-orm` | Regenerate the orm client from `models/models.dart` |
+| `make migration-draft V=N NAME=x FROM=vNNN_y` | Draft the next migration |
 | `make test` / `make test-unit` | All tests / unit tests only |
 | `make analyze` / `make format` | Static analysis / formatting |
 | `make check` | gen + format + analyze + test |
@@ -347,11 +349,11 @@ make test-unit   # unit tests only, no database needed
 
 Mirror the `users` files. For a resource `product`:
 
-1. `models/products_table.dart`: drift table; register it in `AppDatabase`.
+1. `models/models.dart`: add a `@Table('products') ProductRow`; `make gen-orm`; draft + register a migration.
 2. `entities/product.dart`: freezed entity.
 3. `dtos/product/`: schemas + create/update/response DTOs.
 4. `make gen`.
-5. `repositories/product_repository.dart`: interface + drift implementation.
+5. `repositories/product_repository.dart`: interface + orm implementation.
 6. `services/product_service.dart`: business rules.
 7. `controllers/product_controller.dart`: `index`, `show`, `store`, `update`, `destroy`.
 8. `routes/product_routes.dart`: inject it into the `/api/v1` group in `api_routes.dart`.
@@ -368,11 +370,12 @@ The repo ships with configuration for [Claude Code](https://claude.com/claude-co
 
 | File | Purpose |
 | --- | --- |
-| `CLAUDE.md` | Architecture rules, conventions and known pitfalls (Relic, drift/Postgres) |
+| `endpoint.md` | Reference of every developed HTTP endpoint |
+| `CLAUDE.md` | Architecture rules, conventions and known pitfalls (Relic, orm/Postgres) |
 | `.mcp.json` | Dart MCP server (`dart mcp-server`): analyze, format, run tests, search pub.dev |
 | `.claude/settings.json` | Allowed commands, and a hook that runs `dart format` on every edited `.dart` file |
 | `.claude/skills/new-resource` | Scaffold a full CRUD resource across all layers |
 | `.claude/skills/new-middleware` | Create and register a middleware |
 | `.claude/skills/relic-api` | Verified Relic 2.0 API reference |
-| `.claude/agents/relic-architect` | Reviews code for layering and Relic/drift mistakes (read-only) |
+| `.claude/agents/relic-architect` | Reviews code for layering and Relic/orm mistakes (read-only) |
 | `.claude/agents/api-tester` | Writes and runs unit + integration tests |

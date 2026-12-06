@@ -16,6 +16,7 @@ Future<void> main() async {
     await database.close();
     exit(1);
   }
+  await migrateDatabase(database);
 
   final app = buildApp(config, database: database);
   final server = await app.serve(

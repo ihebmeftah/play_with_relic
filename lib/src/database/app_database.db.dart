@@ -1,0 +1,343 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND.
+// Regenerate with dart run bin/orm.dart generate.
+
+import 'package:orm/database.dart';
+import 'package:orm/migration.dart' show freezeSnapshot;
+import 'package:orm/query.dart';
+import 'package:orm/schema.dart';
+
+import "../models/models.dart" as models show UserRow;
+
+const _absent = Object();
+bool _provided(Object? value) => !identical(value, _absent);
+
+Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
+  freezeSnapshot(
+    SchemaSnapshot(engine: driver.engine, tables: const [_usersDefinition]),
+  );
+  return openDatabase(driver, observer: onEvent);
+}
+
+/// Owns the supplied driver. Close it after completing all database work.
+///
+/// Validates every model against the driver's engine before taking ownership.
+/// If construction fails, the caller retains the driver; no SQL is executed.
+final class AppDatabase {
+  AppDatabase(Driver driver, {DatabaseObserver? onEvent})
+    : _database = _openDatabase(driver, onEvent: onEvent);
+  final Database _database;
+
+  /// The owned runtime for migrations and raw database operations.
+  ///
+  /// This shares the supplied driver and lifecycle with the generated client.
+  /// Close the generated client after all work; do not wrap its driver again.
+  Database get database => _database;
+
+  /// Raw execution and generated tables in the database's root scope.
+  late final AppSession session = AppSession._(_database.session);
+
+  /// Typed access to users.
+  UserRowTable get users => session.users;
+
+  /// Commits successful work and rolls back callback or SQL failures.
+  ///
+  /// A caught SQL failure still rolls back. The callback scope expires on return.
+  Future<T> transaction<T>(
+    Future<T> Function(AppSession session) action, {
+    Isolation isolation = Isolation.serializable,
+    bool readOnly = false,
+  }) => _database.transaction(
+    (session) => action(AppSession._(session)),
+    isolation: isolation,
+    readOnly: readOnly,
+  );
+
+  /// Waits for active work and releases the owned driver.
+  Future<void> close() => _database.close();
+}
+
+/// Generated tables share one explicit raw execution scope.
+final class AppSession implements Session {
+  AppSession._(this._session);
+  final Session _session;
+
+  /// Typed access to users in this scope.
+  late final UserRowTable users = UserRowTable._(
+    TableQuery<models.UserRow>(_session, _usersDefinition, _decodeUserRow),
+  );
+  @override
+  Engine get engine => _session.engine;
+  @override
+  String get schema => _session.schema;
+  @override
+  Capabilities get capabilities => _session.capabilities;
+  @override
+  bool get inTransaction => _session.inTransaction;
+  @override
+  Future<QueryResult> run(String sql, {List<Object?> parameters = const []}) =>
+      _session.run(sql, parameters: parameters);
+}
+
+const _usersDefinition = TableDefinition("users", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "name",
+    field: "name",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "email",
+    field: "email",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: true,
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "updated_at",
+    field: "updatedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
+  id: decodeValue<int>(row[0]),
+  name: decodeValue<String>(row[1]),
+  email: decodeValue<String>(row[2]),
+  createdAt: decodeValue<DateTime>(row[3]),
+  updatedAt: row[4] == null ? null : decodeValue<DateTime>(row[4]),
+);
+
+/// An immutable query over the users table.
+final class UserRowTable {
+  UserRowTable._(this._query);
+  final TableQuery<models.UserRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  UserRowCreate get create => _UserRowCreate(_query);
+
+  /// Creates one row, or returns null on a conflict with the selected unique field.
+  ///
+  /// The conflict value must be supplied and non-null. Other constraint errors
+  /// propagate. Query filters, ordering and pagination are rejected.
+  UserRowCreateIfAbsent get createIfAbsent => _UserRowCreateIfAbsent(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  UserRowUpdate get update => _UserRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.UserRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.UserRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.UserRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  UserRowTable where({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String>? email,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => UserRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "name": ?name,
+      "email": ?email,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  UserRowTable whereAny({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String>? email,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => UserRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "name": ?name,
+      "email": ?email,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  UserRowTable orderBy({
+    Direction? id,
+    Direction? name,
+    Direction? email,
+    Direction? createdAt,
+    Direction? updatedAt,
+  }) => UserRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "name": ?name,
+      "email": ?email,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  UserRowTable limit(int count) => UserRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  UserRowTable offset(int count) => UserRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.UserRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "users.",
+    );
+  }
+}
+
+/// Typed creation arguments for users.
+abstract interface class UserRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.UserRow> call({
+    required String name,
+    required String email,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _UserRowCreate implements UserRowCreate {
+  _UserRowCreate(this._query);
+  final TableQuery<models.UserRow> _query;
+  @override
+  Future<models.UserRow> call({
+    Object? name = _absent,
+    Object? email = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.insert({
+    if (_provided(name)) "name": name,
+    if (_provided(email)) "email": email,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+/// Typed partial update arguments for users.
+abstract interface class UserRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.UserRow?> call(
+    int key, {
+    String name,
+    String email,
+    DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _UserRowUpdate implements UserRowUpdate {
+  _UserRowUpdate(this._query);
+  final TableQuery<models.UserRow> _query;
+  @override
+  Future<models.UserRow?> call(
+    int key, {
+    Object? name = _absent,
+    Object? email = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(name)) "name": name,
+    if (_provided(email)) "email": email,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+/// Single-column unique constraints that can prevent creation of users.
+final class UserRowUnique {
+  const UserRowUnique._(this._field);
+  final String _field;
+
+  /// Conflict target: email.
+  static const email = UserRowUnique._("email");
+}
+
+/// Typed creation arguments with an explicit unique conflict target.
+abstract interface class UserRowCreateIfAbsent {
+  /// Returns the inserted row, or null for a conflict with the selected target.
+  /// The target value must be supplied and non-null; other SQL failures propagate.
+  Future<models.UserRow?> call(
+    UserRowUnique target, {
+    required String name,
+    required String email,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
+  _UserRowCreateIfAbsent(this._query);
+  final TableQuery<models.UserRow> _query;
+  @override
+  Future<models.UserRow?> call(
+    UserRowUnique target, {
+    Object? name = _absent,
+    Object? email = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.insertIfAbsent({
+    if (_provided(name)) "name": name,
+    if (_provided(email)) "email": email,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  }, conflictField: target._field);
+}

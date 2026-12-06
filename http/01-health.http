@@ -1,0 +1,5 @@
+# Health check — 200 {"status":"ok","database":"up"}, 503 if Postgres is down.
+
+
+### Health check (200)
+GET http://127.0.0.1:8080/health

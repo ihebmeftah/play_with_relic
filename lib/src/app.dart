@@ -3,7 +3,7 @@ import 'package:relic/relic.dart';
 import 'config/app_config.dart';
 import 'controllers/health_controller.dart';
 import 'controllers/user_controller.dart';
-import 'database/app_database.dart';
+import 'database/connection.dart';
 import 'middleware/cors.dart';
 import 'middleware/error_handler.dart';
 import 'middleware/request_id.dart';
@@ -18,7 +18,7 @@ import 'services/user_service.dart';
 /// so it also runs for 404/405 responses (Relic skips `use` middleware for
 /// unmatched routes).
 RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
-  final userService = UserService(DriftUserRepository(database));
+  final userService = UserService(OrmUserRepository(database));
 
   final router = buildRouter(
     config: config,

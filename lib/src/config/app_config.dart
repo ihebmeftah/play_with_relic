@@ -102,7 +102,7 @@ class DatabaseConfig {
   final String password;
   final bool ssl;
 
-  /// Log every SQL statement drift sends.
+  /// Log every SQL statement the ORM sends.
   final bool logStatements;
 
   /// Same server/credentials, pointed at the test database.

@@ -24,10 +24,11 @@ void main() {
         '${dbConfig.host}:${dbConfig.port}. Run `make db-up` first.',
       );
     }
+    await migrateDatabase(database);
   });
 
   setUp(() async {
-    await database.delete(database.users).go();
+    await database.session.run('TRUNCATE users RESTART IDENTITY');
     app = buildApp(
       const AppConfig(apiKey: _apiKey, logRequests: false),
       database: database,

@@ -1,0 +1,68 @@
+# Users — invalid input. Each request is independent.
+
+@apiKey = dev-secret
+
+### Missing name + invalid email (422) — details per field
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "email": "not-an-email"
+}
+
+### Blank name (422)
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": "   ",
+  "email": "blank-{{$guid}}@test.io"
+}
+
+### Wrong types (422)
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": 123,
+  "email": true
+}
+
+### Name longer than 100 chars (422)
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{
+  "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "email": "long-{{$guid}}@test.io"
+}
+
+### Empty body (400) "Request body is empty"
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+### Invalid JSON (400) "Request body is not valid JSON"
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{"name": "Ada",
+
+### Body is an array (400) "Request body must be a JSON object"
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+[1, 2, 3]
+
+### Patch with empty object (422) "Provide at least one of: name, email"
+PATCH http://127.0.0.1:8080/api/v1/users/1
+Content-Type: application/json
+x-api-key: {{apiKey}}
+
+{}
