@@ -574,7 +574,7 @@ RelicRouter buildRouter({
 }
 ```
 
-`auth` makes POST/PUT/PATCH/DELETE require `x-api-key`; GET stays public. Drop `auth:` to make the whole resource public.
+`auth` makes POST/PUT/PATCH/DELETE require `x-api-key`; GET stays public. Drop `auth:` to make the whole resource public. For other middleware on a resource (rate limit, JSON-only, ...) see [adding-middleware.md](adding-middleware.md).
 
 ## 15. Wire it up: `lib/src/app.dart`
 

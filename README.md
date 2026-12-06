@@ -372,6 +372,7 @@ The repo ships with configuration for [Claude Code](https://claude.com/claude-co
 | --- | --- |
 | `endpoint.md` | Reference of every developed HTTP endpoint |
 | `docs/adding-a-feature.md` | Step-by-step, file-by-file guide to add a new resource |
+| `docs/adding-middleware.md` | How to write, register (global / group / single route) and test middleware, with 5 examples |
 | `CLAUDE.md` | Architecture rules, conventions and known pitfalls (Relic, orm/Postgres) |
 | `.mcp.json` | Dart MCP server (`dart mcp-server`): analyze, format, run tests, search pub.dev |
 | `.claude/settings.json` | Allowed commands, and a hook that runs `dart format` on every edited `.dart` file |
