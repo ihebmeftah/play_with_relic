@@ -12,7 +12,7 @@ This guide uses five real examples besides auth. All the code was compiled and t
 | Rate limit (429) | `middleware/rate_limit.dart` | before, with state | one single route |
 | Locale (`req.locale`) | `middleware/locale.dart` | passes data to handlers | global |
 
-Already in the project: `request_id.dart`, `cors.dart`, `error_handler.dart`, `api_key_auth.dart`.
+Already in the project: `request_logger.dart` (pretty access log, a complete real-world example of an after middleware), `request_id.dart`, `cors.dart`, `error_handler.dart`, `api_key_auth.dart`.
 
 ---
 
@@ -59,7 +59,7 @@ There are three places, from widest to narrowest scope.
 ```dart
   // Order: first `use` registered on the same path is outermost.
   final app = RelicApp();
-  if (config.logRequests) app.use('/', logRequests());
+  if (config.logRequests) app.use('/', requestLogger());
   app
     ..use('/', responseTime())
     ..use('/', requestId())
@@ -108,7 +108,7 @@ router.post('/', rateLimit(maxRequests: 30)(_controller.store));
 Request flow with the setup in this guide:
 
 ```text
-request → responseTime → requestId → securityHeaders → cors → locale → errorHandler
+request → requestLogger → responseTime → requestId → securityHeaders → cors → locale → errorHandler
         → [router] → apiKeyAuth → requireJson → rateLimit (POST only) → controller
 ```
 

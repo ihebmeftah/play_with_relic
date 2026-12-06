@@ -7,6 +7,7 @@ import 'database/connection.dart';
 import 'middleware/cors.dart';
 import 'middleware/error_handler.dart';
 import 'middleware/request_id.dart';
+import 'middleware/request_logger.dart';
 import 'repositories/user_repository.dart';
 import 'routes/api_routes.dart';
 import 'services/user_service.dart';
@@ -28,7 +29,7 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
 
   // Order: first `use` registered on the same path is outermost.
   final app = RelicApp();
-  if (config.logRequests) app.use('/', logRequests());
+  if (config.logRequests) app.use('/', requestLogger());
   app
     ..use('/', requestId())
     ..use('/', cors(origin: config.corsOrigin))

@@ -61,7 +61,7 @@ HTTP request
    │
    ▼
 ┌──────────────────── Global middleware (lib/src/app.dart) ────────────────────┐
-│ logRequests → requestId → cors → errorHandler                                │
+│ requestLogger → requestId → cors → errorHandler                              │
 └──────────────────────────────────────────────────────────────────────────────┘
    │
    ▼
@@ -201,13 +201,24 @@ Unknown fields are stripped, and transformations (trim, lowercase) are applied b
 
 | Middleware | Scope | What it does |
 | --- | --- | --- |
-| `logRequests()` (built into Relic) | global | Logs method, status, path and duration. Disable with `LOG_REQUESTS=false`. |
+| `requestLogger()` | global | One aligned, colored line per request: time, method, status + reason, duration, path, request ID (see below). Disable with `LOG_REQUESTS=false`. |
 | `requestId()` | global | Gives every request an ID (or reuses an incoming `x-request-id`), stores it in the request context (`req.requestId`) and returns it in the `x-request-id` response header. |
 | `cors()` | global | Answers `OPTIONS` preflight requests with 204 and adds `access-control-allow-*` headers. Origin from `CORS_ORIGIN`. |
 | `errorHandler()` | global | Converts exceptions into JSON error responses. |
 | `apiKeyAuth()` | `/api/v1/users` | Requires `x-api-key` on writes (POST/PUT/PATCH/DELETE). Reads are public. |
 
 Global middleware sits on an outer app that forwards everything to the router. Relic only runs `use(...)` middleware for routes that matched, so this is what makes logging, CORS and request IDs also apply to 404 and 405 responses.
+
+### Request log format
+
+```text
+19:22:39.970  POST     201 Created           25.0ms  /api/v1/users                 0ccfefd6893923ee
+19:22:40.030  POST     401 Unauthorized       739µs  /api/v1/users                 24661c2cd422d9b9
+19:22:40.043  POST     422 Unprocessable      4.2ms  /api/v1/users                 988df515b72699b9
+19:22:40.074  GET      404 Not Found          2.1ms  /api/v1/users/6               d0697ec0bb1edfbe
+```
+
+In a terminal the method is colored by verb (GET green, POST blue, PUT/PATCH cyan, DELETE red) and the status by class (2xx green, 3xx cyan, 4xx yellow, 5xx red). Durations over 500 ms are yellow, and over 1 s red. Colors turn off automatically when the output isn't a terminal; set `NO_COLOR=1` to force plain text. The last column is the `x-request-id`, so you can match a log line to a client report.
 
 ---
 
@@ -250,7 +261,7 @@ Invalid values (such as `PORT=abc`) stop startup with a clear error. `docker-com
 | `HOST` / `PORT` | `127.0.0.1` / `8080` | HTTP bind address |
 | `API_KEY` | `dev-secret` | Value required in `x-api-key` for writes |
 | `CORS_ORIGIN` | `*` | Allowed CORS origin |
-| `LOG_REQUESTS` | `true` | Request logging |
+| `LOG_REQUESTS` | `true` | Pretty request logging (`requestLogger()`); `NO_COLOR=1` disables colors |
 | `DB_HOST` / `DB_PORT` | `localhost` / `5432` | PostgreSQL server |
 | `DB_NAME` | `relic_app` | Main database |
 | `DB_TEST_NAME` | `relic_app_test` | Database used by integration tests |
