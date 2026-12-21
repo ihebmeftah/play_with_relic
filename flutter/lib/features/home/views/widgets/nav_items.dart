@@ -11,11 +11,17 @@ class NavItem {
   final String? path;
 
   bool get available => path != null;
+
+  /// Whether [location] is this page or one of its sub-pages
+  /// (`/projects/7` selects Projects).
+  bool matches(String location) =>
+      path != null &&
+      (location == path || (path != '/' && location.startsWith('$path/')));
 }
 
 const mainNavItems = <NavItem>[
   NavItem(label: 'Dashboard', icon: LucideIcons.layoutDashboard, path: '/'),
-  NavItem(label: 'My tasks', icon: LucideIcons.squareCheckBig),
+  NavItem(label: 'Tasks', icon: LucideIcons.squareCheckBig, path: '/tasks'),
   NavItem(label: 'Projects', icon: LucideIcons.folderKanban, path: '/projects'),
   NavItem(label: 'Calendar', icon: LucideIcons.calendarDays),
   NavItem(label: 'Inbox', icon: LucideIcons.inbox),

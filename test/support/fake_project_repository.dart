@@ -42,6 +42,11 @@ class FakeProjectRepository implements ProjectRepository {
   Future<Project?> findById(int id) async => _rows[id];
 
   @override
+  Future<List<Project>> findByIds(Iterable<int> ids) async => [
+    for (final id in ids.toSet()) ?_rows[id],
+  ];
+
+  @override
   Future<Project> create(Project project) async {
     final p = project.copyWith(id: _nextId++, createdAt: DateTime.now());
     return _rows[p.id] = p;

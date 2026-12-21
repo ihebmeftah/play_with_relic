@@ -6,7 +6,9 @@ import '../../features/auth/views/register_screen.dart';
 import '../../features/auth/views/splash_screen.dart';
 import '../../features/home/views/home_screen.dart';
 import '../../features/home/views/widgets/app_shell.dart';
+import '../../features/projects/views/project_detail_screen.dart';
 import '../../features/projects/views/projects_screen.dart';
+import '../../features/tasks/views/tasks_screen.dart';
 import '../../features/team/views/team_screen.dart';
 
 part 'routes.g.dart';
@@ -57,7 +59,13 @@ class RegisterRoute extends GoRouteData with $RegisterRoute {
 @TypedShellRoute<AppShellRoute>(
   routes: <TypedRoute<RouteData>>[
     TypedGoRoute<HomeRoute>(path: '/'),
-    TypedGoRoute<ProjectsRoute>(path: '/projects'),
+    TypedGoRoute<TasksRoute>(path: '/tasks'),
+    TypedGoRoute<ProjectsRoute>(
+      path: '/projects',
+      routes: <TypedRoute<RouteData>>[
+        TypedGoRoute<ProjectDetailRoute>(path: ':id'),
+      ],
+    ),
     TypedGoRoute<TeamRoute>(path: '/team'),
   ],
 )
@@ -84,6 +92,26 @@ class ProjectsRoute extends GoRouteData with $ProjectsRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       fadePage(state, const ProjectsScreen());
+}
+
+/// One project: details + its task board (`/projects/:id`).
+class ProjectDetailRoute extends GoRouteData with $ProjectDetailRoute {
+  const ProjectDetailRoute({required this.id});
+
+  final int id;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, ProjectDetailScreen(projectId: id));
+}
+
+/// Every task (with or without a project) on one board (admins only).
+class TasksRoute extends GoRouteData with $TasksRoute {
+  const TasksRoute();
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, const TasksScreen());
 }
 
 /// Team: users and departments (admins only). [tab] is `users` (default)

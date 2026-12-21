@@ -17,6 +17,10 @@ import 'package:taskflow/features/projects/data/projects_api.dart';
 import 'package:taskflow/features/projects/data/projects_repository.dart';
 import 'package:taskflow/features/projects/models/project.dart';
 import 'package:taskflow/features/projects/models/project_requests.dart';
+import 'package:taskflow/features/tasks/data/tasks_api.dart';
+import 'package:taskflow/features/tasks/data/tasks_repository.dart';
+import 'package:taskflow/features/tasks/models/task.dart';
+import 'package:taskflow/features/tasks/models/task_requests.dart';
 import 'package:taskflow/features/team/data/team_api.dart';
 import 'package:taskflow/features/team/data/team_repository.dart';
 import 'package:taskflow/features/team/models/department.dart';
@@ -376,6 +380,23 @@ class FakeProjectsRepository extends ProjectsRepository {
     );
   });
 
+  @override
+  Future<Project> get(int id) async => _check(() {
+    final p = projects_.where((p) => p.id == id).firstOrNull;
+    if (p == null) {
+      throw const ApiException(
+        kind: ApiErrorKind.notFound,
+        message: 'Project not found',
+        statusCode: 404,
+      );
+    }
+    return p;
+  });
+
+  @override
+  Future<List<Project>> allProjects() async =>
+      _check(() => [...projects_]..sort((a, b) => b.id.compareTo(a.id)));
+
   Project _fromRequest(int id, ProjectRequest r) => Project(
     id: id,
     name: r.name,
@@ -444,4 +465,154 @@ class FakeProjectsApi implements ProjectsApi {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+// ----------------------------------------------------------------- tasks
+
+Task task(
+  int id, {
+  String? title,
+  TaskStatus status = TaskStatus.todo,
+  TaskPriority priority = TaskPriority.medium,
+  DateTime? dueDate,
+  TaskProject? project,
+  TaskAssignee? assignee,
+}) => Task(
+  id: id,
+  title: title ?? 'Task $id',
+  status: status,
+  priority: priority,
+  dueDate: dueDate,
+  project: project,
+  assignee: assignee,
+  createdAt: DateTime.utc(2026, 1, 15),
+);
+
+/// In-memory [TasksRepository] for widget tests: real filtering over
+/// [tasks_] (highest id first, like the API's tie-break).
+class FakeTasksRepository extends TasksRepository {
+  FakeTasksRepository({List<Task>? tasks})
+    : tasks_ = [...?tasks],
+      super(_UnusedTasksApi());
+
+  final List<Task> tasks_;
+
+  /// Thrown by the next call (then cleared).
+  Object? failNext;
+
+  /// Thrown by every `list()` call while set.
+  Object? listError;
+  final created = <TaskRequest>[];
+  final updated = <(int, TaskRequest)>[];
+  final moved = <(int, TaskStatus)>[];
+  final deleted = <int>[];
+  final filters = <TaskFilter>[];
+
+  T _check<T>(T Function() body) {
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
+    }
+    return body();
+  }
+
+  @override
+  Future<List<Task>> list({TaskFilter filter = const TaskFilter()}) async =>
+      _check(() {
+        if (listError case final error?) throw error;
+        filters.add(filter);
+        final search = filter.search?.toLowerCase();
+        return tasks_
+            .where(
+              (t) =>
+                  (filter.projectId != null
+                      ? t.project?.id == filter.projectId
+                      : !filter.withoutProject || t.project == null) &&
+                  (search == null || t.title.toLowerCase().contains(search)),
+            )
+            .toList()
+          ..sort((a, b) => b.id.compareTo(a.id));
+      });
+
+  Task _fromRequest(int id, TaskRequest r) => Task(
+    id: id,
+    title: r.title,
+    description: r.description,
+    status: r.status,
+    priority: r.priority,
+    dueDate: r.dueDate,
+    project: r.projectId == null
+        ? null
+        : TaskProject(id: r.projectId!, name: 'Project ${r.projectId}'),
+    createdAt: DateTime.utc(2026),
+  );
+
+  @override
+  Future<Task> create(TaskRequest request) async => _check(() {
+    created.add(request);
+    final t = _fromRequest(tasks_.length + 100, request);
+    tasks_.add(t);
+    return t;
+  });
+
+  @override
+  Future<Task> update(int id, TaskRequest request) async => _check(() {
+    updated.add((id, request));
+    final t = _fromRequest(id, request);
+    tasks_[tasks_.indexWhere((x) => x.id == id)] = t;
+    return t;
+  });
+
+  @override
+  Future<Task> move(int id, TaskStatus status) async => _check(() {
+    moved.add((id, status));
+    final i = tasks_.indexWhere((x) => x.id == id);
+    return tasks_[i] = tasks_[i].withStatus(status);
+  });
+
+  @override
+  Future<void> delete(int id) async => _check(() {
+    deleted.add(id);
+    tasks_.removeWhere((t) => t.id == id);
+  });
+}
+
+class _UnusedTasksApi implements TasksApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+/// Scriptable [TasksApi] for repository unit tests.
+class FakeTasksApi implements TasksApi {
+  Future<ApiResponse<List<Task>>> Function(Map<String, Object?> query)? onList;
+  Future<ApiResponse<Task>> Function(TaskRequest body)? onCreate;
+  Future<ApiResponse<Task>> Function(int id, Map<String, dynamic> body)?
+  onPatch;
+  Future<void> Function(int id)? onDelete;
+
+  @override
+  Future<ApiResponse<List<Task>>> list({
+    int? projectId,
+    bool? withoutProject,
+    String? search,
+  }) => onList!({
+    'projectId': projectId,
+    'withoutProject': withoutProject,
+    'search': search,
+  });
+
+  @override
+  Future<ApiResponse<Task>> create(TaskRequest body) => onCreate!(body);
+
+  @override
+  Future<ApiResponse<Task>> update(int id, TaskRequest body) =>
+      onPatch!(id, body.toJson());
+
+  @override
+  Future<ApiResponse<Task>> move(int id, TaskMoveRequest body) =>
+      onPatch!(id, body.toJson());
+
+  @override
+  Future<void> delete(int id) => onDelete!(id);
 }

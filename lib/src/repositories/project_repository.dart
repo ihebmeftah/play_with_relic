@@ -26,6 +26,9 @@ abstract interface class ProjectRepository {
   );
   Future<Project?> findById(int id);
 
+  /// The projects with these [ids] (any owner; missing ids are skipped).
+  Future<List<Project>> findByIds(Iterable<int> ids);
+
   /// Inserts [project] (its `id`/`createdAt` are ignored).
   Future<Project> create(Project project);
 
@@ -98,6 +101,14 @@ class OrmProjectRepository implements ProjectRepository {
   @override
   Future<Project?> findById(int id) async =>
       (await _db.projects.get(id))?.toEntity();
+
+  @override
+  Future<List<Project>> findByIds(Iterable<int> ids) async {
+    final unique = ids.toSet().toList();
+    if (unique.isEmpty) return const [];
+    final rows = await _db.projects.where(id: oneOf(unique)).all();
+    return rows.map((r) => r.toEntity()).toList();
+  }
 
   @override
   Future<Project> create(Project p) async {

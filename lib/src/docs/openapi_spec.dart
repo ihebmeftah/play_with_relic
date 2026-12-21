@@ -7,6 +7,7 @@
 library;
 
 part 'openapi_projects.dart';
+part 'openapi_tasks.dart';
 
 const _json = 'application/json';
 
@@ -156,6 +157,12 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     {
       'name': 'Projects',
       'description': 'CRUD on the calling admin\'s projects.',
+    },
+    {
+      'name': 'Tasks',
+      'description':
+          'CRUD on the calling admin\'s tasks, with or without a project. '
+          'Status = board column.',
     },
   ],
   'paths': {
@@ -498,6 +505,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       },
     },
     ..._projectPaths,
+    ..._taskPaths,
   },
   'components': {
     'securitySchemes': {
@@ -510,6 +518,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     },
     'schemas': {
       ..._projectSchemas,
+      ..._taskSchemas,
       'User': {
         'type': 'object',
         'description': 'A row of `users`, owned by one admin.',

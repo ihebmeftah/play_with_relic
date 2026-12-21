@@ -25,6 +25,10 @@ abstract class ProjectsApi {
     @Query('search') String? search,
   });
 
+  /// 404 if missing or another admin's.
+  @GET('/api/v1/projects/{id}')
+  Future<ApiResponse<Project>> get(@Path('id') int id);
+
   /// 422 field errors: name, description, status, priority, startDate,
   /// dueDate (before startDate), departmentId, leadId.
   @POST('/api/v1/projects')

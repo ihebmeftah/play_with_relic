@@ -10,6 +10,7 @@ import 'package:taskflow/core/network/auth_events.dart';
 import 'package:taskflow/features/auth/controllers/session_controller.dart';
 import 'package:taskflow/features/health/controllers/health_controller.dart';
 import 'package:taskflow/features/projects/controllers/projects_controllers.dart';
+import 'package:taskflow/features/tasks/controllers/tasks_controllers.dart';
 import 'package:taskflow/features/team/controllers/team_controllers.dart';
 
 import 'fakes.dart';
@@ -31,6 +32,7 @@ Future<void> pumpApp(
   FakeHealthRepository? health,
   FakeTeamRepository? team,
   FakeProjectsRepository? projects,
+  FakeTasksRepository? tasks,
   Size size = const Size(1440, 900),
 }) async {
   tester.view
@@ -55,6 +57,9 @@ Future<void> pumpApp(
         teamRepositoryProvider.overrideWithValue(team ?? FakeTeamRepository()),
         projectsRepositoryProvider.overrideWithValue(
           projects ?? FakeProjectsRepository(),
+        ),
+        tasksRepositoryProvider.overrideWithValue(
+          tasks ?? FakeTasksRepository(),
         ),
       ],
       child: const App(),

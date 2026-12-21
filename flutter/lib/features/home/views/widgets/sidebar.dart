@@ -119,7 +119,7 @@ class _Section extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
             child: _NavTile(
               item: item,
-              selected: item.path == location,
+              selected: item.matches(location),
               collapsed: collapsed,
               onTap: item.available
                   ? () {

@@ -28,6 +28,13 @@ class ProjectsRepository {
     );
   }
 
+  /// One project (details page).
+  Future<Project> get(int id) => _guard(() async => (await _api.get(id)).data);
+
+  /// Up to 100 projects, newest first (pickers such as the task form).
+  Future<List<Project>> allProjects() =>
+      _guard(() async => (await _api.list(pageSize: 100)).data);
+
   Future<Project> create(ProjectRequest request) =>
       _guard(() async => (await _api.create(request)).data);
 

@@ -104,3 +104,30 @@ final class const ProjectRow({
   @Column(name: 'created_at') required final DateTime createdAt,
   @Column(name: 'updated_at') final DateTime? updatedAt,
 });
+
+/// `tasks` table, owned by one admin. [status] / [priority] hold the enum
+/// names of `TaskStatus` / `TaskPriority`; [dueDate] is a calendar day
+/// stored as UTC midnight. A task may stand alone ([projectId] `null`);
+/// deleting its project deletes it.
+@Table('tasks')
+final class const TaskRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  required final String title,
+  final String? description,
+  required final String status,
+  required final String priority,
+  @Column(name: 'due_date') final DateTime? dueDate,
+  @Column(name: 'project_id')
+  @References('projects', onDelete: 'cascade')
+  final int? projectId,
+
+  /// One of the admin's users.
+  @Column(name: 'assignee_id')
+  @References('users', onDelete: 'set null')
+  final int? assigneeId,
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  required final int adminId,
+  @Column(name: 'created_at') required final DateTime createdAt,
+  @Column(name: 'updated_at') final DateTime? updatedAt,
+});

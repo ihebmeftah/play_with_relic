@@ -15,9 +15,13 @@ class ProjectCard extends StatelessWidget {
     required this.project,
     required this.onEdit,
     required this.onDelete,
+    this.onOpen,
   });
 
   final Project project;
+
+  /// Tapping the card (outside its buttons) opens the project.
+  final VoidCallback? onOpen;
   final VoidCallback onEdit;
   final VoidCallback? onDelete;
 
@@ -26,6 +30,13 @@ class ProjectCard extends StatelessWidget {
     final p = project;
     final overdue = p.isOverdue(DateTime.now());
 
+    return MouseRegion(
+      cursor: onOpen == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: GestureDetector(onTap: onOpen, child: _card(context, p, overdue)),
+    );
+  }
+
+  Widget _card(BuildContext context, Project p, bool overdue) {
     return ShadCard(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(

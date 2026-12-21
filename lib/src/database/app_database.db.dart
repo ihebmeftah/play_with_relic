@@ -8,7 +8,7 @@ import 'package:orm/schema.dart';
 
 import "../models/models.dart"
     as models
-    show AdminRow, UserRow, RefreshTokenRow, DepartmentRow, ProjectRow;
+    show AdminRow, UserRow, RefreshTokenRow, DepartmentRow, ProjectRow, TaskRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
@@ -23,6 +23,7 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
         _refreshTokensDefinition,
         _departmentsDefinition,
         _projectsDefinition,
+        _tasksDefinition,
       ],
     ),
   );
@@ -61,6 +62,9 @@ final class AppDatabase {
 
   /// Typed access to projects.
   ProjectRowTable get projects => session.projects;
+
+  /// Typed access to tasks.
+  TaskRowTable get tasks => session.tasks;
 
   /// Commits successful work and rolls back callback or SQL failures.
   ///
@@ -119,6 +123,11 @@ final class AppSession implements Session {
       _projectsDefinition,
       _decodeProjectRow,
     ),
+  );
+
+  /// Typed access to tasks in this scope.
+  late final TaskRowTable tasks = TaskRowTable._(
+    TableQuery<models.TaskRow>(_session, _tasksDefinition, _decodeTaskRow),
   );
   @override
   Engine get engine => _session.engine;
@@ -1697,6 +1706,359 @@ final class _ProjectRowUpdate implements ProjectRowUpdate {
     if (_provided(dueDate)) "dueDate": dueDate,
     if (_provided(departmentId)) "departmentId": departmentId,
     if (_provided(leadId)) "leadId": leadId,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+const _tasksDefinition = TableDefinition("tasks", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "title",
+    field: "title",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "description",
+    field: "description",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "status",
+    field: "status",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "priority",
+    field: "priority",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "due_date",
+    field: "dueDate",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "project_id",
+    field: "projectId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("projects", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "assignee_id",
+    field: "assigneeId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "set null"),
+  ),
+  ColumnDefinition(
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "updated_at",
+    field: "updatedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.TaskRow _decodeTaskRow(List<Object?> row) => models.TaskRow(
+  id: decodeValue<int>(row[0]),
+  title: decodeValue<String>(row[1]),
+  description: row[2] == null ? null : decodeValue<String>(row[2]),
+  status: decodeValue<String>(row[3]),
+  priority: decodeValue<String>(row[4]),
+  dueDate: row[5] == null ? null : decodeValue<DateTime>(row[5]),
+  projectId: row[6] == null ? null : decodeValue<int>(row[6]),
+  assigneeId: row[7] == null ? null : decodeValue<int>(row[7]),
+  adminId: decodeValue<int>(row[8]),
+  createdAt: decodeValue<DateTime>(row[9]),
+  updatedAt: row[10] == null ? null : decodeValue<DateTime>(row[10]),
+);
+
+/// An immutable query over the tasks table.
+final class TaskRowTable {
+  TaskRowTable._(this._query);
+  final TableQuery<models.TaskRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  TaskRowCreate get create => _TaskRowCreate(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  TaskRowUpdate get update => _TaskRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.TaskRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.TaskRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.TaskRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  TaskRowTable where({
+    Filter<int>? id,
+    Filter<String>? title,
+    Filter<String?>? description,
+    Filter<String>? status,
+    Filter<String>? priority,
+    Filter<DateTime?>? dueDate,
+    Filter<int?>? projectId,
+    Filter<int?>? assigneeId,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => TaskRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "title": ?title,
+      "description": ?description,
+      "status": ?status,
+      "priority": ?priority,
+      "dueDate": ?dueDate,
+      "projectId": ?projectId,
+      "assigneeId": ?assigneeId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  TaskRowTable whereAny({
+    Filter<int>? id,
+    Filter<String>? title,
+    Filter<String?>? description,
+    Filter<String>? status,
+    Filter<String>? priority,
+    Filter<DateTime?>? dueDate,
+    Filter<int?>? projectId,
+    Filter<int?>? assigneeId,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => TaskRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "title": ?title,
+      "description": ?description,
+      "status": ?status,
+      "priority": ?priority,
+      "dueDate": ?dueDate,
+      "projectId": ?projectId,
+      "assigneeId": ?assigneeId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  TaskRowTable orderBy({
+    Direction? id,
+    Direction? title,
+    Direction? description,
+    Direction? status,
+    Direction? priority,
+    Direction? dueDate,
+    Direction? projectId,
+    Direction? assigneeId,
+    Direction? adminId,
+    Direction? createdAt,
+    Direction? updatedAt,
+  }) => TaskRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "title": ?title,
+      "description": ?description,
+      "status": ?status,
+      "priority": ?priority,
+      "dueDate": ?dueDate,
+      "projectId": ?projectId,
+      "assigneeId": ?assigneeId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  TaskRowTable limit(int count) => TaskRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  TaskRowTable offset(int count) => TaskRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.TaskRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "tasks.",
+    );
+  }
+}
+
+/// Typed creation arguments for tasks.
+abstract interface class TaskRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.TaskRow> call({
+    required String title,
+    String? description,
+    required String status,
+    required String priority,
+    DateTime? dueDate,
+    int? projectId,
+    int? assigneeId,
+    required int adminId,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _TaskRowCreate implements TaskRowCreate {
+  _TaskRowCreate(this._query);
+  final TableQuery<models.TaskRow> _query;
+  @override
+  Future<models.TaskRow> call({
+    Object? title = _absent,
+    Object? description = _absent,
+    Object? status = _absent,
+    Object? priority = _absent,
+    Object? dueDate = _absent,
+    Object? projectId = _absent,
+    Object? assigneeId = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.insert({
+    if (_provided(title)) "title": title,
+    if (_provided(description)) "description": description,
+    if (_provided(status)) "status": status,
+    if (_provided(priority)) "priority": priority,
+    if (_provided(dueDate)) "dueDate": dueDate,
+    if (_provided(projectId)) "projectId": projectId,
+    if (_provided(assigneeId)) "assigneeId": assigneeId,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+/// Typed partial update arguments for tasks.
+abstract interface class TaskRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.TaskRow?> call(
+    int key, {
+    String title,
+    String? description,
+    String status,
+    String priority,
+    DateTime? dueDate,
+    int? projectId,
+    int? assigneeId,
+    int adminId,
+    DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _TaskRowUpdate implements TaskRowUpdate {
+  _TaskRowUpdate(this._query);
+  final TableQuery<models.TaskRow> _query;
+  @override
+  Future<models.TaskRow?> call(
+    int key, {
+    Object? title = _absent,
+    Object? description = _absent,
+    Object? status = _absent,
+    Object? priority = _absent,
+    Object? dueDate = _absent,
+    Object? projectId = _absent,
+    Object? assigneeId = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(title)) "title": title,
+    if (_provided(description)) "description": description,
+    if (_provided(status)) "status": status,
+    if (_provided(priority)) "priority": priority,
+    if (_provided(dueDate)) "dueDate": dueDate,
+    if (_provided(projectId)) "projectId": projectId,
+    if (_provided(assigneeId)) "assigneeId": assigneeId,
     if (_provided(adminId)) "adminId": adminId,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,

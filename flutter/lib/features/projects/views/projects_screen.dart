@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../app/di/core_providers.dart';
+import '../../../app/router/routes.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/network/paged_response.dart';
 import '../../../core/theme/app_spacing.dart';
@@ -65,7 +66,9 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
     final ok = await confirmDelete(
       context,
       title: 'Delete ${project.name}?',
-      message: 'The project will be removed. This cannot be undone.',
+      message:
+          'The project and all of its tasks will be removed. This cannot be '
+          'undone.',
     );
     if (!ok || !mounted) return;
     final toaster = ref.read(toasterProvider);
@@ -326,6 +329,7 @@ class _ProjectGrid extends StatelessWidget {
                     width: width,
                     child: ProjectCard(
                       project: p,
+                      onOpen: () => ProjectDetailRoute(id: p.id).go(context),
                       onEdit: () => onEdit(p),
                       onDelete: onDelete == null ? null : () => onDelete!(p),
                     ),

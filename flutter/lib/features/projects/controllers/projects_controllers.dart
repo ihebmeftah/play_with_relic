@@ -21,6 +21,16 @@ Future<PagedResponse<Project>> projects(
   ProjectFilter filter = const ProjectFilter(),
 }) => ref.watch(projectsRepositoryProvider).list(page: page, filter: filter);
 
+/// One project, for its details page.
+@riverpod
+Future<Project> projectDetail(Ref ref, int id) =>
+    ref.watch(projectsRepositoryProvider).get(id);
+
+/// Projects a task can belong to (up to 100, newest first).
+@riverpod
+Future<List<Project>> projectOptions(Ref ref) =>
+    ref.watch(projectsRepositoryProvider).allProjects();
+
 /// Users that can lead a project (the caller's team, up to 100).
 @riverpod
 Future<List<TeamMember>> leadOptions(Ref ref) =>
@@ -53,7 +63,10 @@ class ProjectFormController extends _$ProjectFormController {
       _ => const AsyncData(null),
     };
     if (result.hasError) return false;
-    ref.invalidate(projectsProvider);
+    ref
+      ..invalidate(projectsProvider)
+      ..invalidate(projectDetailProvider)
+      ..invalidate(projectOptionsProvider);
     return true;
   }
 }
@@ -73,7 +86,9 @@ class ProjectDeleteController extends _$ProjectDeleteController {
     if (!ref.mounted) return result.error;
     state = result;
     if (result.hasError) return result.error;
-    ref.invalidate(projectsProvider);
+    ref
+      ..invalidate(projectsProvider)
+      ..invalidate(projectOptionsProvider);
     return null;
   }
 }

@@ -4,6 +4,7 @@ import 'config/app_config.dart';
 import 'controllers/auth_controller.dart';
 import 'controllers/department_controller.dart';
 import 'controllers/project_controller.dart';
+import 'controllers/task_controller.dart';
 import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
 import 'controllers/user_controller.dart';
@@ -21,11 +22,13 @@ import 'repositories/admin_repository.dart';
 import 'repositories/department_repository.dart';
 import 'repositories/project_repository.dart';
 import 'repositories/refresh_token_repository.dart';
+import 'repositories/task_repository.dart';
 import 'repositories/user_repository.dart';
 import 'routes/api_routes.dart';
 import 'services/auth_service.dart';
 import 'services/department_service.dart';
 import 'services/project_service.dart';
+import 'services/task_service.dart';
 import 'services/user_service.dart';
 
 /// Composition root: wires database → repositories → services → controllers
@@ -38,6 +41,7 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
   final admins = OrmAdminRepository(database);
   final users = OrmUserRepository(database);
   final departments = OrmDepartmentRepository(database);
+  final projects = OrmProjectRepository(database);
   final hasher = BcryptPasswordHasher(cost: config.auth.bcryptCost);
   final tokens = JwtTokenService(
     secret: config.auth.jwtSecret,
@@ -62,7 +66,10 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     userController: UserController(userService),
     departmentController: DepartmentController(DepartmentService(departments)),
     projectController: ProjectController(
-      ProjectService(OrmProjectRepository(database), departments, users),
+      ProjectService(projects, departments, users),
+    ),
+    taskController: TaskController(
+      TaskService(OrmTaskRepository(database), projects, users),
     ),
   );
 

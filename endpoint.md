@@ -428,3 +428,49 @@ Any subset of the create fields (at least one). `null` clears `description`, `st
 ### `DELETE /api/v1/projects/:id`
 
 **204**. **404** if missing or another admin's.
+
+## Tasks
+
+All `/api/v1/tasks` endpoints need an **admin** token. Tasks belong to the admin who created them: other admins' tasks return `404`. A task belongs to one project or stands alone (`project: null`). `status` is its board column.
+
+### Task object
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | integer | |
+| `title` | string | 1–200 characters after trimming |
+| `description` | string or `null` | at most 2000 characters |
+| `status` | string | board column: `todo` (default), `inProgress`, `inReview`, `done` |
+| `priority` | string | `low`, `medium` (default), `high`, `urgent` |
+| `dueDate` | string (`YYYY-MM-DD`) or `null` | |
+| `project` | `{id, name}` or `null` | one of the admin's projects; `null` = standalone. **Deleting the project deletes its tasks** |
+| `assignee` | `{id, name, email}` or `null` | one of the admin's users; becomes `null` if they are deleted |
+| `createdAt` | string (date-time) | |
+| `updatedAt` | string (date-time) or `null` | |
+
+### `GET /api/v1/tasks`
+
+**Not paginated** (a board shows every card): `{"data": [<Task>]}` in board order: priority (urgent first), then due date (earliest first, none last), then newest. Optional filters, combined with AND: `projectId`, `withoutProject=true` (standalone tasks only; ignored when `projectId` is set), `status`, `assigneeId`, `search` (case-insensitive substring of the title). **404** if `projectId` is missing or another admin's; **422** for an unknown `status` or a `withoutProject` other than `true`/`false`.
+
+### `GET /api/v1/tasks/:id`
+
+**200** `{"data": <Task>}`, **404** if missing or another admin's.
+
+### `POST /api/v1/tasks`
+
+Body: `title` (required); optional `description`, `status`, `priority`, `dueDate`, `projectId`, `assigneeId`. **201** `{"data": <Task>}`. **422** for invalid fields, an impossible date, or a `projectId`/`assigneeId` that is not the caller's (`{"projectId": "Project 9 not found"}`).
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/v1/tasks \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"title": "Design the landing page", "priority": "high", "dueDate": "2026-03-31", "projectId": 7, "assigneeId": 3}'
+```
+
+### `PUT /api/v1/tasks/:id` and `PATCH /api/v1/tasks/:id`
+
+Any subset of the create fields (at least one). `null` clears `description`, `dueDate`, `projectId` (the task becomes standalone), `assigneeId`; an absent key is unchanged. Moving a card on the board is `PATCH {"status": "inProgress"}`. **200**, **404**, **422**.
+
+### `DELETE /api/v1/tasks/:id`
+
+**204**. **404** if missing or another admin's.
