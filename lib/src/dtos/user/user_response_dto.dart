@@ -15,6 +15,7 @@ abstract class UserResponseDto with _$UserResponseDto {
     required String name,
     required String email,
     required int adminId,
+    int? departmentId,
     required DateTime createdAt,
     DateTime? updatedAt,
   }) = _UserResponseDto;
@@ -27,6 +28,7 @@ abstract class UserResponseDto with _$UserResponseDto {
     name: user.name,
     email: user.email,
     adminId: user.adminId,
+    departmentId: user.departmentId,
     createdAt: user.createdAt.toUtc(),
     updatedAt: user.updatedAt?.toUtc(),
   );

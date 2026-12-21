@@ -4,6 +4,7 @@ import 'package:orm/query.dart';
 
 import '../core/exceptions/app_exception.dart';
 import '../database/connection.dart';
+import '../entities/page.dart';
 import '../entities/user.dart';
 import '../models/models.dart';
 
@@ -12,8 +13,13 @@ typedef UserCredentials = ({User user, String passwordHash});
 
 /// Data-access contract for users.
 abstract interface class UserRepository {
-  /// The users owned by [adminId], ordered by id.
-  Future<List<User>> findAllByAdmin(int adminId);
+  /// One page of the users owned by [adminId], ordered by id; only those
+  /// in [departmentId] when given.
+  Future<Page<User>> findPageByAdmin(
+    int adminId,
+    PageRequest request, {
+    int? departmentId,
+  });
   Future<User?> findById(int id);
   Future<User?> findByEmail(String email);
   Future<UserCredentials?> findCredentialsByEmail(String email);
@@ -22,9 +28,11 @@ abstract interface class UserRepository {
     required String email,
     required String passwordHash,
     required int adminId,
+    int? departmentId,
   });
 
-  /// Saves name/email/updatedAt; also replaces the hash if given.
+  /// Saves name/email/departmentId/updatedAt; also replaces the hash if
+  /// given.
   /// The owner ([User.adminId]) never changes.
   Future<User> update(User user, {String? passwordHash});
   Future<bool> delete(int id);
@@ -37,12 +45,27 @@ class OrmUserRepository implements UserRepository {
   final AppDatabase _db;
 
   @override
-  Future<List<User>> findAllByAdmin(int adminId) async {
-    final rows = await _db.users
-        .where(adminId: eq(adminId))
+  Future<Page<User>> findPageByAdmin(
+    int adminId,
+    PageRequest request, {
+    int? departmentId,
+  }) async {
+    final scope = departmentId == null
+        ? _db.users.where(adminId: eq(adminId))
+        : _db.users.where(adminId: eq(adminId), departmentId: eq(departmentId));
+    // Count the unpaged scope; `count()` honours limit/offset otherwise.
+    final total = await scope.count();
+    final rows = await scope
         .orderBy(id: asc)
+        .offset((request.page - 1) * request.pageSize)
+        .limit(request.pageSize)
         .all();
-    return rows.map((r) => r.toEntity()).toList();
+    return Page(
+      items: rows.map((r) => r.toEntity()).toList(),
+      total: total,
+      page: request.page,
+      pageSize: request.pageSize,
+    );
   }
 
   @override
@@ -66,6 +89,7 @@ class OrmUserRepository implements UserRepository {
     required String email,
     required String passwordHash,
     required int adminId,
+    int? departmentId,
   }) => _guard(() async {
     // orm has no `DEFAULT now()`: timestamps are set by the application.
     final row = await _db.users.create(
@@ -73,6 +97,7 @@ class OrmUserRepository implements UserRepository {
       email: email,
       passwordHash: passwordHash,
       adminId: adminId,
+      departmentId: departmentId,
       createdAt: DateTime.now(),
     );
     return row.toEntity();
@@ -87,12 +112,14 @@ class OrmUserRepository implements UserRepository {
             user.id,
             name: user.name,
             email: user.email,
+            departmentId: user.departmentId,
             updatedAt: updatedAt,
           )
         : await _db.users.update(
             user.id,
             name: user.name,
             email: user.email,
+            departmentId: user.departmentId,
             updatedAt: updatedAt,
             passwordHash: passwordHash,
           );
@@ -116,7 +143,9 @@ class OrmUserRepository implements UserRepository {
     } on UniqueViolationException {
       throw const ConflictException('Email is already in use');
     } on ForeignKeyViolationException {
-      throw const ConflictException('The owning admin no longer exists');
+      throw const ConflictException(
+        'The owning admin or the department no longer exists',
+      );
     }
   }
 }
@@ -127,6 +156,7 @@ extension on UserRow {
     name: name,
     email: email,
     adminId: adminId,
+    departmentId: departmentId,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );

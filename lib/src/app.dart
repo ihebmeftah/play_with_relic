@@ -2,6 +2,7 @@ import 'package:relic/relic.dart';
 
 import 'config/app_config.dart';
 import 'controllers/auth_controller.dart';
+import 'controllers/department_controller.dart';
 import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
 import 'controllers/user_controller.dart';
@@ -16,10 +17,12 @@ import 'middleware/request_id.dart';
 import 'middleware/request_logger.dart';
 import 'core/exceptions/app_exception.dart';
 import 'repositories/admin_repository.dart';
+import 'repositories/department_repository.dart';
 import 'repositories/refresh_token_repository.dart';
 import 'repositories/user_repository.dart';
 import 'routes/api_routes.dart';
 import 'services/auth_service.dart';
+import 'services/department_service.dart';
 import 'services/user_service.dart';
 
 /// Composition root: wires database → repositories → services → controllers
@@ -31,12 +34,13 @@ import 'services/user_service.dart';
 RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
   final admins = OrmAdminRepository(database);
   final users = OrmUserRepository(database);
+  final departments = OrmDepartmentRepository(database);
   final hasher = BcryptPasswordHasher(cost: config.auth.bcryptCost);
   final tokens = JwtTokenService(
     secret: config.auth.jwtSecret,
     ttl: config.auth.tokenTtl,
   );
-  final userService = UserService(users, admins, hasher);
+  final userService = UserService(users, admins, departments, hasher);
   final authService = AuthService(
     admins,
     users,
@@ -53,6 +57,7 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     docsController: DocsController(),
     authController: AuthController(authService),
     userController: UserController(userService),
+    departmentController: DepartmentController(DepartmentService(departments)),
   );
 
   // Order: first `use` registered on the same path is outermost.

@@ -16,16 +16,21 @@ final userEmailSchema = string().email().max(254).toLowerCase();
 /// bcrypt ignores bytes after 72, so longer passwords are rejected.
 final userPasswordSchema = string().min(8).max(72);
 
+/// A department of the calling admin, or `null` for none.
+final userDepartmentIdSchema = number().integer().positive().nullable();
+
 /// The owner (`adminId`) is the calling admin, never part of the body.
+/// `departmentId` is optional (no department).
 final createUserSchema = object({
   'name': userNameSchema,
   'email': userEmailSchema,
   'password': userPasswordSchema,
-});
+  'departmentId': userDepartmentIdSchema,
+}).optionals(['departmentId']);
 
 /// PATCH semantics: every field optional, but at least one required.
 final updateUserSchema = createUserSchema.partial().refine(
   onCheck: (m) => m.isNotEmpty,
-  error: 'Provide at least one of: name, email, password',
+  error: 'Provide at least one of: name, email, password, departmentId',
   name: 'notEmpty',
 );

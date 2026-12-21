@@ -1,0 +1,36 @@
+import 'package:json_annotation/json_annotation.dart';
+
+part 'team_member.g.dart';
+
+/// A user of the caller's team (`GET /api/v1/users`), owned by the admin.
+/// Named `TeamMember` to keep it apart from the signed-in `User`.
+@JsonSerializable(createToJson: false)
+class TeamMember {
+  const TeamMember({
+    required this.id,
+    required this.name,
+    required this.email,
+    required this.adminId,
+    this.departmentId,
+    required this.createdAt,
+    this.updatedAt,
+  });
+
+  factory TeamMember.fromJson(Map<String, dynamic> json) =>
+      _$TeamMemberFromJson(json);
+
+  final int id;
+  final String name;
+  final String email;
+  final int adminId;
+  final int? departmentId;
+  final DateTime createdAt;
+  final DateTime? updatedAt;
+
+  /// Up to two initials for avatars.
+  String get initials {
+    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty);
+    final letters = parts.take(2).map((p) => p[0].toUpperCase()).join();
+    return letters.isEmpty ? '?' : letters;
+  }
+}

@@ -1,6 +1,7 @@
 import 'package:relic/relic.dart';
 
 import '../core/http/json_response.dart';
+import '../core/http/pagination.dart';
 import '../core/http/path_params.dart';
 import '../core/http/request_extensions.dart';
 import '../dtos/user/create_user_dto.dart';
@@ -16,11 +17,19 @@ class UserController {
 
   final UserService _service;
 
-  /// GET /api/v1/users — the caller's users.
+  /// GET /api/v1/users?page=&pageSize=&departmentId= — one page of the
+  /// caller's users, with `meta` (page, pageSize, total, totalPages).
   Future<Response> index(Request req) async {
-    final users = await _service.list(req.auth.id);
+    final page = await _service.list(
+      req.auth.id,
+      req.readPageRequest(),
+      departmentId: req.queryParameters(departmentIdQueryParam),
+    );
     return JsonResponse.ok({
-      'data': users.map((u) => UserResponseDto.fromEntity(u).toJson()).toList(),
+      'data': page.items
+          .map((u) => UserResponseDto.fromEntity(u).toJson())
+          .toList(),
+      'meta': pageMeta(page),
     });
   }
 

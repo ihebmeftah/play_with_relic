@@ -14,11 +14,16 @@ Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`)
 | POST | `/api/v1/auth/register` | none | 200 | 400, 409, 422 |
 | POST | `/api/v1/auth/refresh` | none (refresh token in body) | 200 | 400, 401, 422 |
 | POST | `/api/v1/auth/logout` | none (refresh token in body) | 204 | 400, 422 |
-| GET | `/api/v1/users` | admin token | 200 | 401, 403 |
+| GET | `/api/v1/users?page=&pageSize=&departmentId=` | admin token | 200 | 400, 401, 403, 422 |
 | GET | `/api/v1/users/:id` | admin token | 200 | 400, 401, 403, 404 |
 | POST | `/api/v1/users` | admin token | 201 | 400, 401, 403, 409, 422 |
 | PUT / PATCH | `/api/v1/users/:id` | admin token | 200 | 400, 401, 403, 404, 409, 422 |
 | DELETE | `/api/v1/users/:id` | admin token | 204 | 400, 401, 403, 404 |
+| GET | `/api/v1/departments` | admin token | 200 | 401, 403 |
+| GET | `/api/v1/departments/:id` | admin token | 200 | 400, 401, 403, 404 |
+| POST | `/api/v1/departments` | admin token | 201 | 400, 401, 403, 409, 422 |
+| PUT / PATCH | `/api/v1/departments/:id` | admin token | 200 | 400, 401, 403, 404, 409, 422 |
+| DELETE | `/api/v1/departments/:id` | admin token | 204 | 400, 401, 403, 404 |
 
 ## Conventions
 
@@ -203,6 +208,7 @@ All `/api/v1/users` endpoints need an **admin** token (`403 Requires the admin r
 | `name` | string | 1–100 characters after trimming |
 | `email` | string | Valid email, at most 254 characters, stored in lowercase, unique across admins and users |
 | `adminId` | integer | The owning admin (the one who created the user) |
+| `departmentId` | integer or `null` | One of the admin's departments, or none |
 | `createdAt` | string (date-time) | Set on create |
 | `updatedAt` | string (date-time) or `null` | Set on every update |
 
@@ -210,7 +216,15 @@ The password and its hash are never included.
 
 ### `GET /api/v1/users`
 
-Lists the caller's users, ordered by `id` ascending.
+Lists the caller's users, ordered by `id` ascending, **one page at a time**.
+
+| Query | Default | Rules |
+| --- | --- | --- |
+| `page` | `1` | integer ≥ 1 |
+| `pageSize` | `20` | integer 1–100 |
+| `departmentId` | none | only users of this department |
+
+A non-integer value returns **400**; an out-of-range one **422** (`details.page` / `details.pageSize`). A page past the end returns an empty `data`.
 
 #### 200
 
@@ -222,10 +236,12 @@ Lists the caller's users, ordered by `id` ascending.
       "name": "Ada",
       "email": "ada@x.io",
       "adminId": 1,
+      "departmentId": 2,
       "createdAt": "2026-12-06T18:43:41.951Z",
       "updatedAt": null
     }
-  ]
+  ],
+  "meta": { "page": 1, "pageSize": 20, "total": 1, "totalPages": 1 }
 }
 ```
 
@@ -244,6 +260,7 @@ Creates a user owned by the caller.
 | `name` | yes | string, at most 100 characters, not blank. Surrounding whitespace is trimmed. |
 | `email` | yes | valid email, at most 254 characters. Converted to lowercase. |
 | `password` | yes | 8–72 characters. Stored as a bcrypt hash. |
+| `departmentId` | no | integer, one of the caller's departments, or `null`. Another admin's or unknown → **422** `details.departmentId` |
 
 Unknown keys (including `role` and `adminId`) are ignored.
 
@@ -295,7 +312,7 @@ curl -X POST http://127.0.0.1:8080/api/v1/users \
 
 Partial update; both methods behave the same. The owner can't be changed.
 
-**Body:** any subset of `name`, `email`, `password` (same rules as create), with at least one of them. Sending `password` replaces the user's password.
+**Body:** any subset of `name`, `email`, `password`, `departmentId` (same rules as create), with at least one of them. Sending `password` replaces the user's password; `"departmentId": null` removes the user from their department (an absent key leaves it unchanged).
 
 ```bash
 curl -X PATCH http://127.0.0.1:8080/api/v1/users/2 \
@@ -307,7 +324,7 @@ curl -X PATCH http://127.0.0.1:8080/api/v1/users/2 \
 #### Responses (update)
 
 - **200** with `{"data": <User>}`.
-- **422** for an empty body `{}` (`details.body`: `Provide at least one of: name, email, password`).
+- **422** for an empty body `{}` (`details.body`: `Provide at least one of: name, email, password, departmentId`).
 - **404** when the user does not exist or belongs to another admin.
 - **409** when the new email is used by another admin or user.
 
@@ -315,3 +332,47 @@ curl -X PATCH http://127.0.0.1:8080/api/v1/users/2 \
 
 - **204:** deleted, no body.
 - **404:** `{"error": {"status": 404, "message": "User 2 not found"}}` (also for another admin's user)
+
+---
+
+## Departments
+
+All `/api/v1/departments` endpoints need an **admin** token. Like users, departments belong to the admin who created them: other admins' departments return `404`. Names are unique per admin.
+
+### Department object
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | integer | |
+| `name` | string | 1–100 characters after trimming, unique among the admin's departments |
+| `description` | string or `null` | at most 500 characters |
+| `userCount` | integer | users currently in the department |
+| `createdAt` | string (date-time) | |
+| `updatedAt` | string (date-time) or `null` | |
+
+### `GET /api/v1/departments`
+
+All of the caller's departments, ordered by name: `{"data": [<Department>]}` (not paginated).
+
+### `GET /api/v1/departments/:id`
+
+**200** `{"data": <Department>}`, **404** if missing or another admin's.
+
+### `POST /api/v1/departments`
+
+Body: `name` (required), `description` (optional, `null` allowed). **201** `{"data": <Department>}`. **409** `Department "Engineering" already exists`. **422** for invalid fields.
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/v1/departments \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"name": "Engineering", "description": "Builds the product"}'
+```
+
+### `PUT /api/v1/departments/:id` and `PATCH /api/v1/departments/:id`
+
+Any subset of `name`, `description` (at least one); `"description": null` clears it. **200**, **404**, **409** (name taken), **422**.
+
+### `DELETE /api/v1/departments/:id`
+
+**204**. Its users are **kept**, with `departmentId` set to `null` (`ON DELETE SET NULL`). **404** if missing or another admin's.

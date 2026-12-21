@@ -8,7 +8,7 @@ import 'package:orm/schema.dart';
 
 import "../models/models.dart"
     as models
-    show AdminRow, UserRow, RefreshTokenRow;
+    show AdminRow, UserRow, RefreshTokenRow, DepartmentRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
@@ -21,6 +21,7 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
         _adminsDefinition,
         _usersDefinition,
         _refreshTokensDefinition,
+        _departmentsDefinition,
       ],
     ),
   );
@@ -53,6 +54,9 @@ final class AppDatabase {
 
   /// Typed access to refresh_tokens.
   RefreshTokenRowTable get refreshTokens => session.refreshTokens;
+
+  /// Typed access to departments.
+  DepartmentRowTable get departments => session.departments;
 
   /// Commits successful work and rolls back callback or SQL failures.
   ///
@@ -92,6 +96,15 @@ final class AppSession implements Session {
       _session,
       _refreshTokensDefinition,
       _decodeRefreshTokenRow,
+    ),
+  );
+
+  /// Typed access to departments in this scope.
+  late final DepartmentRowTable departments = DepartmentRowTable._(
+    TableQuery<models.DepartmentRow>(
+      _session,
+      _departmentsDefinition,
+      _decodeDepartmentRow,
     ),
   );
   @override
@@ -461,6 +474,16 @@ const _usersDefinition = TableDefinition("users", [
     unique: false,
     references: ForeignKey("admins", "id", onDelete: "cascade"),
   ),
+  ColumnDefinition(
+    name: "department_id",
+    field: "departmentId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("departments", "id", onDelete: "set null"),
+  ),
 ]);
 models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   id: decodeValue<int>(row[0]),
@@ -470,6 +493,7 @@ models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   updatedAt: row[4] == null ? null : decodeValue<DateTime>(row[4]),
   passwordHash: decodeValue<String>(row[5]),
   adminId: decodeValue<int>(row[6]),
+  departmentId: row[7] == null ? null : decodeValue<int>(row[7]),
 );
 
 /// An immutable query over the users table.
@@ -521,6 +545,7 @@ final class UserRowTable {
     Filter<DateTime?>? updatedAt,
     Filter<String>? passwordHash,
     Filter<int>? adminId,
+    Filter<int?>? departmentId,
   }) => UserRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -530,6 +555,7 @@ final class UserRowTable {
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
       "adminId": ?adminId,
+      "departmentId": ?departmentId,
     }),
   );
 
@@ -543,6 +569,7 @@ final class UserRowTable {
     Filter<DateTime?>? updatedAt,
     Filter<String>? passwordHash,
     Filter<int>? adminId,
+    Filter<int?>? departmentId,
   }) => UserRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -552,6 +579,7 @@ final class UserRowTable {
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
       "adminId": ?adminId,
+      "departmentId": ?departmentId,
     }),
   );
 
@@ -564,6 +592,7 @@ final class UserRowTable {
     Direction? updatedAt,
     Direction? passwordHash,
     Direction? adminId,
+    Direction? departmentId,
   }) => UserRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -573,6 +602,7 @@ final class UserRowTable {
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
       "adminId": ?adminId,
+      "departmentId": ?departmentId,
     }),
   );
 
@@ -605,6 +635,7 @@ abstract interface class UserRowCreate {
     DateTime? updatedAt,
     required String passwordHash,
     required int adminId,
+    int? departmentId,
   });
 }
 
@@ -619,6 +650,7 @@ final class _UserRowCreate implements UserRowCreate {
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
     Object? adminId = _absent,
+    Object? departmentId = _absent,
   }) => _query.insert({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -626,6 +658,7 @@ final class _UserRowCreate implements UserRowCreate {
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
     if (_provided(adminId)) "adminId": adminId,
+    if (_provided(departmentId)) "departmentId": departmentId,
   });
 }
 
@@ -640,6 +673,7 @@ abstract interface class UserRowUpdate {
     DateTime? updatedAt,
     String passwordHash,
     int adminId,
+    int? departmentId,
   });
 }
 
@@ -655,6 +689,7 @@ final class _UserRowUpdate implements UserRowUpdate {
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
     Object? adminId = _absent,
+    Object? departmentId = _absent,
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -662,6 +697,7 @@ final class _UserRowUpdate implements UserRowUpdate {
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
     if (_provided(adminId)) "adminId": adminId,
+    if (_provided(departmentId)) "departmentId": departmentId,
   });
 }
 
@@ -686,6 +722,7 @@ abstract interface class UserRowCreateIfAbsent {
     DateTime? updatedAt,
     required String passwordHash,
     required int adminId,
+    int? departmentId,
   });
 }
 
@@ -701,6 +738,7 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
     Object? adminId = _absent,
+    Object? departmentId = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -708,6 +746,7 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
     if (_provided(adminId)) "adminId": adminId,
+    if (_provided(departmentId)) "departmentId": departmentId,
   }, conflictField: target._field);
 }
 
@@ -1030,4 +1069,248 @@ final class _RefreshTokenRowCreateIfAbsent
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(revokedAt)) "revokedAt": revokedAt,
   }, conflictField: target._field);
+}
+
+const _departmentsDefinition = TableDefinition("departments", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "name",
+    field: "name",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "description",
+    field: "description",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "updated_at",
+    field: "updatedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.DepartmentRow _decodeDepartmentRow(List<Object?> row) =>
+    models.DepartmentRow(
+      id: decodeValue<int>(row[0]),
+      name: decodeValue<String>(row[1]),
+      description: row[2] == null ? null : decodeValue<String>(row[2]),
+      adminId: decodeValue<int>(row[3]),
+      createdAt: decodeValue<DateTime>(row[4]),
+      updatedAt: row[5] == null ? null : decodeValue<DateTime>(row[5]),
+    );
+
+/// An immutable query over the departments table.
+final class DepartmentRowTable {
+  DepartmentRowTable._(this._query);
+  final TableQuery<models.DepartmentRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  DepartmentRowCreate get create => _DepartmentRowCreate(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  DepartmentRowUpdate get update => _DepartmentRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.DepartmentRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.DepartmentRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.DepartmentRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  DepartmentRowTable where({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String?>? description,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => DepartmentRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "name": ?name,
+      "description": ?description,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  DepartmentRowTable whereAny({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String?>? description,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => DepartmentRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "name": ?name,
+      "description": ?description,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  DepartmentRowTable orderBy({
+    Direction? id,
+    Direction? name,
+    Direction? description,
+    Direction? adminId,
+    Direction? createdAt,
+    Direction? updatedAt,
+  }) => DepartmentRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "name": ?name,
+      "description": ?description,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  DepartmentRowTable limit(int count) =>
+      DepartmentRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  DepartmentRowTable offset(int count) =>
+      DepartmentRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.DepartmentRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "departments.",
+    );
+  }
+}
+
+/// Typed creation arguments for departments.
+abstract interface class DepartmentRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.DepartmentRow> call({
+    required String name,
+    String? description,
+    required int adminId,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _DepartmentRowCreate implements DepartmentRowCreate {
+  _DepartmentRowCreate(this._query);
+  final TableQuery<models.DepartmentRow> _query;
+  @override
+  Future<models.DepartmentRow> call({
+    Object? name = _absent,
+    Object? description = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.insert({
+    if (_provided(name)) "name": name,
+    if (_provided(description)) "description": description,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+/// Typed partial update arguments for departments.
+abstract interface class DepartmentRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.DepartmentRow?> call(
+    int key, {
+    String name,
+    String? description,
+    int adminId,
+    DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _DepartmentRowUpdate implements DepartmentRowUpdate {
+  _DepartmentRowUpdate(this._query);
+  final TableQuery<models.DepartmentRow> _query;
+  @override
+  Future<models.DepartmentRow?> call(
+    int key, {
+    Object? name = _absent,
+    Object? description = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(name)) "name": name,
+    if (_provided(description)) "description": description,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
 }

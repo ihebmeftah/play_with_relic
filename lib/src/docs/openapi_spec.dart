@@ -27,9 +27,61 @@ const _idParameter = {
   'name': 'id',
   'in': 'path',
   'required': true,
-  'description': 'User id (integer; a non-integer value returns 400).',
+  'description': 'Resource id (integer; a non-integer value returns 400).',
   'schema': {'type': 'integer', 'format': 'int64', 'minimum': 1},
 };
+
+Map<String, Object?> _queryInt(
+  String name,
+  String description, {
+  int? minimum,
+  int? maximum,
+  int? defaultValue,
+}) => {
+  'name': name,
+  'in': 'query',
+  'required': false,
+  'description': description,
+  'schema': {
+    'type': 'integer',
+    'minimum': ?minimum,
+    'maximum': ?maximum,
+    'default': ?defaultValue,
+  },
+};
+
+/// Departments CRUD operation (PUT and PATCH share one shape).
+Map<String, Object?> _updateDepartmentOperation(String method) => {
+  'tags': ['Departments'],
+  'operationId': '${method}Department',
+  'summary': method == 'put'
+      ? 'Update a department (PUT)'
+      : 'Update a department (PATCH)',
+  'description':
+      'Partial update: PUT and PATCH behave the same. Send at least one of '
+      '`name`, `description` (`null` clears it). $_adminOnlyDepartments',
+  'security': _bearer,
+  'requestBody': {
+    'required': true,
+    'content': _jsonContent(_ref('schemas/UpdateDepartmentRequest')),
+  },
+  'responses': {
+    '200': {
+      'description': 'The updated department.',
+      'content': _jsonContent(_dataEnvelope(_ref('schemas/Department'))),
+    },
+    '400': _errorResponse('BadRequest'),
+    '401': _errorResponse('Unauthorized'),
+    '403': _errorResponse('Forbidden'),
+    '404': _errorResponse('NotFound'),
+    '409': _errorResponse('Conflict'),
+    '422': _errorResponse('ValidationFailed'),
+  },
+};
+
+const _adminOnlyDepartments =
+    'Requires an **admin** token (403 otherwise). Only the caller\'s own '
+    'departments are visible: another admin\'s department returns 404.';
 
 /// Any logged-in admin or user (`Authorization: Bearer <token>`).
 const _bearer = [
@@ -46,7 +98,8 @@ Map<String, Object?> _updateOperation(String method) => {
   'summary': method == 'put' ? 'Update a user (PUT)' : 'Update a user (PATCH)',
   'description':
       'Partial update: PUT and PATCH behave the same. '
-      'Send at least one of `name`, `email`, `password`. $_adminOnly',
+      'Send at least one of `name`, `email`, `password`, `departmentId` '
+      '(`null` removes the user from their department). $_adminOnly',
   'security': _bearer,
   'requestBody': {
     'required': true,
@@ -94,6 +147,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           'Admin sign-up, login (admins and users), current account.',
     },
     {'name': 'Users', 'description': 'CRUD on the calling admin\'s users.'},
+    {
+      'name': 'Departments',
+      'description': 'CRUD on the calling admin\'s departments.',
+    },
   ],
   'paths': {
     '/health': {
@@ -242,20 +299,48 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       'get': {
         'tags': ['Users'],
         'operationId': 'listUsers',
-        'summary': 'List my users',
+        'summary': 'List my users (paginated)',
         'description':
-            'The users owned by the calling admin, ordered by id ascending. '
-            '$_adminOnly',
+            'One page of the users owned by the calling admin, ordered by id '
+            'ascending. `meta` gives the page, page size, total and number '
+            'of pages. $_adminOnly',
         'security': _bearer,
+        'parameters': [
+          _queryInt(
+            'page',
+            'Page number, from 1.',
+            minimum: 1,
+            defaultValue: 1,
+          ),
+          _queryInt(
+            'pageSize',
+            'Users per page.',
+            minimum: 1,
+            maximum: 100,
+            defaultValue: 20,
+          ),
+          _queryInt(
+            'departmentId',
+            'Only users in this department.',
+            minimum: 1,
+          ),
+        ],
         'responses': {
           '200': {
-            'description': 'The users.',
-            'content': _jsonContent(
-              _dataEnvelope({'type': 'array', 'items': _ref('schemas/User')}),
-            ),
+            'description': 'One page of users.',
+            'content': _jsonContent({
+              'type': 'object',
+              'required': ['data', 'meta'],
+              'properties': {
+                'data': {'type': 'array', 'items': _ref('schemas/User')},
+                'meta': _ref('schemas/PageMeta'),
+              },
+            }),
           },
+          '400': _errorResponse('BadRequest'),
           '401': _errorResponse('Unauthorized'),
           '403': _errorResponse('Forbidden'),
+          '422': _errorResponse('ValidationFailed'),
         },
       },
       'post': {
@@ -263,8 +348,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'operationId': 'createUser',
         'summary': 'Create a user',
         'description':
-            'Creates a user owned by the calling admin. $_adminOnly '
-            '409 if the email is used by any admin or user.',
+            'Creates a user owned by the calling admin, optionally in one of '
+            'their departments. $_adminOnly 409 if the email is used by any '
+            'admin or user; 422 if `departmentId` is not one of the caller\'s '
+            'departments.',
         'security': _bearer,
         'requestBody': {
           'required': true,
@@ -319,6 +406,91 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         },
       },
     },
+    '/api/v1/departments': {
+      'get': {
+        'tags': ['Departments'],
+        'operationId': 'listDepartments',
+        'summary': 'List my departments',
+        'description':
+            'All departments of the calling admin, ordered by name, each '
+            'with its `userCount`. $_adminOnlyDepartments',
+        'security': _bearer,
+        'responses': {
+          '200': {
+            'description': 'The departments.',
+            'content': _jsonContent(
+              _dataEnvelope({
+                'type': 'array',
+                'items': _ref('schemas/Department'),
+              }),
+            ),
+          },
+          '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
+        },
+      },
+      'post': {
+        'tags': ['Departments'],
+        'operationId': 'createDepartment',
+        'summary': 'Create a department',
+        'description':
+            'Names are unique per admin (409). $_adminOnlyDepartments',
+        'security': _bearer,
+        'requestBody': {
+          'required': true,
+          'content': _jsonContent(_ref('schemas/CreateDepartmentRequest')),
+        },
+        'responses': {
+          '201': {
+            'description': 'The created department.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/Department'))),
+          },
+          '400': _errorResponse('BadRequest'),
+          '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
+          '409': _errorResponse('Conflict'),
+          '422': _errorResponse('ValidationFailed'),
+        },
+      },
+    },
+    '/api/v1/departments/{id}': {
+      'parameters': [_idParameter],
+      'get': {
+        'tags': ['Departments'],
+        'operationId': 'getDepartment',
+        'summary': 'Get a department',
+        'description': _adminOnlyDepartments,
+        'security': _bearer,
+        'responses': {
+          '200': {
+            'description': 'The department.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/Department'))),
+          },
+          '400': _errorResponse('BadRequest'),
+          '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
+          '404': _errorResponse('NotFound'),
+        },
+      },
+      'put': _updateDepartmentOperation('put'),
+      'patch': _updateDepartmentOperation('patch'),
+      'delete': {
+        'tags': ['Departments'],
+        'operationId': 'deleteDepartment',
+        'summary': 'Delete a department',
+        'description':
+            'Its users are kept, with `departmentId` set to `null`. '
+            '$_adminOnlyDepartments',
+        'security': _bearer,
+        'responses': {
+          '204': {'description': 'Deleted. No body.'},
+          '400': _errorResponse('BadRequest'),
+          '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
+          '404': _errorResponse('NotFound'),
+        },
+      },
+    },
   },
   'components': {
     'securitySchemes': {
@@ -338,6 +510,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           'name',
           'email',
           'adminId',
+          'departmentId',
           'createdAt',
           'updatedAt',
         ],
@@ -350,6 +523,12 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'format': 'int64',
             'description': 'The owning admin.',
             'example': 1,
+          },
+          'departmentId': {
+            'type': ['integer', 'null'],
+            'format': 'int64',
+            'description': 'The user\'s department, or `null`.',
+            'example': 2,
           },
           'createdAt': {
             'type': 'string',
@@ -411,6 +590,13 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'example': 'ada@x.io',
           },
           'password': _password,
+          'departmentId': {
+            'type': ['integer', 'null'],
+            'minimum': 1,
+            'description':
+                'Optional. One of the caller\'s departments; `null` = none.',
+            'example': 2,
+          },
         },
       },
       'UpdateUserRequest': {
@@ -428,6 +614,96 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'example': 'ada.l@x.io',
           },
           'password': _password,
+          'departmentId': {
+            'type': ['integer', 'null'],
+            'minimum': 1,
+            'description':
+                'Optional. One of the caller\'s departments; `null` = none.',
+            'example': 2,
+          },
+        },
+      },
+      'PageMeta': {
+        'type': 'object',
+        'required': ['page', 'pageSize', 'total', 'totalPages'],
+        'properties': {
+          'page': {'type': 'integer', 'example': 1},
+          'pageSize': {'type': 'integer', 'example': 20},
+          'total': {
+            'type': 'integer',
+            'description': 'Matching items across all pages.',
+            'example': 42,
+          },
+          'totalPages': {
+            'type': 'integer',
+            'description': 'At least 1.',
+            'example': 3,
+          },
+        },
+      },
+      'Department': {
+        'type': 'object',
+        'required': [
+          'id',
+          'name',
+          'description',
+          'userCount',
+          'createdAt',
+          'updatedAt',
+        ],
+        'properties': {
+          'id': {'type': 'integer', 'format': 'int64', 'example': 2},
+          'name': {'type': 'string', 'example': 'Engineering'},
+          'description': {
+            'type': ['string', 'null'],
+            'example': 'Builds the product',
+          },
+          'userCount': {
+            'type': 'integer',
+            'description': 'Users in this department.',
+            'example': 5,
+          },
+          'createdAt': {
+            'type': 'string',
+            'format': 'date-time',
+            'example': '2026-12-06T17:35:47.171741Z',
+          },
+          'updatedAt': {
+            'type': ['string', 'null'],
+            'format': 'date-time',
+            'example': null,
+          },
+        },
+      },
+      'CreateDepartmentRequest': {
+        'type': 'object',
+        'required': ['name'],
+        'description': 'Unknown keys are ignored.',
+        'properties': {
+          'name': {
+            'type': 'string',
+            'maxLength': 100,
+            'description':
+                'Not blank; trimmed; unique among the caller\'s departments.',
+            'example': 'Engineering',
+          },
+          'description': {
+            'type': ['string', 'null'],
+            'maxLength': 500,
+            'example': 'Builds the product',
+          },
+        },
+      },
+      'UpdateDepartmentRequest': {
+        'type': 'object',
+        'minProperties': 1,
+        'description': 'At least one field. `"description": null` clears it.',
+        'properties': {
+          'name': {'type': 'string', 'maxLength': 100, 'example': 'R&D'},
+          'description': {
+            'type': ['string', 'null'],
+            'maxLength': 500,
+          },
         },
       },
       'Role': {

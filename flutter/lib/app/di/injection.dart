@@ -15,6 +15,8 @@ import '../../features/auth/data/auth_api.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/health/data/health_api.dart';
 import '../../features/health/data/health_repository.dart';
+import '../../features/team/data/team_api.dart';
+import '../../features/team/data/team_repository.dart';
 
 /// Service locator for long-lived infrastructure (config, HTTP, storage,
 /// APIs, repositories).
@@ -76,9 +78,13 @@ Future<void> configureDependencies({AppEnv? env}) async {
     // APIs (Retrofit)
     ..registerLazySingleton<HealthApi>(() => HealthApi(getIt<Dio>()))
     ..registerLazySingleton<AuthApi>(() => AuthApi(getIt<Dio>()))
+    ..registerLazySingleton<TeamApi>(() => TeamApi(getIt<Dio>()))
     // Repositories
     ..registerLazySingleton<HealthRepository>(
       () => HealthRepository(getIt<HealthApi>()),
+    )
+    ..registerLazySingleton<TeamRepository>(
+      () => TeamRepository(getIt<TeamApi>()),
     )
     ..registerLazySingleton<AuthRepository>(
       () => AuthRepository(

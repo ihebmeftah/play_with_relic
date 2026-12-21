@@ -1,3 +1,4 @@
+import 'package:play_with_relic/src/entities/page.dart';
 import 'package:play_with_relic/src/entities/user.dart';
 import 'package:play_with_relic/src/repositories/user_repository.dart';
 
@@ -10,9 +11,41 @@ class FakeUserRepository implements UserRepository {
   /// Test helper: the stored hash of a user.
   String? hashOf(int id) => _hashes[id];
 
+  /// Test helper: every stored user.
+  Iterable<User> get all => _rows.values;
+
+  /// Test helper: mimics `ON DELETE SET NULL` of `users.department_id`.
+  void clearDepartment(int departmentId) {
+    for (final u in _rows.values.toList()) {
+      if (u.departmentId == departmentId) {
+        _rows[u.id] = u.copyWith(departmentId: null);
+      }
+    }
+  }
+
   @override
-  Future<List<User>> findAllByAdmin(int adminId) async =>
-      _rows.values.where((u) => u.adminId == adminId).toList();
+  Future<Page<User>> findPageByAdmin(
+    int adminId,
+    PageRequest request, {
+    int? departmentId,
+  }) async {
+    final matching = _rows.values
+        .where(
+          (u) =>
+              u.adminId == adminId &&
+              (departmentId == null || u.departmentId == departmentId),
+        )
+        .toList();
+    return Page(
+      items: matching
+          .skip((request.page - 1) * request.pageSize)
+          .take(request.pageSize)
+          .toList(),
+      total: matching.length,
+      page: request.page,
+      pageSize: request.pageSize,
+    );
+  }
 
   @override
   Future<User?> findById(int id) async => _rows[id];
@@ -33,12 +66,14 @@ class FakeUserRepository implements UserRepository {
     required String email,
     required String passwordHash,
     required int adminId,
+    int? departmentId,
   }) async {
     final user = User(
       id: _nextId++,
       name: name,
       email: email,
       adminId: adminId,
+      departmentId: departmentId,
       createdAt: DateTime.now(),
     );
     _hashes[user.id] = passwordHash;

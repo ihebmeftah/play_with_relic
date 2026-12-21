@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:taskflow/core/network/api_exception.dart';
 import 'package:taskflow/core/network/api_response.dart';
+import 'package:taskflow/core/network/paged_response.dart';
 import 'package:taskflow/core/network/token_refresher.dart';
 import 'package:taskflow/core/storage/token_storage.dart';
 import 'package:taskflow/features/auth/data/auth_api.dart';
@@ -12,6 +13,11 @@ import 'package:taskflow/features/auth/models/user.dart';
 import 'package:taskflow/features/health/data/health_api.dart';
 import 'package:taskflow/features/health/data/health_repository.dart';
 import 'package:taskflow/features/health/models/health_status.dart';
+import 'package:taskflow/features/team/data/team_api.dart';
+import 'package:taskflow/features/team/data/team_repository.dart';
+import 'package:taskflow/features/team/models/department.dart';
+import 'package:taskflow/features/team/models/team_member.dart';
+import 'package:taskflow/features/team/models/team_requests.dart';
 
 final testUser = User(
   id: 1,
@@ -149,3 +155,134 @@ const invalidCredentials = ApiException(
   statusCode: 401,
   message: 'Invalid email or password',
 );
+
+// ------------------------------------------------------------------ team
+
+TeamMember member(int id, {String? name, int? departmentId}) => TeamMember(
+  id: id,
+  name: name ?? 'User $id',
+  email: 'user$id@example.com',
+  adminId: 1,
+  departmentId: departmentId,
+  createdAt: DateTime.utc(2026, 1, 15),
+);
+
+Department department(int id, String name, {int userCount = 0}) => Department(
+  id: id,
+  name: name,
+  userCount: userCount,
+  createdAt: DateTime.utc(2026, 1, 15),
+);
+
+/// In-memory [TeamRepository] for widget tests: real paging over [members],
+/// scriptable failures via [failNext].
+class FakeTeamRepository extends TeamRepository {
+  FakeTeamRepository({List<TeamMember>? members, List<Department>? departments})
+    : members_ = [...?members],
+      departments_ = [...?departments],
+      super(_UnusedTeamApi());
+
+  final List<TeamMember> members_;
+  final List<Department> departments_;
+
+  /// Thrown by the next call (then cleared).
+  Object? failNext;
+
+  /// Thrown by every `members()` call while set.
+  Object? membersError;
+  final createdMembers = <CreateMemberRequest>[];
+  final createdDepartments = <DepartmentRequest>[];
+  final deletedMembers = <int>[];
+
+  T _check<T>(T Function() body) {
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
+    }
+    return body();
+  }
+
+  @override
+  Future<PagedResponse<TeamMember>> members({
+    int page = 1,
+    int? departmentId,
+  }) async => _check(() {
+    if (membersError case final error?) throw error;
+    final matching = members_
+        .where((m) => departmentId == null || m.departmentId == departmentId)
+        .toList();
+    const size = TeamRepository.pageSize;
+    final total = matching.length;
+    return PagedResponse(
+      data: matching.skip((page - 1) * size).take(size).toList(),
+      meta: PageMeta(
+        page: page,
+        pageSize: size,
+        total: total,
+        totalPages: total == 0 ? 1 : (total + size - 1) ~/ size,
+      ),
+    );
+  });
+
+  @override
+  Future<TeamMember> createMember(CreateMemberRequest request) async =>
+      _check(() {
+        createdMembers.add(request);
+        final m = TeamMember(
+          id: members_.length + 100,
+          name: request.name,
+          email: request.email,
+          adminId: 1,
+          departmentId: request.departmentId,
+          createdAt: DateTime.utc(2026),
+        );
+        members_.add(m);
+        return m;
+      });
+
+  @override
+  Future<void> deleteMember(int id) async => _check(() {
+    deletedMembers.add(id);
+    members_.removeWhere((m) => m.id == id);
+  });
+
+  @override
+  Future<List<Department>> departments() async =>
+      _check(() => [...departments_]);
+
+  @override
+  Future<Department> createDepartment(DepartmentRequest request) async =>
+      _check(() {
+        createdDepartments.add(request);
+        final d = department(departments_.length + 100, request.name);
+        departments_.add(d);
+        return d;
+      });
+}
+
+class _UnusedTeamApi implements TeamApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+/// Scriptable [TeamApi] for repository unit tests.
+class FakeTeamApi implements TeamApi {
+  Future<PagedResponse<TeamMember>> Function(int page, int pageSize, int? d)?
+  onList;
+  Future<ApiResponse<TeamMember>> Function(CreateMemberRequest body)? onCreate;
+
+  @override
+  Future<PagedResponse<TeamMember>> listMembers({
+    int page = 1,
+    int pageSize = 20,
+    int? departmentId,
+  }) => onList!(page, pageSize, departmentId);
+
+  @override
+  Future<ApiResponse<TeamMember>> createMember(CreateMemberRequest body) =>
+      onCreate!(body);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}

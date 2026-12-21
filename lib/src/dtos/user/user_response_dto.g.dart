@@ -12,6 +12,7 @@ _UserResponseDto _$UserResponseDtoFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       email: json['email'] as String,
       adminId: (json['adminId'] as num).toInt(),
+      departmentId: (json['departmentId'] as num?)?.toInt(),
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: json['updatedAt'] == null
           ? null
@@ -24,6 +25,7 @@ Map<String, dynamic> _$UserResponseDtoToJson(_UserResponseDto instance) =>
       'name': instance.name,
       'email': instance.email,
       'adminId': instance.adminId,
+      'departmentId': instance.departmentId,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt?.toIso8601String(),
     };

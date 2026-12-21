@@ -13,6 +13,9 @@ abstract class User with _$User {
     required String name,
     required String email,
     required int adminId,
+
+    /// Optional department (owned by the same admin).
+    int? departmentId,
     required DateTime createdAt,
     DateTime? updatedAt,
   }) = _User;

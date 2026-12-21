@@ -1,6 +1,7 @@
 import 'package:relic/relic.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/department_controller.dart';
 import '../controllers/docs_controller.dart';
 import '../controllers/health_controller.dart';
 import '../controllers/user_controller.dart';
@@ -10,6 +11,7 @@ import '../entities/role.dart';
 import '../middleware/authenticate.dart';
 import '../middleware/require_role.dart';
 import 'auth_routes.dart';
+import 'department_routes.dart';
 import 'docs_routes.dart';
 import 'health_routes.dart';
 import 'user_routes.dart';
@@ -24,6 +26,7 @@ RelicRouter buildRouter({
   required DocsController docsController,
   required AuthController authController,
   required UserController userController,
+  required DepartmentController departmentController,
 }) {
   // Reusable access rules.
   final authenticated = authenticate(tokens); // 401 without a valid token
@@ -43,8 +46,13 @@ RelicRouter buildRouter({
       ),
     )
     // Admins only; each admin manages their own users.
+    ..inject(UserRoutes(userController, middleware: [authenticated, adminOnly]))
+    // Admins only; each admin manages their own departments.
     ..inject(
-      UserRoutes(userController, middleware: [authenticated, adminOnly]),
+      DepartmentRoutes(
+        departmentController,
+        middleware: [authenticated, adminOnly],
+      ),
     );
 
   router.fallback = respondWith(

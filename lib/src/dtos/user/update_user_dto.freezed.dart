@@ -16,7 +16,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$UpdateUserDto {
 
- String? get name; String? get email; String? get password;
+ String? get name; String? get email; String? get password; int? get departmentId;/// Whether `departmentId` was in the body: `null` then means "remove
+/// from the department", while an absent key means "unchanged".
+@JsonKey(includeFromJson: false, includeToJson: false) bool get departmentIdProvided;
 /// Create a copy of UpdateUserDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +32,20 @@ $UpdateUserDtoCopyWith<UpdateUserDto> get copyWith => _$UpdateUserDtoCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as UpdateUserDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateUserDto&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.password, _this.password) || other.password == _this.password));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateUserDto&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.password, _this.password) || other.password == _this.password)&&(identical(other.departmentId, _this.departmentId) || other.departmentId == _this.departmentId)&&(identical(other.departmentIdProvided, _this.departmentIdProvided) || other.departmentIdProvided == _this.departmentIdProvided));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as UpdateUserDto;
-  return Object.hash(runtimeType,_this.name,_this.email,_this.password);
+  return Object.hash(runtimeType,_this.name,_this.email,_this.password,_this.departmentId,_this.departmentIdProvided);
 }
 
 @override
 String toString() {
   final _this = this as UpdateUserDto;
-  return 'UpdateUserDto(name: ${_this.name}, email: ${_this.email}, password: ${_this.password})';
+  return 'UpdateUserDto(name: ${_this.name}, email: ${_this.email}, password: ${_this.password}, departmentId: ${_this.departmentId}, departmentIdProvided: ${_this.departmentIdProvided})';
 }
 
 
@@ -54,7 +56,7 @@ abstract mixin class $UpdateUserDtoCopyWith<$Res>  {
   factory $UpdateUserDtoCopyWith(UpdateUserDto value, $Res Function(UpdateUserDto) _then) = _$UpdateUserDtoCopyWithImpl;
 @useResult
 $Res call({
- String? name, String? email, String? password
+ String? name, String? email, String? password, int? departmentId,@JsonKey(includeFromJson: false, includeToJson: false) bool departmentIdProvided
 });
 
 
@@ -71,12 +73,14 @@ class _$UpdateUserDtoCopyWithImpl<$Res>
 
 /// Create a copy of UpdateUserDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,Object? email = freezed,Object? password = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,Object? email = freezed,Object? password = freezed,Object? departmentId = freezed,Object? departmentIdProvided = null,}) {
   return _then(UpdateUserDto(
 name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String?,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String?,password: freezed == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,departmentId: freezed == departmentId ? _self.departmentId : departmentId // ignore: cast_nullable_to_non_nullable
+as int?,departmentIdProvided: null == departmentIdProvided ? _self.departmentIdProvided : departmentIdProvided // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -161,10 +165,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? name,  String? email,  String? password)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? name,  String? email,  String? password,  int? departmentId, @JsonKey(includeFromJson: false, includeToJson: false)  bool departmentIdProvided)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UpdateUserDto() when $default != null:
-return $default(_that.name,_that.email,_that.password);case _:
+return $default(_that.name,_that.email,_that.password,_that.departmentId,_that.departmentIdProvided);case _:
   return orElse();
 
 }
@@ -182,10 +186,10 @@ return $default(_that.name,_that.email,_that.password);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? name,  String? email,  String? password)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? name,  String? email,  String? password,  int? departmentId, @JsonKey(includeFromJson: false, includeToJson: false)  bool departmentIdProvided)  $default,) {final _that = this;
 switch (_that) {
 case _UpdateUserDto():
-return $default(_that.name,_that.email,_that.password);case _:
+return $default(_that.name,_that.email,_that.password,_that.departmentId,_that.departmentIdProvided);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -202,10 +206,10 @@ return $default(_that.name,_that.email,_that.password);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? name,  String? email,  String? password)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? name,  String? email,  String? password,  int? departmentId, @JsonKey(includeFromJson: false, includeToJson: false)  bool departmentIdProvided)?  $default,) {final _that = this;
 switch (_that) {
 case _UpdateUserDto() when $default != null:
-return $default(_that.name,_that.email,_that.password);case _:
+return $default(_that.name,_that.email,_that.password,_that.departmentId,_that.departmentIdProvided);case _:
   return null;
 
 }
@@ -217,12 +221,16 @@ return $default(_that.name,_that.email,_that.password);case _:
 @JsonSerializable()
 
 class _UpdateUserDto implements UpdateUserDto {
-  const _UpdateUserDto({this.name, this.email, this.password});
+  const _UpdateUserDto({this.name, this.email, this.password, this.departmentId, @JsonKey(includeFromJson: false, includeToJson: false) this.departmentIdProvided = false});
   factory _UpdateUserDto.fromJson(Map<String, dynamic> json) => _$UpdateUserDtoFromJson(json);
 
 @override final  String? name;
 @override final  String? email;
 @override final  String? password;
+@override final  int? departmentId;
+/// Whether `departmentId` was in the body: `null` then means "remove
+/// from the department", while an absent key means "unchanged".
+@override@JsonKey(includeFromJson: false, includeToJson: false) final  bool departmentIdProvided;
 
 /// Create a copy of UpdateUserDto
 /// with the given fields replaced by the non-null parameter values.
@@ -237,18 +245,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UpdateUserDto&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.password, password) || other.password == password));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UpdateUserDto&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.password, password) || other.password == password)&&(identical(other.departmentId, departmentId) || other.departmentId == departmentId)&&(identical(other.departmentIdProvided, departmentIdProvided) || other.departmentIdProvided == departmentIdProvided));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,email,password);
+    return Object.hash(runtimeType,name,email,password,departmentId,departmentIdProvided);
 }
 
 @override
 String toString() {
-    return 'UpdateUserDto(name: $name, email: $email, password: $password)';
+    return 'UpdateUserDto(name: $name, email: $email, password: $password, departmentId: $departmentId, departmentIdProvided: $departmentIdProvided)';
 }
 
 
@@ -259,7 +267,7 @@ abstract mixin class _$UpdateUserDtoCopyWith<$Res> implements $UpdateUserDtoCopy
   factory _$UpdateUserDtoCopyWith(_UpdateUserDto value, $Res Function(_UpdateUserDto) _then) = __$UpdateUserDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String? name, String? email, String? password
+ String? name, String? email, String? password, int? departmentId,@JsonKey(includeFromJson: false, includeToJson: false) bool departmentIdProvided
 });
 
 
@@ -276,12 +284,14 @@ class __$UpdateUserDtoCopyWithImpl<$Res>
 
 /// Create a copy of UpdateUserDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = freezed,Object? email = freezed,Object? password = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = freezed,Object? email = freezed,Object? password = freezed,Object? departmentId = freezed,Object? departmentIdProvided = null,}) {
   return _then(_UpdateUserDto(
 name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String?,email: freezed == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String?,password: freezed == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,departmentId: freezed == departmentId ? _self.departmentId : departmentId // ignore: cast_nullable_to_non_nullable
+as int?,departmentIdProvided: null == departmentIdProvided ? _self.departmentIdProvided : departmentIdProvided // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

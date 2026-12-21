@@ -36,6 +36,12 @@ final class const UserRow({
   @Column(name: 'admin_id')
   @References('admins', onDelete: 'cascade')
   required final int adminId,
+
+  /// Optional department (of the same admin). Deleting the department
+  /// keeps the user and clears this.
+  @Column(name: 'department_id')
+  @References('departments', onDelete: 'set null')
+  final int? departmentId,
 });
 
 /// `refresh_tokens` table: long-lived, single-use tokens that buy a new
@@ -56,4 +62,18 @@ final class const RefreshTokenRow({
 
   /// Set when the token is used (rotated) or the session logs out.
   @Column(name: 'revoked_at') final DateTime? revokedAt,
+});
+
+/// `departments` table: groups of users, owned by one admin. Names are
+/// unique per admin (checked in `DepartmentService`).
+@Table('departments')
+final class const DepartmentRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  required final String name,
+  final String? description,
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  required final int adminId,
+  @Column(name: 'created_at') required final DateTime createdAt,
+  @Column(name: 'updated_at') final DateTime? updatedAt,
 });

@@ -6,6 +6,7 @@ import '../../features/auth/views/register_screen.dart';
 import '../../features/auth/views/splash_screen.dart';
 import '../../features/home/views/home_screen.dart';
 import '../../features/home/views/widgets/app_shell.dart';
+import '../../features/team/views/team_screen.dart';
 
 part 'routes.g.dart';
 
@@ -53,7 +54,10 @@ class RegisterRoute extends GoRouteData with $RegisterRoute {
 /// Everything behind sign-in shares the sidebar/top-bar shell. Add new
 /// pages (tasks, projects, ...) as children here.
 @TypedShellRoute<AppShellRoute>(
-  routes: <TypedRoute<RouteData>>[TypedGoRoute<HomeRoute>(path: '/')],
+  routes: <TypedRoute<RouteData>>[
+    TypedGoRoute<HomeRoute>(path: '/'),
+    TypedGoRoute<TeamRoute>(path: '/team'),
+  ],
 )
 class AppShellRoute extends ShellRouteData {
   const AppShellRoute();
@@ -69,6 +73,18 @@ class HomeRoute extends GoRouteData with $HomeRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       fadePage(state, const HomeScreen());
+}
+
+/// Team: users and departments (admins only). [tab] is `users` (default)
+/// or `departments`, kept in the URL (`/team?tab=departments`).
+class TeamRoute extends GoRouteData with $TeamRoute {
+  const TeamRoute({this.tab});
+
+  final String? tab;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, TeamScreen(tab: TeamTab.parse(tab)));
 }
 
 /// Short fade between pages: feels native on the web, no sliding.

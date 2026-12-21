@@ -28,7 +28,8 @@ void main() {
 
   setUp(() async {
     await database.session.run(
-      'TRUNCATE refresh_tokens, users, admins RESTART IDENTITY CASCADE',
+      'TRUNCATE refresh_tokens, users, departments, admins '
+      'RESTART IDENTITY CASCADE',
     );
     app = buildApp(const AppConfig(logRequests: false), database: database);
     final server = await app.serve(

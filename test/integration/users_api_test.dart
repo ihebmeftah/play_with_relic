@@ -81,7 +81,8 @@ void main() {
 
   setUp(() async {
     await database.session.run(
-      'TRUNCATE refresh_tokens, users, admins RESTART IDENTITY CASCADE',
+      'TRUNCATE refresh_tokens, users, departments, admins '
+      'RESTART IDENTITY CASCADE',
     );
     await bootstrapAdmin(config, database);
     app = buildApp(config, database: database);
@@ -346,6 +347,101 @@ void main() {
         token: adminToken,
       );
       expect(status, 404);
+    });
+
+    test('GET /users is paginated with meta', () async {
+      for (var i = 1; i <= 5; i++) {
+        await createUser('u$i@test.io');
+      }
+      var (status, body, _) = await send(
+        'GET',
+        '/api/v1/users?page=2&pageSize=2',
+        token: adminToken,
+      );
+      expect(status, 200);
+      expect((body!['data'] as List).map((u) => u['email']), [
+        'u3@test.io',
+        'u4@test.io',
+      ]);
+      expect(body['meta'], {
+        'page': 2,
+        'pageSize': 2,
+        'total': 5,
+        'totalPages': 3,
+      });
+
+      (status, body, _) = await send('GET', '/api/v1/users', token: adminToken);
+      expect(body!['meta'], containsPair('pageSize', 20));
+
+      (status, body, _) = await send(
+        'GET',
+        '/api/v1/users?page=0&pageSize=500',
+        token: adminToken,
+      );
+      expect(status, 422);
+      expect(
+        (body!['error']['details'] as Map).keys,
+        containsAll(['page', 'pageSize']),
+      );
+
+      (status, _, _) = await send(
+        'GET',
+        '/api/v1/users?page=abc',
+        token: adminToken,
+      );
+      expect(status, 400);
+    });
+
+    test('departmentId: set, filter, clear, and owner checks', () async {
+      var (status, body, _) = await send(
+        'POST',
+        '/api/v1/departments',
+        json: {'name': 'Engineering'},
+        token: adminToken,
+      );
+      expect(status, 201);
+      final dept = body!['data']['id'] as int;
+
+      (status, body, _) = await send(
+        'POST',
+        '/api/v1/users',
+        json: {
+          'name': 'Ada',
+          'email': 'ada@test.io',
+          'password': 'pass-1234',
+          'departmentId': dept,
+        },
+        token: adminToken,
+      );
+      expect(status, 201);
+      expect(body!['data']['departmentId'], dept);
+      final id = body['data']['id'];
+      await createUser('nodept@test.io');
+
+      (status, body, _) = await send(
+        'GET',
+        '/api/v1/users?departmentId=$dept',
+        token: adminToken,
+      );
+      expect((body!['data'] as List).map((u) => u['id']), [id]);
+
+      (status, body, _) = await send(
+        'PATCH',
+        '/api/v1/users/$id',
+        json: {'departmentId': null},
+        token: adminToken,
+      );
+      expect(status, 200);
+      expect(body!['data']['departmentId'], isNull);
+
+      (status, body, _) = await send(
+        'PATCH',
+        '/api/v1/users/$id',
+        json: {'departmentId': 999},
+        token: adminToken,
+      );
+      expect(status, 422);
+      expect(body!['error']['details'], contains('departmentId'));
     });
 
     test('an email used by an admin returns 409', () async {

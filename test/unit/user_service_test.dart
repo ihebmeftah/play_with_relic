@@ -5,12 +5,14 @@ import 'package:play_with_relic/src/services/user_service.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_admin_repository.dart';
+import '../support/fake_department_repository.dart';
 import '../support/fake_password_hasher.dart';
 import '../support/fake_user_repository.dart';
 
 void main() {
   late FakeUserRepository users;
   late FakeAdminRepository admins;
+  late FakeDepartmentRepository departments;
   late UserService service;
   const me = 1; // the calling admin
   const other = 2; // another admin
@@ -18,7 +20,8 @@ void main() {
   setUp(() async {
     users = FakeUserRepository();
     admins = FakeAdminRepository();
-    service = UserService(users, admins, FakePasswordHasher());
+    departments = FakeDepartmentRepository(users);
+    service = UserService(users, admins, departments, FakePasswordHasher());
     await admins.create(name: 'Me', email: 'me@x.io', passwordHash: 'h');
     await admins.create(name: 'Other', email: 'other@x.io', passwordHash: 'h');
   });
@@ -42,7 +45,71 @@ void main() {
       other,
       const CreateUserDto(name: 'B', email: 'b@x.io', password: 'secret123'),
     );
-    expect((await service.list(me)).map((u) => u.email), ['ada@example.com']);
+    final page = await service.list(me, (page: 1, pageSize: 20));
+    expect(page.items.map((u) => u.email), ['ada@example.com']);
+    expect(page.total, 1);
+  });
+
+  test('list paginates and reports the total', () async {
+    for (var i = 1; i <= 5; i++) {
+      await service.create(
+        me,
+        CreateUserDto(name: 'U$i', email: 'u$i@x.io', password: 'secret123'),
+      );
+    }
+    final page = await service.list(me, (page: 2, pageSize: 2));
+    expect(page.items.map((u) => u.name), ['U3', 'U4']);
+    expect((page.total, page.totalPages), (5, 3));
+  });
+
+  group('department', () {
+    test('create and update set it; null on update removes it', () async {
+      final dept = await departments.create(name: 'Eng', adminId: me);
+      final u = await service.create(me, ada.copyWith(departmentId: dept.id));
+      expect(u.departmentId, dept.id);
+
+      final renamed = await service.update(
+        me,
+        u.id,
+        UpdateUserDto.validated({'name': 'Grace'}),
+      );
+      expect(renamed.departmentId, dept.id); // absent → unchanged
+
+      final cleared = await service.update(
+        me,
+        u.id,
+        UpdateUserDto.validated({'departmentId': null}),
+      );
+      expect(cleared.departmentId, isNull);
+    });
+
+    test('another admin\'s department → 422 on departmentId', () async {
+      final theirs = await departments.create(name: 'Ops', adminId: other);
+      expect(
+        () => service.create(me, ada.copyWith(departmentId: theirs.id)),
+        throwsA(
+          isA<ValidationException>().having(
+            (e) => (e.details as Map).keys,
+            'fields',
+            ['departmentId'],
+          ),
+        ),
+      );
+    });
+
+    test('list can filter by department', () async {
+      final dept = await departments.create(name: 'Eng', adminId: me);
+      await service.create(me, ada.copyWith(departmentId: dept.id));
+      await service.create(
+        me,
+        const CreateUserDto(name: 'B', email: 'b@x.io', password: 'secret123'),
+      );
+      final page = await service.list(me, (
+        page: 1,
+        pageSize: 20,
+      ), departmentId: dept.id);
+      expect(page.items.map((u) => u.email), ['ada@example.com']);
+    });
   });
 
   test('another admin\'s user is 404 for read, update and delete', () async {
