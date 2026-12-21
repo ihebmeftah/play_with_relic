@@ -2,6 +2,15 @@
 
 This guide explains how the API knows **who** is calling (authentication) and **what** they may do (authorization), and how to protect a new endpoint.
 
+There are two kinds of account, in two tables:
+
+| Table | Entity | JWT `role` | Can |
+| --- | --- | --- | --- |
+| `admins` | `Admin` | `admin` | Sign up (`POST /auth/register`), manage **their own** users (`/api/v1/users`) |
+| `users` | `User` (`adminId` → `admins.id`, cascade delete) | `user` | Log in, `GET /auth/me` |
+
+There is no `role` column: the role is *which table the account is in*, and it lives only in the token. An email is unique across both tables, so one login endpoint serves both.
+
 | Question | Name | Failure | Where |
 | --- | --- | --- | --- |
 | Who are you? | Authentication | **401 Unauthorized** | `POST /api/v1/auth/login`, `authenticate()` middleware |
@@ -14,9 +23,11 @@ This guide explains how the API knows **who** is calling (authentication) and **
 | File | Role |
 | --- | --- |
 | `lib/src/core/security/password_hasher.dart` | `PasswordHasher` interface + `BcryptPasswordHasher` |
-| `lib/src/core/security/token_service.dart` | `TokenService` interface + `JwtTokenService`; `AuthClaims` (`userId`, `email`, `role`) |
-| `lib/src/entities/role.dart` | `Role` enum: `user`, `admin` |
-| `lib/src/services/auth_service.dart` | Login, "who am I", first-admin bootstrap |
+| `lib/src/core/security/token_service.dart` | `TokenService` interface + `JwtTokenService`; `AuthClaims` (`id`, `email`, `role`) |
+| `lib/src/entities/role.dart` | `Role` enum: `user`, `admin` (JWT claim only, not stored) |
+| `lib/src/entities/account.dart` | `Account` = `AdminAccount(Admin)` or `UserAccount(User)`: what login/tokens/`me` work with |
+| `lib/src/services/auth_service.dart` | Login (both tables), admin sign-up, "who am I", first-admin bootstrap |
+| `lib/src/services/email_rules.dart` | `ensureEmailFree`: an email must be free in `admins` **and** `users` |
 | `lib/src/middleware/authenticate.dart` | Bearer token → `req.auth` (401 otherwise) |
 | `lib/src/middleware/require_role.dart` | Role check (403 otherwise); `writeMethods` |
 | `lib/src/routes/api_routes.dart` | Builds the access rules and applies them to route groups |
@@ -34,14 +45,14 @@ Both security classes sit behind interfaces, so services never import `bcrypt` o
 client                                     server
   │ POST /api/v1/auth/login                  │
   │ {"email", "password"}  ─────────────────▶│ AuthService.login
-  │                                          │   find user by email
+  │                                          │   find email in admins, then users
   │                                          │   bcrypt-verify the password
   │                                          │   sign a JWT (sub, email, role)
   │◀──────── 200 {"data": {accessToken, ...}}│
   │                                          │
   │ GET /api/v1/users                        │
   │ Authorization: Bearer <accessToken> ────▶│ authenticate(): verify the JWT
-  │                                          │   → req.auth = (userId, email, role)
+  │                                          │   → req.auth = (id, email, role)
   │◀──────────────────────────── 200 / 401   │ controller
 ```
 
@@ -68,7 +79,7 @@ A wrong email and a wrong password both return the same `401 Invalid email or pa
 
 ### Passwords (bcrypt)
 
-- Passwords are stored only as a bcrypt hash in `users.password_hash`. `UserResponseDto` never contains the password or the hash.
+- Passwords are stored only as a bcrypt hash in `admins.password_hash` / `users.password_hash`. Response DTOs never contain the password or the hash.
 - `BCRYPT_COST` sets the work factor (4–31, default 10). Each +1 doubles the hashing time. Tests use 4 to stay fast.
 - bcrypt ignores everything after 72 bytes, so the schemas reject passwords longer than 72 characters. On create and update, passwords need at least 8 characters (`userPasswordSchema` in `dtos/user/user_schemas.dart`).
 - Users who existed before migration `v002` got the placeholder hash `'!'`. It never matches, so those users can't log in until an admin sets a password for them (`PATCH /api/v1/users/:id` with `{"password": "..."}`).
@@ -79,9 +90,9 @@ A wrong email and a wrong password both return the same `401 Invalid email or pa
 
 | Claim | Value |
 | --- | --- |
-| `sub` | user id |
-| `email` | user email |
-| `role` | `user` or `admin` |
+| `sub` | account id: a row id in `admins` (role `admin`) or `users` (role `user`) |
+| `email` | account email |
+| `role` | `admin` or `user`: which table `sub` points into. Ids repeat across the two tables, so always read `id` together with `role` |
 | `iss` | `play_with_relic` (checked on verify) |
 | `exp` | now + `JWT_TTL_MINUTES` |
 
@@ -104,7 +115,7 @@ Behind it, any handler or middleware can read the caller:
 ```dart
 import '../middleware/authenticate.dart';
 
-final AuthClaims caller = req.auth; // (userId, email, role)
+final AuthClaims caller = req.auth; // (id, email, role)
 ```
 
 `req.auth` is only set behind `authenticate`. If you read it on a route without that middleware, Relic throws a `StateError`, and the client gets a **500**, not a 401.
@@ -113,8 +124,7 @@ final AuthClaims caller = req.auth; // (userId, email, role)
 
 The server never looks a token up in the database. It only checks the signature and the expiry. So, until a token expires:
 
-- **Changing a user's role doesn't affect their existing token.** A user demoted from `admin` keeps admin rights until their token expires. `requireRole` reads the role from the token, not from the database.
-- **Deleting a user doesn't revoke their token** for most routes. `GET /auth/me` returns 401 because it loads the user, but `GET /api/v1/users` still works.
+- **Deleting an account doesn't revoke its token.** `GET /auth/me` returns 401 because it loads the account. A deleted admin's token still passes `requireRole`, but their `/users` list is empty because their users were cascade-deleted.
 - **There is no logout on the server.** The client simply forgets the token.
 - **Changing `JWT_SECRET` logs everybody out**, because all existing tokens become invalid. Use this in an emergency.
 
@@ -132,10 +142,10 @@ enum Role { user, admin }
 
 | Role | Can |
 | --- | --- |
-| `user` | Log in, read users, `GET /auth/me` |
-| `admin` | Everything, including creating, updating and deleting users and `POST /auth/register` |
+| `user` | Log in, `GET /auth/me` |
+| `admin` | Everything a user can, plus CRUD on **their own** users |
 
-The role is stored as text in `users.role`. An unknown stored value becomes `user` (`Role.parse`), so a bad value never grants more rights.
+The role is not stored. `JwtTokenService.issue(Account)` writes `account.role` (`AdminAccount` → `admin`, `UserAccount` → `user`). `Role.parse` turns an unknown claim into `user`, so a bad value never grants more rights.
 
 ### The `requireRole` middleware
 
@@ -151,7 +161,7 @@ It reads `req.auth`, so it must run **after** `authenticate`. See [Order matters
 
 ### Rules that need data belong in services
 
-Middleware only sees the request and the token. A rule that needs the database or the target record goes in the **service** and throws an `AppException`. The existing example is in `UserService`: deleting or demoting the **last admin** throws `ConflictException('Cannot remove the last admin')` (409). Without that rule, nobody could manage users any more.
+Middleware only sees the request and the token. A rule that needs the database or the target record goes in the **service** and throws an `AppException`. The existing example is ownership in `UserService`: every method takes the caller's admin id (`req.auth.id`), and a user owned by another admin is reported as `NotFoundException` (404, so it doesn't reveal that the id exists). Another one is `ensureEmailFree` (409 when the email is used in either table).
 
 Use `ForbiddenException` (403) when the rule is about *who* is asking, and `ConflictException` (409) when the rule is about the *state of the data*.
 
@@ -160,18 +170,19 @@ Use `ForbiddenException` (403) when the rule is about *who* is asking, and `Conf
 ```dart
 final authenticated = authenticate(tokens); // 401 without a valid token
 final adminOnly = requireRole(Role.admin); // 403 unless admin
-final adminWrites = requireRole(Role.admin, only: writeMethods);
 ```
+
+`requireRole(Role.admin, only: writeMethods)` is also available for "anyone reads, admins write" resources.
 
 The current map:
 
 | Route | Rule |
 | --- | --- |
 | `GET /health`, `GET /docs`, `GET /openapi.json` | public |
-| `POST /api/v1/auth/login` | public |
+| `POST /api/v1/auth/login` | public (admins and users) |
+| `POST /api/v1/auth/register` | public (creates an admin) |
 | `GET /api/v1/auth/me` | `authenticated` |
-| `POST /api/v1/auth/register` | `authenticated` + `adminOnly` |
-| `/api/v1/users` (all) | `authenticated` + `adminWrites` |
+| `/api/v1/users` (all) | `authenticated` + `adminOnly`, scoped to the caller's users in `UserService` |
 
 ---
 
@@ -184,13 +195,13 @@ Resource routes take a `middleware` list, applied outermost first (see `UserRout
 ```dart
 router.group('/api/v1')
   ..inject(
-    ProductRoutes(productController, middleware: [authenticated, adminWrites]),
+    ProductRoutes(productController, middleware: [authenticated, adminOnly]),
   );
 ```
 
 | Middleware list | Effect |
 | --- | --- |
-| `[authenticated, adminWrites]` | Any logged-in user reads; only admins write |
+| `[authenticated, requireRole(Role.admin, only: writeMethods)]` | Any logged-in account reads; only admins write |
 | `[authenticated]` | Any logged-in user can do everything |
 | `[authenticated, adminOnly]` | Admins only, even for reads |
 | `[]` | Public |
@@ -211,13 +222,14 @@ The step-by-step version is in [adding-a-feature.md](adding-a-feature.md), step 
 
 ### Recipe B: one route
 
-When routes in the same group need different rules, wrap each handler. A middleware is just `Handler Function(Handler)`, so call it on the handler. The outer call runs first. This is how `AuthRoutes` makes login public and register admin-only:
+When routes in the same group need different rules, wrap each handler. A middleware is just `Handler Function(Handler)`, so call it on the handler. The outer call runs first. This is how `AuthRoutes` keeps login and register public but `me` protected:
 
 ```dart
 router.group('/auth')
   ..post('/login', _controller.login) // public
-  ..post('/register', authenticated(adminOnly(_controller.register)))
+  ..post('/register', _controller.register) // public
   ..get('/me', authenticated(_controller.me));
+// An admin-only single route would be: authenticated(adminOnly(handler))
 ```
 
 ### Recipe C: use the caller in a controller
@@ -227,41 +239,36 @@ Read `req.auth` in the controller and pass plain values or `AuthClaims` to the s
 ```dart
 // controller
 Future<Response> me(Request req) async {
-  final user = await _auth.me(req.auth);
-  return JsonResponse.ok({'data': UserResponseDto.fromEntity(user).toJson()});
+  final account = await _auth.me(req.auth); // looks in admins or users by role
+  return JsonResponse.ok({
+    'data': AccountResponseDto.fromAccount(account).toJson(),
+  });
 }
 ```
 
 ### Recipe D: ownership ("only your own")
 
-Example: let users edit **their own** account, but not their role, while admins can edit anyone. This rule needs the caller **and** the target id, so it goes in the service:
+`UserService` already does this: admins only see their own users. The rule needs the caller **and** the target, so it lives in the service, and the controller passes `req.auth.id`:
 
 ```dart
 // services/user_service.dart
-Future<User> update(int id, UpdateUserDto dto, {required AuthClaims caller}) async {
-  if (caller.role != Role.admin) {
-    if (caller.userId != id) {
-      throw const ForbiddenException('You can only edit your own account');
-    }
-    if (dto.role != null) {
-      throw const ForbiddenException('Only admins can change roles');
-    }
+Future<User> getById(int adminId, int id) async {
+  final user = await _users.findById(id);
+  if (user == null || user.adminId != adminId) {
+    throw NotFoundException('User $id not found'); // 404, not 403
   }
-  // ... existing update logic ...
+  return user;
 }
 
 // controllers/user_controller.dart
-final user = await _service.update(id, dto, caller: req.auth);
+final user = await _service.getById(req.auth.id, req.pathParameters.get(idParam));
 ```
 
-The route then needs `authenticated` but not `adminWrites` for `PUT`/`PATCH`. Use Recipe B to keep `POST` and `DELETE` admin-only. Add unit tests for both the "self" case and the "someone else" case.
+`update` and `delete` call `getById` first, and `list` uses `findAllByAdmin`. Add unit tests for both "mine" and "someone else's" (see `user_service_test.dart`).
 
-### Recipe E: a new role
+### Recipe E: a new kind of account
 
-1. Add the value to `Role` in `entities/role.dart` (for example `editor`). The column is plain text, so no migration is needed.
-2. `userRoleSchema` uses `Role.values`, so the new value is accepted automatically. Update its error message (`'Role must be one of: user, admin'`).
-3. Add it to the `Role` schema `enum` in `lib/src/docs/openapi_spec.dart`.
-4. Use it: `requireRole(Role.editor)`. `requireRole` checks for **one exact role**, so an admin doesn't pass `requireRole(Role.editor)`. If you need "editor or admin", add a `Set<Role>` variant to the middleware.
+A role is a table here, so a new one (for example `editor`) means: a new `@Table` + migration, an entity, a repository, a new `Account` subclass returning the new `Role` value, a branch in `AuthService.login` / `me`, and `ensureEmailFree` checking the new table too. Then add the value to the `Role` schema `enum` in `lib/src/docs/openapi_spec.dart` and protect routes with `requireRole(Role.editor)`. `requireRole` checks **one exact role**; add a `Set<Role>` variant if you need "editor or admin".
 
 ### Order matters
 
@@ -278,17 +285,17 @@ authenticate → requireRole → other checks (require JSON, rate limit, ...) �
 
 1. Pick the rule (Recipe A or B). Use a service rule if it depends on data (Recipe D).
 2. Document it in Swagger (`lib/src/docs/openapi_spec.dart`): set `'security': _bearer` on the operation and list the `401` response (`_errorResponse('Unauthorized')`). Add `403` (`'Forbidden'`) for admin-only operations. For a public operation inside `/api/v1`, set `'security': <Object>[]`, like login.
-3. Integration test (`test/integration/`): the endpoint returns 401 without a token, 403 with a `user` token (if admin-only), and 2xx with the right token. See `users_api_test.dart` for the `login()` / `createUser()` helpers.
+3. Integration test (`test/integration/`): the endpoint returns 401 without a token, 403 with a `user` token (if admin-only), and 2xx with the right token. If data is owned, also check that another admin gets 404. See `users_api_test.dart` for the `login()` / `createUser()` helpers.
 4. Update the summary tables in `endpoint.md` and `README.md` (Auth column).
 
 ---
 
 ## 4. The first admin
 
-Only admins can create accounts, so the first admin comes from config. At startup, `bootstrapAdmin` (in `app.dart`) runs:
+Anyone can create an admin with `POST /api/v1/auth/register`. A fresh deployment can also get one from config: at startup, `bootstrapAdmin` (in `app.dart`) runs:
 
 - If an admin already exists, nothing happens.
-- If `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set: if a user already has that email, that user becomes admin (their password is unchanged). Otherwise a new admin account is created.
+- If `ADMIN_EMAIL` and `ADMIN_PASSWORD` are set, a new admin is created. If that email already belongs to a **user**, no admin is created and the startup log warns (an account can't be in both tables).
 - If they're not set and there's no admin, the startup log warns: `⚠️  no admin yet: set ADMIN_EMAIL and ADMIN_PASSWORD in .env`.
 
 The result is printed at startup on the `🔐` line.
@@ -321,7 +328,7 @@ curl http://127.0.0.1:8080/api/v1/users -H "authorization: Bearer $TOKEN"
 ## 7. Testing
 
 - **Middleware without a database:** `test/unit/auth_middleware_test.dart` builds a tiny app with `authenticate` + `requireRole` and signs tokens with a test `JwtTokenService`.
-- **Services:** `test/unit/auth_service_test.dart` uses `FakeUserRepository` + `FakePasswordHasher`.
+- **Services:** `test/unit/auth_service_test.dart` and `user_service_test.dart` use `FakeAdminRepository` + `FakeUserRepository` + `FakePasswordHasher`.
 - **Tokens:** `test/unit/token_service_test.dart`.
 - **End to end:** `test/integration/users_api_test.dart` bootstraps an admin with `bcryptCost: 4` and logs in through the real endpoint.
 
@@ -332,8 +339,9 @@ curl http://127.0.0.1:8080/api/v1/users -H "authorization: Bearer $TOKEN"
 | `401 Missing bearer token` | No `Authorization` header, or it doesn't start with `Bearer ` |
 | `401 Invalid token` | Copied incompletely, signed with another `JWT_SECRET`, or the server's secret changed |
 | `401 Token expired` | Log in again |
-| `401 Invalid email or password` for a user created before v002 | Placeholder hash `'!'`: an admin must set a password for that user |
-| `403 Requires the admin role` | The token belongs to a `user`. If you just promoted the user, log in again to get a token with the new role |
+| `401 Invalid email or password` for a user created before v002 | Placeholder hash `'!'`: their admin must set a password for that user |
+| `403 Requires the admin role` | The token belongs to a `user` (a row of `users`). Only admins can call `/api/v1/users` |
+| `404 User N not found` for a user that exists | It belongs to another admin |
 | 500 with `ContextProperty value not found` in the log | `req.auth` was read on a route without `authenticate`, or `requireRole` was registered before it |
 | Startup fails: `JWT_SECRET must be at least 32 characters` | Use a longer secret |
 | Nobody can log in on a fresh database | Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` in `.env` and restart |

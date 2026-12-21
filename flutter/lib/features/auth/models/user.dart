@@ -16,7 +16,8 @@ enum UserRole {
   };
 }
 
-/// The API's User object (`GET /auth/me`, `login.user`, `register`).
+/// The API's Account object (`GET /auth/me`, `login.user`, `register.user`):
+/// an admin (`admins` table) or a member (`users` table, owned by [adminId]).
 @JsonSerializable()
 class User {
   const User({
@@ -24,6 +25,7 @@ class User {
     required this.name,
     required this.email,
     required this.role,
+    this.adminId,
     required this.createdAt,
     this.updatedAt,
   });
@@ -36,6 +38,9 @@ class User {
 
   @JsonKey(unknownEnumValue: UserRole.unknown)
   final UserRole role;
+
+  /// For members only: the admin who owns this account.
+  final int? adminId;
   final DateTime createdAt;
   final DateTime? updatedAt;
 

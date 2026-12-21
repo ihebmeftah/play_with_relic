@@ -537,7 +537,7 @@ class ProductRoutes implements RouterInjectable {
   final ProductController _controller;
 
   /// Middleware scoped to this resource, outermost first
-  /// (e.g. `[authenticated, adminWrites]`).
+  /// (e.g. `[authenticated, adminOnly]`).
   final List<Middleware> middleware;
 
   @override
@@ -573,6 +573,7 @@ RelicRouter buildRouter({
   // Reusable access rules.
   final authenticated = authenticate(tokens); // 401 without a valid token
   final adminOnly = requireRole(Role.admin); // 403 unless admin
+  // New: any logged-in account reads, admins write.
   final adminWrites = requireRole(Role.admin, only: writeMethods);
 
   final router = RelicRouter()..inject(HealthRoutes(healthController));
@@ -585,9 +586,9 @@ RelicRouter buildRouter({
         adminOnly: adminOnly,
       ),
     )
-    // Reads: any logged-in user. Writes: admins only.
+    // Admins only; each admin manages their own users.
     ..inject(
-      UserRoutes(userController, middleware: [authenticated, adminWrites]),
+      UserRoutes(userController, middleware: [authenticated, adminOnly]),
     )
     ..inject(
       ProductRoutes(
@@ -599,18 +600,18 @@ RelicRouter buildRouter({
 }
 ```
 
-Access rules (already defined at the top of `buildRouter`):
+Access rules (defined at the top of `buildRouter`; `adminWrites` is added for this example):
 
 | Middleware list | Effect |
 | --- | --- |
-| `[authenticated, adminWrites]` | Any logged-in user can read; only admins can create, update or delete (used above) |
+| `[authenticated, adminWrites]` | Any logged-in account can read; only admins can create, update or delete (used above for products) |
 | `[authenticated]` | Any logged-in user can do everything |
-| `[authenticated, adminOnly]` | Admins only, even for reads |
+| `[authenticated, adminOnly]` | Admins only, even for reads (used for users) |
 | `[]` | Public |
 
 For other middleware on a resource (rate limit, JSON-only, ...) see [adding-middleware.md](adding-middleware.md).
 
-Inside a controller, `req.auth` gives the caller (`userId`, `email`, `role`); import `../middleware/authenticate.dart`.
+Inside a controller, `req.auth` gives the caller (`id`, `email`, `role`; `id` is in `admins` or `users` depending on `role`); import `../middleware/authenticate.dart`.
 
 ## 15. Wire it up: `lib/src/app.dart`
 

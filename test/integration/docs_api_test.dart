@@ -27,7 +27,9 @@ void main() {
   });
 
   setUp(() async {
-    await database.session.run('TRUNCATE users RESTART IDENTITY');
+    await database.session.run(
+      'TRUNCATE users, admins RESTART IDENTITY CASCADE',
+    );
     app = buildApp(const AppConfig(logRequests: false), database: database);
     final server = await app.serve(
       address: InternetAddress.loopbackIPv4,

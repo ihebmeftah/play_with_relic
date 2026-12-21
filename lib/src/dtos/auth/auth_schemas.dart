@@ -8,6 +8,7 @@ final loginSchema = object({
   'password': string().min(1).max(72),
 });
 
+/// Admin sign-up: same fields and rules as creating a user.
 final registerSchema = object({
   'name': userNameSchema,
   'email': userEmailSchema,

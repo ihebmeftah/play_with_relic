@@ -11,7 +11,6 @@ _CreateUserDto _$CreateUserDtoFromJson(Map<String, dynamic> json) =>
       name: json['name'] as String,
       email: json['email'] as String,
       password: json['password'] as String,
-      role: $enumDecodeNullable(_$RoleEnumMap, json['role']) ?? Role.user,
     );
 
 Map<String, dynamic> _$CreateUserDtoToJson(_CreateUserDto instance) =>
@@ -19,7 +18,4 @@ Map<String, dynamic> _$CreateUserDtoToJson(_CreateUserDto instance) =>
       'name': instance.name,
       'email': instance.email,
       'password': instance.password,
-      'role': _$RoleEnumMap[instance.role]!,
     };
-
-const _$RoleEnumMap = {Role.user: 'user', Role.admin: 'admin'};

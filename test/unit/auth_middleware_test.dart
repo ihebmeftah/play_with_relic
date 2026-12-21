@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:play_with_relic/src/core/http/json_response.dart';
 import 'package:play_with_relic/src/core/security/token_service.dart';
 import 'package:play_with_relic/src/entities/role.dart';
+import 'package:play_with_relic/src/entities/account.dart';
+import 'package:play_with_relic/src/entities/admin.dart';
 import 'package:play_with_relic/src/entities/user.dart';
 import 'package:play_with_relic/src/middleware/authenticate.dart';
 import 'package:play_with_relic/src/middleware/error_handler.dart';
@@ -17,17 +19,20 @@ void main() {
     secret: 'test-secret-test-secret-test-secret!',
     ttl: const Duration(minutes: 5),
   );
-  String tokenFor(Role role) => tokens
-      .issue(
-        User(
-          id: 1,
-          name: 'X',
-          email: 'x@x.io',
-          role: role,
-          createdAt: DateTime(2026),
-        ),
-      )
-      .token;
+  String tokenFor(Role role) => tokens.issue(switch (role) {
+    Role.admin => AdminAccount(
+      Admin(id: 1, name: 'X', email: 'x@x.io', createdAt: DateTime(2026)),
+    ),
+    Role.user => UserAccount(
+      User(
+        id: 1,
+        name: 'X',
+        email: 'x@x.io',
+        adminId: 1,
+        createdAt: DateTime(2026),
+      ),
+    ),
+  }).token;
 
   late RelicApp app;
   late Uri base;

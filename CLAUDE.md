@@ -51,18 +51,19 @@ docker/      postgres init script (creates DB_TEST_NAME), pgadmin servers.json
 - JSON responses only via `JsonResponse.ok/created/noContent/error`, payloads wrapped as `{"data": ...}`.
 - Typed path params: declare once as consts in `core/http/path_params.dart`, read with `req.pathParameters.get(idParam)`.
 - `ContextProperty` instances must be top-level globals (Relic limit: 1024).
-- Auth: `authenticate(tokens)` (401) then `requireRole(...)` (403); see `docs/authentication-and-authorization.md`. Data-dependent rules (ownership, last admin) go in services.
+- Auth: `authenticate(tokens)` (401) then `requireRole(...)` (403); see `docs/authentication-and-authorization.md`. Data-dependent rules (ownership, cross-table email uniqueness) go in services.
 - New resource → `new-resource` skill. New middleware → `new-middleware` skill. Relic API questions → `relic-api` skill.
 - Every new or changed endpoint must be reflected in `lib/src/docs/openapi_spec.dart` (Swagger at `/docs`); `docs_api_test.dart` checks documented routes exist.
 - Every new endpoint gets an integration test in `test/integration/` (real Postgres test DB); every service gets unit tests in `test/unit/` with a fake repository from `test/support/`.
 
 ## Auth
 
-- Login `POST /api/v1/auth/login` → HS256 JWT (`sub` = user id, `email`, `role`). No public sign-up: `POST /auth/register` and `POST /users` are admin-only. The first admin is created at startup by `bootstrapAdmin()` from `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
-- Protect routes in `api_routes.dart` with the shared middleware: `authenticated` (401), `adminOnly` / `adminWrites = requireRole(Role.admin, only: writeMethods)` (403). Pass them as `XxxRoutes(controller, middleware: [authenticated, adminWrites])` (outermost first). For a single route: `authenticated(adminOnly(handler))`. Read the caller with `req.auth` (`userId`, `email`, `role`).
+- Two account tables: `admins` (`AdminRow`/`Admin`) and `users` (`UserRow`/`User`, `admin_id` → `admins`, cascade). No `role` column: `Role` exists only as the JWT claim, derived from the table via `Account` (`AdminAccount` / `UserAccount`, `entities/account.dart`). Emails are unique across both tables (`services/email_rules.dart`).
+- Login `POST /api/v1/auth/login` (looks in `admins`, then `users`) → HS256 JWT (`sub` = account id, `email`, `role`); ids repeat across tables, so always use `id` with `role`. `POST /auth/register` is **public** and creates an admin. `bootstrapAdmin()` can also create the first admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
+- Protect routes in `api_routes.dart` with the shared middleware: `authenticated` (401), `adminOnly` (403). Pass them as `XxxRoutes(controller, middleware: [authenticated, adminOnly])` (outermost first). For a single route: `authenticated(adminOnly(handler))`. Read the caller with `req.auth` (`id`, `email`, `role`).
+- `/api/v1/users` is admin-only and scoped: `UserService` methods take the caller's admin id and answer 404 for another admin's user.
 - Passwords: hash only through `PasswordHasher` (services get it injected; unit tests use `FakePasswordHasher`). Request schemas cap passwords at 72 chars (bcrypt limit). Never put the hash on an entity or response DTO — repositories expose it only via `findCredentialsByEmail`.
-- Role is stored as text (`Role.name`); parse with `Role.parse`. `UserService` refuses to delete/demote the last admin (409).
-- Integration tests: `AppConfig(auth: AuthConfig(bcryptCost: 4, adminEmail: ..., adminPassword: ...))`, call `bootstrapAdmin` after `TRUNCATE`, then log in over HTTP to get a token.
+- Integration tests: `AppConfig(auth: AuthConfig(bcryptCost: 4, adminEmail: ..., adminPassword: ...))`, call `bootstrapAdmin` after `TRUNCATE users, admins RESTART IDENTITY CASCADE`, then log in over HTTP to get a token.
 
 ## Database (`package:orm` + PostgreSQL) gotchas
 
@@ -74,7 +75,7 @@ docker/      postgres init script (creates DB_TEST_NAME), pgadmin servers.json
 - Transactions: `db.transaction((tx) async { ... })` — use only `tx` inside; default isolation is serializable; nested transactions are rejected; a SQL error poisons the transaction.
 - Raw SQL: `db.session.run('...', parameters: [..])` with `$1` placeholders (used for `ping` and test `TRUNCATE`).
 - `PostgresDriver` owns a pool; the `public` schema must exist. Close with `db.close()`.
-- Tests run with `concurrency: 1` (`dart_test.yaml`) because files share the test DB; integration tests `TRUNCATE users RESTART IDENTITY` in `setUp`.
+- Tests run with `concurrency: 1` (`dart_test.yaml`) because files share the test DB; integration tests `TRUNCATE users, admins RESTART IDENTITY CASCADE` in `setUp`.
 
 ## Relic gotchas (verified against relic_core 2.0.1)
 

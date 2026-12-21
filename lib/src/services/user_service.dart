@@ -2,70 +2,60 @@ import '../core/exceptions/app_exception.dart';
 import '../core/security/password_hasher.dart';
 import '../dtos/user/create_user_dto.dart';
 import '../dtos/user/update_user_dto.dart';
-import '../entities/role.dart';
 import '../entities/user.dart';
+import '../repositories/admin_repository.dart';
 import '../repositories/user_repository.dart';
+import 'email_rules.dart';
 
-/// Business logic for users. Knows nothing about HTTP.
+/// Business logic for users. Every operation is scoped to the calling
+/// admin ([adminId]): an admin only sees and manages their own users, and
+/// another admin's user is reported as 404. Knows nothing about HTTP.
 class UserService {
-  UserService(this._repository, this._hasher);
+  UserService(this._users, this._admins, this._hasher);
 
-  final UserRepository _repository;
+  final UserRepository _users;
+  final AdminRepository _admins;
   final PasswordHasher _hasher;
 
-  Future<List<User>> list() => _repository.findAll();
+  Future<List<User>> list(int adminId) => _users.findAllByAdmin(adminId);
 
-  Future<User> getById(int id) async =>
-      await _repository.findById(id) ??
-      (throw NotFoundException('User $id not found'));
+  Future<User> getById(int adminId, int id) async {
+    final user = await _users.findById(id);
+    if (user == null || user.adminId != adminId) {
+      throw NotFoundException('User $id not found');
+    }
+    return user;
+  }
 
-  Future<User> create(CreateUserDto dto) async {
-    await _ensureEmailFree(dto.email);
-    return _repository.create(
+  Future<User> create(int adminId, CreateUserDto dto) async {
+    await ensureEmailFree(dto.email, admins: _admins, users: _users);
+    return _users.create(
       name: dto.name,
       email: dto.email,
       passwordHash: _hasher.hash(dto.password),
-      role: dto.role,
+      adminId: adminId,
     );
   }
 
-  Future<User> update(int id, UpdateUserDto dto) async {
-    final existing = await getById(id);
+  Future<User> update(int adminId, int id, UpdateUserDto dto) async {
+    final existing = await getById(adminId, id);
     if (dto.email != null && dto.email != existing.email) {
-      await _ensureEmailFree(dto.email!);
+      await ensureEmailFree(dto.email!, admins: _admins, users: _users);
     }
-    if (existing.role == Role.admin && dto.role == Role.user) {
-      await _ensureNotLastAdmin();
-    }
-    return _repository.update(
+    return _users.update(
       existing.copyWith(
         name: dto.name ?? existing.name,
         email: dto.email ?? existing.email,
-        role: dto.role ?? existing.role,
         updatedAt: DateTime.now(),
       ),
       passwordHash: dto.password == null ? null : _hasher.hash(dto.password!),
     );
   }
 
-  Future<void> delete(int id) async {
-    final existing = await getById(id);
-    if (existing.role == Role.admin) await _ensureNotLastAdmin();
-    if (!await _repository.delete(id)) {
+  Future<void> delete(int adminId, int id) async {
+    await getById(adminId, id);
+    if (!await _users.delete(id)) {
       throw NotFoundException('User $id not found');
-    }
-  }
-
-  Future<void> _ensureEmailFree(String email) async {
-    if (await _repository.findByEmail(email) != null) {
-      throw ConflictException('Email $email is already in use');
-    }
-  }
-
-  /// Without an admin nobody could manage users any more.
-  Future<void> _ensureNotLastAdmin() async {
-    if (await _repository.countByRole(Role.admin) <= 1) {
-      throw const ConflictException('Cannot remove the last admin');
     }
   }
 }

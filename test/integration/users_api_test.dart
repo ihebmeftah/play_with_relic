@@ -54,13 +54,14 @@ void main() {
     return body!['data']['accessToken'] as String;
   }
 
-  /// Admin creates a normal user and returns (id, token).
-  Future<(int, String)> createUser(String email) async {
+  /// An admin ([token], default the bootstrap admin) creates a user and
+  /// returns (id, the user's token).
+  Future<(int, String)> createUser(String email, {String? token}) async {
     final (status, body, _) = await send(
       'POST',
       '/api/v1/users',
       json: {'name': 'Ada', 'email': email, 'password': 'user-pass-1'},
-      token: adminToken,
+      token: token ?? adminToken,
     );
     expect(status, 201);
     return (body!['data']['id'] as int, await login(email, 'user-pass-1'));
@@ -79,7 +80,9 @@ void main() {
   });
 
   setUp(() async {
-    await database.session.run('TRUNCATE users RESTART IDENTITY');
+    await database.session.run(
+      'TRUNCATE users, admins RESTART IDENTITY CASCADE',
+    );
     await bootstrapAdmin(config, database);
     app = buildApp(config, database: database);
     final server = await app.serve(
@@ -126,14 +129,27 @@ void main() {
       }
     });
 
-    test('GET /auth/me returns the caller', () async {
-      final (status, body, _) = await send(
+    test('GET /auth/me returns the caller, admin or user', () async {
+      var (status, body, _) = await send(
         'GET',
         '/api/v1/auth/me',
         token: adminToken,
       );
       expect(status, 200);
       expect(body!['data']['email'], 'admin@test.io');
+      expect(body['data']['role'], 'admin');
+
+      // Same id 1 as the admin: the role claim picks the users table.
+      final (_, userToken) = await createUser('ada@test.io');
+      (status, body, _) = await send(
+        'GET',
+        '/api/v1/auth/me',
+        token: userToken,
+      );
+      expect(status, 200);
+      expect(body!['data'], containsPair('email', 'ada@test.io'));
+      expect(body['data'], containsPair('role', 'user'));
+      expect(body['data'], containsPair('adminId', 1));
 
       final (noToken, _, _) = await send('GET', '/api/v1/auth/me');
       expect(noToken, 401);
@@ -164,6 +180,16 @@ void main() {
       );
       expect(status, 409);
     });
+
+    test('register refuses an email that belongs to a user', () async {
+      await createUser('ada@test.io');
+      final (status, _, _) = await send(
+        'POST',
+        '/api/v1/auth/register',
+        json: {'name': 'A', 'email': 'ada@test.io', 'password': 'pass-1234'},
+      );
+      expect(status, 409);
+    });
   });
 
   group('/api/v1/users', () {
@@ -172,24 +198,56 @@ void main() {
       expect(status, 401);
     });
 
-    test('a normal user can read but not write', () async {
+    test('users get 403 on every /users route', () async {
       final (id, userToken) = await createUser('ada@test.io');
+      for (final (method, path) in [
+        ('GET', '/api/v1/users'),
+        ('GET', '/api/v1/users/$id'),
+        ('PATCH', '/api/v1/users/$id'),
+        ('DELETE', '/api/v1/users/$id'),
+      ]) {
+        final (status, body, _) = await send(
+          method,
+          path,
+          json: method == 'PATCH' ? {'name': 'X'} : null,
+          token: userToken,
+        );
+        expect(status, 403, reason: '$method $path');
+        expect(body!['error']['message'], 'Requires the admin role');
+      }
+    });
+
+    test('each admin sees and manages only their own users', () async {
+      final (mine, _) = await createUser('ada@test.io');
+      final (status0, reg, _) = await send(
+        'POST',
+        '/api/v1/auth/register',
+        json: {'name': 'B', 'email': 'b@test.io', 'password': 'pass-1234'},
+      );
+      expect(status0, 200);
+      final otherToken = reg!['data']['accessToken'] as String;
+      final (theirs, _) = await createUser('grace@test.io', token: otherToken);
+
       var (status, body, _) = await send(
         'GET',
         '/api/v1/users',
-        token: userToken,
+        token: adminToken,
       );
       expect(status, 200);
-      expect(body!['data'], hasLength(2));
+      expect((body!['data'] as List).map((u) => u['id']), [mine]);
 
-      (status, body, _) = await send(
-        'PATCH',
-        '/api/v1/users/$id',
-        json: {'role': 'admin'},
-        token: userToken,
-      );
-      expect(status, 403);
-      expect(body!['error']['message'], 'Requires the admin role');
+      (status, body, _) = await send('GET', '/api/v1/users', token: otherToken);
+      expect((body!['data'] as List).map((u) => u['id']), [theirs]);
+
+      for (final method in ['GET', 'PATCH', 'DELETE']) {
+        (status, _, _) = await send(
+          method,
+          '/api/v1/users/$theirs',
+          json: method == 'PATCH' ? {'name': 'X'} : null,
+          token: adminToken,
+        );
+        expect(status, 404, reason: '$method another admin\'s user');
+      }
     });
 
     test('full CRUD as admin', () async {
@@ -200,7 +258,8 @@ void main() {
         token: adminToken,
       );
       expect(status, 201);
-      expect(body!['data']['role'], 'user');
+      expect(body!['data']['adminId'], 1);
+      expect(body['data'], isNot(contains('role')));
       expect(jsonEncode(body), isNot(contains('password')));
       final id = body['data']['id'];
 
@@ -229,25 +288,7 @@ void main() {
       expect(status, 404);
     });
 
-    test('the last admin cannot be deleted or demoted (409)', () async {
-      var (status, body, _) = await send(
-        'DELETE',
-        '/api/v1/users/1',
-        token: adminToken,
-      );
-      expect(status, 409);
-      expect(body!['error']['message'], 'Cannot remove the last admin');
-
-      (status, _, _) = await send(
-        'PATCH',
-        '/api/v1/users/1',
-        json: {'role': 'user'},
-        token: adminToken,
-      );
-      expect(status, 409);
-    });
-
-    test('duplicate email returns 409', () async {
+    test('an email used by an admin returns 409', () async {
       final (status, _, _) = await send(
         'POST',
         '/api/v1/users',
@@ -265,13 +306,13 @@ void main() {
       final (status, body, _) = await send(
         'POST',
         '/api/v1/users',
-        json: {'name': '', 'email': 'bad', 'password': 'short', 'role': 'root'},
+        json: {'name': '', 'email': 'bad', 'password': 'short'},
         token: adminToken,
       );
       expect(status, 422);
       expect(
         (body!['error']['details'] as Map).keys,
-        containsAll(['name', 'email', 'password', 'role']),
+        containsAll(['name', 'email', 'password']),
       );
     });
 

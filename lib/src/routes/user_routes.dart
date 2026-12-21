@@ -9,7 +9,7 @@ class UserRoutes implements RouterInjectable {
   final UserController _controller;
 
   /// Middleware scoped to this resource, outermost first
-  /// (e.g. `[authenticated, adminWrites]`).
+  /// (e.g. `[authenticated, adminOnly]`).
   final List<Middleware> middleware;
 
   @override

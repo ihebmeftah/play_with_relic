@@ -31,12 +31,14 @@ const _idParameter = {
   'schema': {'type': 'integer', 'format': 'int64', 'minimum': 1},
 };
 
-/// Any logged-in user (`Authorization: Bearer <token>`).
+/// Any logged-in admin or user (`Authorization: Bearer <token>`).
 const _bearer = [
   {'BearerAuth': <String>[]},
 ];
 
-const _adminOnly = 'Requires an **admin** token (403 otherwise).';
+const _adminOnly =
+    'Requires an **admin** token (403 otherwise). Only the caller\'s own '
+    'users are visible: another admin\'s user returns 404.';
 
 Map<String, Object?> _updateOperation(String method) => {
   'tags': ['Users'],
@@ -44,8 +46,7 @@ Map<String, Object?> _updateOperation(String method) => {
   'summary': method == 'put' ? 'Update a user (PUT)' : 'Update a user (PATCH)',
   'description':
       'Partial update: PUT and PATCH behave the same. '
-      'Send at least one of `name`, `email`, `password`, `role`. '
-      '$_adminOnly Demoting the last admin returns 409.',
+      'Send at least one of `name`, `email`, `password`. $_adminOnly',
   'security': _bearer,
   'requestBody': {
     'required': true,
@@ -75,8 +76,11 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'REST API built on Relic. Successful payloads are wrapped as '
         '`{"data": ...}`; errors as `{"error": {status, message, details?}}`. '
         'Log in with `POST /api/v1/auth/login`, then click **Authorize** and '
-        'paste the `accessToken`. Every `/api/v1` route except login needs '
-        'that bearer token; reads work for any user, writes need an admin.',
+        'paste the `accessToken`. Admins and users live in separate tables; '
+        'the token\'s `role` claim (`admin` / `user`) says which. Every '
+        '`/api/v1` route except login and register needs that bearer token. '
+        '`/api/v1/users` is admin-only, and each admin manages only their '
+        'own users.',
   },
   // Relative server: "Try it out" targets whatever host serves the docs.
   'servers': [
@@ -84,8 +88,12 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
   ],
   'tags': [
     {'name': 'Health', 'description': 'Liveness and database status.'},
-    {'name': 'Auth', 'description': 'Login and the current user.'},
-    {'name': 'Users', 'description': 'User CRUD.'},
+    {
+      'name': 'Auth',
+      'description':
+          'Admin sign-up, login (admins and users), current account.',
+    },
+    {'name': 'Users', 'description': 'CRUD on the calling admin\'s users.'},
   ],
   'paths': {
     '/health': {
@@ -113,7 +121,9 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'tags': ['Auth'],
         'operationId': 'login',
         'summary': 'Log in',
-        'description': 'Public. Returns a bearer token for the other routes.',
+        'description':
+            'Public. Works for admins and users (emails are unique across '
+            'both). Returns a bearer token for the other routes.',
         'security': <Object>[],
         'requestBody': {
           'required': true,
@@ -138,12 +148,13 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       'get': {
         'tags': ['Auth'],
         'operationId': 'me',
-        'summary': 'Current user',
+        'summary': 'Current account',
+        'description': 'The admin or user behind the token.',
         'security': _bearer,
         'responses': {
           '200': {
-            'description': 'The user behind the token.',
-            'content': _jsonContent(_dataEnvelope(_ref('schemas/User'))),
+            'description': 'The account behind the token.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/Account'))),
           },
           '401': _errorResponse('Unauthorized'),
         },
@@ -155,8 +166,9 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'operationId': 'register',
         'summary': 'Register an account',
         'description':
-            'Public. Creates an **admin** account and returns a bearer '
-            'token for it, like `POST /api/v1/auth/login`.',
+            'Public. Creates an **admin** (in the `admins` table) and returns '
+            'a bearer token for it, like `POST /api/v1/auth/login`. 409 if '
+            'the email is used by any admin or user.',
         'security': <Object>[],
         'requestBody': {
           'required': true,
@@ -177,8 +189,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       'get': {
         'tags': ['Users'],
         'operationId': 'listUsers',
-        'summary': 'List users',
-        'description': 'All users, ordered by id ascending.',
+        'summary': 'List my users',
+        'description':
+            'The users owned by the calling admin, ordered by id ascending. '
+            '$_adminOnly',
         'security': _bearer,
         'responses': {
           '200': {
@@ -188,13 +202,16 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             ),
           },
           '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
         },
       },
       'post': {
         'tags': ['Users'],
         'operationId': 'createUser',
         'summary': 'Create a user',
-        'description': _adminOnly,
+        'description':
+            'Creates a user owned by the calling admin. $_adminOnly '
+            '409 if the email is used by any admin or user.',
         'security': _bearer,
         'requestBody': {
           'required': true,
@@ -219,6 +236,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'tags': ['Users'],
         'operationId': 'getUser',
         'summary': 'Get a user',
+        'description': _adminOnly,
         'security': _bearer,
         'responses': {
           '200': {
@@ -227,6 +245,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           },
           '400': _errorResponse('BadRequest'),
           '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
           '404': _errorResponse('NotFound'),
         },
       },
@@ -236,7 +255,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'tags': ['Users'],
         'operationId': 'deleteUser',
         'summary': 'Delete a user',
-        'description': '$_adminOnly Deleting the last admin returns 409.',
+        'description': _adminOnly,
         'security': _bearer,
         'responses': {
           '204': {'description': 'Deleted. No body.'},
@@ -244,7 +263,6 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           '401': _errorResponse('Unauthorized'),
           '403': _errorResponse('Forbidden'),
           '404': _errorResponse('NotFound'),
-          '409': _errorResponse('Conflict'),
         },
       },
     },
@@ -261,12 +279,54 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     'schemas': {
       'User': {
         'type': 'object',
+        'description': 'A row of `users`, owned by one admin.',
+        'required': [
+          'id',
+          'name',
+          'email',
+          'adminId',
+          'createdAt',
+          'updatedAt',
+        ],
+        'properties': {
+          'id': {'type': 'integer', 'format': 'int64', 'example': 1},
+          'name': {'type': 'string', 'example': 'Ada'},
+          'email': {'type': 'string', 'format': 'email', 'example': 'ada@x.io'},
+          'adminId': {
+            'type': 'integer',
+            'format': 'int64',
+            'description': 'The owning admin.',
+            'example': 1,
+          },
+          'createdAt': {
+            'type': 'string',
+            'format': 'date-time',
+            'example': '2026-12-06T17:35:47.171741Z',
+          },
+          'updatedAt': {
+            'type': ['string', 'null'],
+            'format': 'date-time',
+            'example': null,
+          },
+        },
+      },
+      'Account': {
+        'type': 'object',
+        'description':
+            'The signed-in admin or user. `role` is not stored: it says '
+            'which table the account is in, and `id` is a row id there.',
         'required': ['id', 'name', 'email', 'role', 'createdAt', 'updatedAt'],
         'properties': {
           'id': {'type': 'integer', 'format': 'int64', 'example': 1},
           'name': {'type': 'string', 'example': 'Ada'},
           'email': {'type': 'string', 'format': 'email', 'example': 'ada@x.io'},
           'role': _ref('schemas/Role'),
+          'adminId': {
+            'type': 'integer',
+            'format': 'int64',
+            'description': 'Only for users: the owning admin.',
+            'example': 1,
+          },
           'createdAt': {
             'type': 'string',
             'format': 'date-time',
@@ -298,10 +358,6 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'example': 'ada@x.io',
           },
           'password': _password,
-          'role': {
-            ..._ref('schemas/Role'),
-            'description': 'Optional, defaults to `user`.',
-          },
         },
       },
       'UpdateUserRequest': {
@@ -319,13 +375,14 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'example': 'ada.l@x.io',
           },
           'password': _password,
-          'role': _ref('schemas/Role'),
         },
       },
       'Role': {
         'type': 'string',
         'enum': ['user', 'admin'],
-        'description': '`user` can read; `admin` can also write.',
+        'description':
+            'Which table the account is in (JWT `role` claim). `admin` '
+            'manages their own users; `user` can only read their profile.',
       },
       'LoginRequest': {
         'type': 'object',
@@ -376,7 +433,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'description': 'Seconds until the token expires.',
             'example': 3600,
           },
-          'user': _ref('schemas/User'),
+          'user': _ref('schemas/Account'),
         },
       },
       'Health': {

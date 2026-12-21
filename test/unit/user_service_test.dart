@@ -1,20 +1,26 @@
 import 'package:play_with_relic/src/core/exceptions/app_exception.dart';
 import 'package:play_with_relic/src/dtos/user/create_user_dto.dart';
 import 'package:play_with_relic/src/dtos/user/update_user_dto.dart';
-import 'package:play_with_relic/src/entities/role.dart';
 import 'package:play_with_relic/src/services/user_service.dart';
 import 'package:test/test.dart';
 
+import '../support/fake_admin_repository.dart';
 import '../support/fake_password_hasher.dart';
 import '../support/fake_user_repository.dart';
 
 void main() {
-  late FakeUserRepository repo;
+  late FakeUserRepository users;
+  late FakeAdminRepository admins;
   late UserService service;
+  const me = 1; // the calling admin
+  const other = 2; // another admin
 
-  setUp(() {
-    repo = FakeUserRepository();
-    service = UserService(repo, FakePasswordHasher());
+  setUp(() async {
+    users = FakeUserRepository();
+    admins = FakeAdminRepository();
+    service = UserService(users, admins, FakePasswordHasher());
+    await admins.create(name: 'Me', email: 'me@x.io', passwordHash: 'h');
+    await admins.create(name: 'Other', email: 'other@x.io', passwordHash: 'h');
   });
 
   const ada = CreateUserDto(
@@ -22,76 +28,70 @@ void main() {
     email: 'ada@example.com',
     password: 'secret123',
   );
-  const boss = CreateUserDto(
-    name: 'Boss',
-    email: 'boss@example.com',
-    password: 'secret123',
-    role: Role.admin,
-  );
 
-  test('creates a user with a hashed password and role user', () async {
-    final created = await service.create(ada);
-    expect(created.role, Role.user);
-    expect(repo.hashOf(created.id), 'hashed:secret123');
-    expect((await service.getById(created.id)).email, 'ada@example.com');
+  test('creates a user owned by the caller, with a hashed password', () async {
+    final created = await service.create(me, ada);
+    expect(created.adminId, me);
+    expect(users.hashOf(created.id), 'hashed:secret123');
+    expect((await service.getById(me, created.id)).email, 'ada@example.com');
   });
 
-  test('creates an admin when role is given', () async {
-    expect((await service.create(boss)).role, Role.admin);
+  test('list returns only the caller\'s users', () async {
+    await service.create(me, ada);
+    await service.create(
+      other,
+      const CreateUserDto(name: 'B', email: 'b@x.io', password: 'secret123'),
+    );
+    expect((await service.list(me)).map((u) => u.email), ['ada@example.com']);
   });
 
-  test('rejects duplicate email with ConflictException', () async {
-    await service.create(ada);
-    expect(() => service.create(ada), throwsA(isA<ConflictException>()));
+  test('another admin\'s user is 404 for read, update and delete', () async {
+    final u = await service.create(other, ada);
+    expect(() => service.getById(me, u.id), throwsA(isA<NotFoundException>()));
+    expect(
+      () => service.update(me, u.id, const UpdateUserDto(name: 'X')),
+      throwsA(isA<NotFoundException>()),
+    );
+    expect(() => service.delete(me, u.id), throwsA(isA<NotFoundException>()));
+    expect(await users.findById(u.id), isNotNull);
+  });
+
+  test('rejects an email used by a user or an admin', () async {
+    await service.create(me, ada);
+    expect(() => service.create(me, ada), throwsA(isA<ConflictException>()));
+    expect(
+      () => service.create(me, ada.copyWith(email: 'other@x.io')),
+      throwsA(isA<ConflictException>()),
+    );
   });
 
   test('update changes fields and sets updatedAt', () async {
-    final u = await service.create(ada);
+    final u = await service.create(me, ada);
     final updated = await service.update(
+      me,
       u.id,
       const UpdateUserDto(name: 'Grace'),
     );
     expect(updated.name, 'Grace');
     expect(updated.updatedAt, isNotNull);
-    expect(repo.hashOf(u.id), 'hashed:secret123'); // password untouched
+    expect(users.hashOf(u.id), 'hashed:secret123'); // password untouched
   });
 
-  test('update re-hashes a new password and can change the role', () async {
-    final u = await service.create(ada);
-    final updated = await service.update(
-      u.id,
-      const UpdateUserDto(password: 'new-pass-1', role: Role.admin),
-    );
-    expect(updated.role, Role.admin);
-    expect(repo.hashOf(u.id), 'hashed:new-pass-1');
+  test('update re-hashes a new password', () async {
+    final u = await service.create(me, ada);
+    await service.update(me, u.id, const UpdateUserDto(password: 'new-pass-1'));
+    expect(users.hashOf(u.id), 'hashed:new-pass-1');
   });
 
-  test('the last admin cannot be demoted or deleted', () async {
-    final admin = await service.create(boss);
-    expect(
-      () => service.update(admin.id, const UpdateUserDto(role: Role.user)),
-      throwsA(isA<ConflictException>()),
-    );
-    expect(() => service.delete(admin.id), throwsA(isA<ConflictException>()));
-  });
-
-  test('an admin can be removed while another admin remains', () async {
-    final first = await service.create(boss);
-    await service.create(
-      const CreateUserDto(
-        name: 'Second',
-        email: 'second@example.com',
-        password: 'secret123',
-        role: Role.admin,
-      ),
-    );
-    await service.delete(first.id);
-    expect(() => service.getById(first.id), throwsA(isA<NotFoundException>()));
+  test('delete removes the user', () async {
+    final u = await service.create(me, ada);
+    await service.delete(me, u.id);
+    expect(() => service.getById(me, u.id), throwsA(isA<NotFoundException>()));
   });
 
   test('missing user throws NotFoundException', () {
-    expect(() => service.getById(99), throwsA(isA<NotFoundException>()));
-    expect(() => service.delete(99), throwsA(isA<NotFoundException>()));
+    expect(() => service.getById(me, 99), throwsA(isA<NotFoundException>()));
+    expect(() => service.delete(me, 99), throwsA(isA<NotFoundException>()));
   });
 
   Matcher failsOn(List<String> fields) => throwsA(
@@ -103,12 +103,13 @@ void main() {
   );
 
   group('CreateUserDto.validated', () {
-    test('normalizes input, defaults role, strips unknown keys', () {
+    test('normalizes input and strips unknown keys (incl. role)', () {
       final dto = CreateUserDto.validated({
         'name': ' Ada ',
         'email': 'ADA@x.io',
         'password': 'secret123',
-        'isAdmin': true,
+        'role': 'admin',
+        'adminId': 5,
       });
       expect(
         dto,
@@ -120,25 +121,14 @@ void main() {
       );
     });
 
-    test('accepts an explicit role', () {
-      final dto = CreateUserDto.validated({
-        'name': 'Boss',
-        'email': 'boss@x.io',
-        'password': 'secret123',
-        'role': 'admin',
-      });
-      expect(dto.role, Role.admin);
-    });
-
     test('reports one message per invalid field', () {
       expect(
         () => CreateUserDto.validated({
           'name': '   ',
           'email': 'nope',
           'password': 'short',
-          'role': 'root',
         }),
-        failsOn(['name', 'email', 'password', 'role']),
+        failsOn(['name', 'email', 'password']),
       );
     });
 
@@ -167,14 +157,14 @@ void main() {
         UpdateUserDto.validated({'name': 'Grace'}),
         const UpdateUserDto(name: 'Grace'),
       );
-      expect(
-        UpdateUserDto.validated({'role': 'admin'}),
-        const UpdateUserDto(role: Role.admin),
-      );
     });
 
     test('rejects an empty payload under "body"', () {
       expect(() => UpdateUserDto.validated({}), failsOn(['body']));
+      expect(
+        () => UpdateUserDto.validated({'role': 'admin'}),
+        failsOn(['body']),
+      );
     });
   });
 }

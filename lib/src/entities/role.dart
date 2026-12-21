@@ -1,14 +1,14 @@
-/// What a user is allowed to do.
-///
-/// Stored as its [name] (`user` / `admin`) in the `users.role` column.
+/// Which kind of account a token belongs to. Not stored in the database:
+/// it is the table the account lives in (`admins` or `users`), carried in
+/// the JWT `role` claim.
 enum Role {
-  /// Can log in and read.
+  /// A row in `users`: can log in and read their own profile.
   user,
 
-  /// Can also create, update and delete users.
+  /// A row in `admins`: manages their own users.
   admin;
 
-  /// Parses a stored value; unknown values fall back to the least privilege.
+  /// Parses a claim value; unknown values fall back to the least privilege.
   static Role parse(String value) =>
       Role.values.firstWhere((r) => r.name == value, orElse: () => Role.user);
 }

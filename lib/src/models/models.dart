@@ -7,7 +7,20 @@ import 'package:orm/schema.dart';
 // Row classes are named `XxxRow` so they never clash with domain entities.
 // Repositories map them to entities; nothing above repositories sees them.
 
-/// `users` table.
+/// `admins` table: accounts that manage users.
+@Table('admins')
+final class const AdminRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  required final String name,
+  @Unique() required final String email,
+  @Column(name: 'created_at') required final DateTime createdAt,
+  @Column(name: 'updated_at') final DateTime? updatedAt,
+
+  /// bcrypt hash — the plain password is never stored.
+  @Column(name: 'password_hash') required final String passwordHash,
+});
+
+/// `users` table. Every user belongs to one admin (`admin_id`).
 @Table('users')
 final class const UserRow({
   @PrimaryKey(autoIncrement: true) required final int id,
@@ -19,6 +32,8 @@ final class const UserRow({
   /// bcrypt hash — the plain password is never stored.
   @Column(name: 'password_hash') required final String passwordHash,
 
-  /// `user` | `admin` (see `entities/role.dart`).
-  @Column(defaultValue: 'user') required final String role,
+  /// The admin who owns this user; deleting the admin deletes their users.
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  required final int adminId,
 });

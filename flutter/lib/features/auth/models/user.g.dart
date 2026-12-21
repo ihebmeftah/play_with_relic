@@ -15,6 +15,7 @@ User _$UserFromJson(Map<String, dynamic> json) => User(
     json['role'],
     unknownValue: UserRole.unknown,
   ),
+  adminId: (json['adminId'] as num?)?.toInt(),
   createdAt: DateTime.parse(json['createdAt'] as String),
   updatedAt: json['updatedAt'] == null
       ? null
@@ -26,6 +27,7 @@ Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
   'name': instance.name,
   'email': instance.email,
   'role': _$UserRoleEnumMap[instance.role]!,
+  'adminId': ?instance.adminId,
   'createdAt': instance.createdAt.toIso8601String(),
   'updatedAt': ?instance.updatedAt?.toIso8601String(),
 };

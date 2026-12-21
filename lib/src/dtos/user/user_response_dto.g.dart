@@ -11,7 +11,7 @@ _UserResponseDto _$UserResponseDtoFromJson(Map<String, dynamic> json) =>
       id: (json['id'] as num).toInt(),
       name: json['name'] as String,
       email: json['email'] as String,
-      role: $enumDecode(_$RoleEnumMap, json['role']),
+      adminId: (json['adminId'] as num).toInt(),
       createdAt: DateTime.parse(json['createdAt'] as String),
       updatedAt: json['updatedAt'] == null
           ? null
@@ -23,9 +23,7 @@ Map<String, dynamic> _$UserResponseDtoToJson(_UserResponseDto instance) =>
       'id': instance.id,
       'name': instance.name,
       'email': instance.email,
-      'role': _$RoleEnumMap[instance.role]!,
+      'adminId': instance.adminId,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt?.toIso8601String(),
     };
-
-const _$RoleEnumMap = {Role.user: 'user', Role.admin: 'admin'};

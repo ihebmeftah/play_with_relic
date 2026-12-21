@@ -6,7 +6,7 @@ import 'auth_schemas.dart';
 part 'register_dto.freezed.dart';
 part 'register_dto.g.dart';
 
-/// Input DTO for `POST /api/v1/users` and `POST /api/v1/auth/register`.
+/// Input DTO for `POST /api/v1/auth/register` (creates an admin).
 /// [password] is plain text here; the service hashes it before storage.
 @freezed
 abstract class RegisterDto with _$RegisterDto {

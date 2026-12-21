@@ -16,7 +16,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CreateUserDto {
 
- String get name; String get email; String get password; Role get role;
+ String get name; String get email; String get password;
 /// Create a copy of CreateUserDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +30,20 @@ $CreateUserDtoCopyWith<CreateUserDto> get copyWith => _$CreateUserDtoCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as CreateUserDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateUserDto&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.password, _this.password) || other.password == _this.password)&&(identical(other.role, _this.role) || other.role == _this.role));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateUserDto&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.password, _this.password) || other.password == _this.password));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CreateUserDto;
-  return Object.hash(runtimeType,_this.name,_this.email,_this.password,_this.role);
+  return Object.hash(runtimeType,_this.name,_this.email,_this.password);
 }
 
 @override
 String toString() {
   final _this = this as CreateUserDto;
-  return 'CreateUserDto(name: ${_this.name}, email: ${_this.email}, password: ${_this.password}, role: ${_this.role})';
+  return 'CreateUserDto(name: ${_this.name}, email: ${_this.email}, password: ${_this.password})';
 }
 
 
@@ -54,7 +54,7 @@ abstract mixin class $CreateUserDtoCopyWith<$Res>  {
   factory $CreateUserDtoCopyWith(CreateUserDto value, $Res Function(CreateUserDto) _then) = _$CreateUserDtoCopyWithImpl;
 @useResult
 $Res call({
- String name, String email, String password, Role role
+ String name, String email, String password
 });
 
 
@@ -71,13 +71,12 @@ class _$CreateUserDtoCopyWithImpl<$Res>
 
 /// Create a copy of CreateUserDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? email = null,Object? password = null,Object? role = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? email = null,Object? password = null,}) {
   return _then(CreateUserDto(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
-as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
-as Role,
+as String,
   ));
 }
 
@@ -162,10 +161,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String email,  String password,  Role role)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String email,  String password)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CreateUserDto() when $default != null:
-return $default(_that.name,_that.email,_that.password,_that.role);case _:
+return $default(_that.name,_that.email,_that.password);case _:
   return orElse();
 
 }
@@ -183,10 +182,10 @@ return $default(_that.name,_that.email,_that.password,_that.role);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String email,  String password,  Role role)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String email,  String password)  $default,) {final _that = this;
 switch (_that) {
 case _CreateUserDto():
-return $default(_that.name,_that.email,_that.password,_that.role);case _:
+return $default(_that.name,_that.email,_that.password);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -203,10 +202,10 @@ return $default(_that.name,_that.email,_that.password,_that.role);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String email,  String password,  Role role)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String email,  String password)?  $default,) {final _that = this;
 switch (_that) {
 case _CreateUserDto() when $default != null:
-return $default(_that.name,_that.email,_that.password,_that.role);case _:
+return $default(_that.name,_that.email,_that.password);case _:
   return null;
 
 }
@@ -218,13 +217,12 @@ return $default(_that.name,_that.email,_that.password,_that.role);case _:
 @JsonSerializable()
 
 class _CreateUserDto implements CreateUserDto {
-  const _CreateUserDto({required this.name, required this.email, required this.password, this.role = Role.user});
+  const _CreateUserDto({required this.name, required this.email, required this.password});
   factory _CreateUserDto.fromJson(Map<String, dynamic> json) => _$CreateUserDtoFromJson(json);
 
 @override final  String name;
 @override final  String email;
 @override final  String password;
-@override@JsonKey() final  Role role;
 
 /// Create a copy of CreateUserDto
 /// with the given fields replaced by the non-null parameter values.
@@ -239,18 +237,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateUserDto&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.password, password) || other.password == password)&&(identical(other.role, role) || other.role == role));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateUserDto&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.password, password) || other.password == password));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,email,password,role);
+    return Object.hash(runtimeType,name,email,password);
 }
 
 @override
 String toString() {
-    return 'CreateUserDto(name: $name, email: $email, password: $password, role: $role)';
+    return 'CreateUserDto(name: $name, email: $email, password: $password)';
 }
 
 
@@ -261,7 +259,7 @@ abstract mixin class _$CreateUserDtoCopyWith<$Res> implements $CreateUserDtoCopy
   factory _$CreateUserDtoCopyWith(_CreateUserDto value, $Res Function(_CreateUserDto) _then) = __$CreateUserDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String email, String password, Role role
+ String name, String email, String password
 });
 
 
@@ -278,13 +276,12 @@ class __$CreateUserDtoCopyWithImpl<$Res>
 
 /// Create a copy of CreateUserDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? email = null,Object? password = null,Object? role = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? email = null,Object? password = null,}) {
   return _then(_CreateUserDto(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
 as String,password: null == password ? _self.password : password // ignore: cast_nullable_to_non_nullable
-as String,role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
-as Role,
+as String,
   ));
 }
 

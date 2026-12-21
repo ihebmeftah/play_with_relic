@@ -17,7 +17,8 @@ T _$identity<T>(T value) => value;
 mixin _$AuthTokenResponseDto {
 
  String get accessToken; String get tokenType;/// Seconds until [accessToken] expires.
- int get expiresIn; UserResponseDto get user;
+ int get expiresIn;/// The signed-in admin or user (JSON key kept as `user`).
+ AccountResponseDto get user;
 /// Create a copy of AuthTokenResponseDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -55,11 +56,11 @@ abstract mixin class $AuthTokenResponseDtoCopyWith<$Res>  {
   factory $AuthTokenResponseDtoCopyWith(AuthTokenResponseDto value, $Res Function(AuthTokenResponseDto) _then) = _$AuthTokenResponseDtoCopyWithImpl;
 @useResult
 $Res call({
- String accessToken, String tokenType, int expiresIn, UserResponseDto user
+ String accessToken, String tokenType, int expiresIn, AccountResponseDto user
 });
 
 
-$UserResponseDtoCopyWith<$Res> get user;
+$AccountResponseDtoCopyWith<$Res> get user;
 
 }
 /// @nodoc
@@ -78,16 +79,16 @@ accessToken: null == accessToken ? _self.accessToken : accessToken // ignore: ca
 as String,tokenType: null == tokenType ? _self.tokenType : tokenType // ignore: cast_nullable_to_non_nullable
 as String,expiresIn: null == expiresIn ? _self.expiresIn : expiresIn // ignore: cast_nullable_to_non_nullable
 as int,user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as UserResponseDto,
+as AccountResponseDto,
   ));
 }
 /// Create a copy of AuthTokenResponseDto
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$UserResponseDtoCopyWith<$Res> get user {
+$AccountResponseDtoCopyWith<$Res> get user {
   
-  return $UserResponseDtoCopyWith<$Res>(_self.user, (value) {
+  return $AccountResponseDtoCopyWith<$Res>(_self.user, (value) {
     return _then(_self.copyWith(user: value));
   });
 }
@@ -172,7 +173,7 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String accessToken,  String tokenType,  int expiresIn,  UserResponseDto user)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String accessToken,  String tokenType,  int expiresIn,  AccountResponseDto user)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AuthTokenResponseDto() when $default != null:
 return $default(_that.accessToken,_that.tokenType,_that.expiresIn,_that.user);case _:
@@ -193,7 +194,7 @@ return $default(_that.accessToken,_that.tokenType,_that.expiresIn,_that.user);ca
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String accessToken,  String tokenType,  int expiresIn,  UserResponseDto user)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String accessToken,  String tokenType,  int expiresIn,  AccountResponseDto user)  $default,) {final _that = this;
 switch (_that) {
 case _AuthTokenResponseDto():
 return $default(_that.accessToken,_that.tokenType,_that.expiresIn,_that.user);case _:
@@ -213,7 +214,7 @@ return $default(_that.accessToken,_that.tokenType,_that.expiresIn,_that.user);ca
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String accessToken,  String tokenType,  int expiresIn,  UserResponseDto user)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String accessToken,  String tokenType,  int expiresIn,  AccountResponseDto user)?  $default,) {final _that = this;
 switch (_that) {
 case _AuthTokenResponseDto() when $default != null:
 return $default(_that.accessToken,_that.tokenType,_that.expiresIn,_that.user);case _:
@@ -235,7 +236,8 @@ class _AuthTokenResponseDto implements AuthTokenResponseDto {
 @override@JsonKey() final  String tokenType;
 /// Seconds until [accessToken] expires.
 @override final  int expiresIn;
-@override final  UserResponseDto user;
+/// The signed-in admin or user (JSON key kept as `user`).
+@override final  AccountResponseDto user;
 
 /// Create a copy of AuthTokenResponseDto
 /// with the given fields replaced by the non-null parameter values.
@@ -272,11 +274,11 @@ abstract mixin class _$AuthTokenResponseDtoCopyWith<$Res> implements $AuthTokenR
   factory _$AuthTokenResponseDtoCopyWith(_AuthTokenResponseDto value, $Res Function(_AuthTokenResponseDto) _then) = __$AuthTokenResponseDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String accessToken, String tokenType, int expiresIn, UserResponseDto user
+ String accessToken, String tokenType, int expiresIn, AccountResponseDto user
 });
 
 
-@override $UserResponseDtoCopyWith<$Res> get user;
+@override $AccountResponseDtoCopyWith<$Res> get user;
 
 }
 /// @nodoc
@@ -295,7 +297,7 @@ accessToken: null == accessToken ? _self.accessToken : accessToken // ignore: ca
 as String,tokenType: null == tokenType ? _self.tokenType : tokenType // ignore: cast_nullable_to_non_nullable
 as String,expiresIn: null == expiresIn ? _self.expiresIn : expiresIn // ignore: cast_nullable_to_non_nullable
 as int,user: null == user ? _self.user : user // ignore: cast_nullable_to_non_nullable
-as UserResponseDto,
+as AccountResponseDto,
   ));
 }
 
@@ -303,9 +305,9 @@ as UserResponseDto,
 /// with the given fields replaced by the non-null parameter values.
 @override
 @pragma('vm:prefer-inline')
-$UserResponseDtoCopyWith<$Res> get user {
+$AccountResponseDtoCopyWith<$Res> get user {
   
-  return $UserResponseDtoCopyWith<$Res>(_self.user, (value) {
+  return $AccountResponseDtoCopyWith<$Res>(_self.user, (value) {
     return _then(_self.copyWith(user: value));
   });
 }

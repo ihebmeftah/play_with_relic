@@ -28,7 +28,6 @@ RelicRouter buildRouter({
   // Reusable access rules.
   final authenticated = authenticate(tokens); // 401 without a valid token
   final adminOnly = requireRole(Role.admin); // 403 unless admin
-  final adminWrites = requireRole(Role.admin, only: writeMethods);
 
   // Health and API docs are public (outside /api/v1).
   final router = RelicRouter()
@@ -43,9 +42,9 @@ RelicRouter buildRouter({
         adminOnly: adminOnly,
       ),
     )
-    // Reads: any logged-in user. Writes: admins only.
+    // Admins only; each admin manages their own users.
     ..inject(
-      UserRoutes(userController, middleware: [authenticated, adminWrites]),
+      UserRoutes(userController, middleware: [authenticated, adminOnly]),
     );
 
   router.fallback = respondWith(

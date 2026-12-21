@@ -1,6 +1,6 @@
 # play_with_relic
 
-A REST API written in Dart with the [Relic](https://docs.dartrelic.dev/) web framework. It is organised as a layered **MVC** application, stores data in **PostgreSQL** through **[`package:orm`](https://github.com/medz/dart-orm)** (6.0.0-beta.12), validates input with **acanthis** schemas (Joi/Zod-style), and uses **freezed** for immutable data classes. Users log in with a **JWT** (bcrypt-hashed passwords, `user` / `admin` roles), and every endpoint is documented in **Swagger UI** at `/docs`.
+A REST API written in Dart with the [Relic](https://docs.dartrelic.dev/) web framework. It is organised as a layered **MVC** application, stores data in **PostgreSQL** through **[`package:orm`](https://github.com/medz/dart-orm)** (6.0.0-beta.12), validates input with **acanthis** schemas (Joi/Zod-style), and uses **freezed** for immutable data classes. Admins and users live in separate tables (each user belongs to an admin) and log in with a **JWT** (bcrypt-hashed passwords, `role` claim `admin` / `user`), and every endpoint is documented in **Swagger UI** at `/docs`.
 
 It currently exposes one resource, `users`, built so that new resources can copy its pattern file-for-file.
 
@@ -108,17 +108,17 @@ HTTP request
    ▼
 Router (routes/api_routes.dart)    matches method + path, then applies the route's access rule:
    │
-   │   public           GET /health, GET /docs, GET /openapi.json, POST /api/v1/auth/login
-   │   authenticated    GET /api/v1/auth/me, GET /api/v1/users[/:id]
+   │   public           GET /health, GET /docs, GET /openapi.json, POST /api/v1/auth/login|register
+   │   authenticated    GET /api/v1/auth/me
    │                      → authenticate: Bearer JWT → req.auth            (401 otherwise)
-   │   admin            POST /api/v1/auth/register, POST/PUT/PATCH/DELETE /api/v1/users[/:id]
+   │   admin            /api/v1/users[/:id] (all methods; only the admin's own users)
    │                      → authenticate → requireRole(admin)              (403 otherwise)
    ▼
 Controller (controllers/)   reads the request (and req.auth), validates input into a DTO
    │
    ▼
 Service (services/)         business rules: unique email, bcrypt hashing, JWT issuing,
-   │                        "cannot remove the last admin"
+   │                        email unique across admins+users, users scoped to their admin
    ▼
 Repository (repositories/)  orm queries, maps XxxRow ⇄ entities
    │
@@ -135,8 +135,8 @@ If anything throws on the way, `errorHandler` turns it into a JSON error:
 | `BadRequestException` (empty body, bad JSON) or `FormatException` (non-integer `:id`) | 400 |
 | `UnauthorizedException` (no/invalid/expired token, wrong login) | 401 |
 | `ForbiddenException` (not an admin) | 403 |
-| `NotFoundException` | 404 |
-| `ConflictException` (duplicate email, last admin) | 409 |
+| `NotFoundException` (incl. another admin's user) | 404 |
+| `ConflictException` (duplicate email) | 409 |
 | `ValidationException` (acanthis schema failed) | 422 |
 | anything else | 500 (logged, details hidden) |
 
@@ -160,7 +160,7 @@ play_with_relic/
 │       │   ├── api_routes.dart     #   builds the router, access rules, /api/v1 group, JSON 404 fallback
 │       │   ├── health_routes.dart  #   GET /health
 │       │   ├── docs_routes.dart    #   GET /docs (Swagger UI) + GET /openapi.json
-│       │   ├── auth_routes.dart    #   /auth/login (public), /auth/me, /auth/register (admin)
+│       │   ├── auth_routes.dart    #   /auth/login + /auth/register (public), /auth/me
 │       │   └── user_routes.dart    #   /users CRUD + its middleware list
 │       ├── controllers/            # HTTP layer (the "C" in MVC)
 │       │   ├── health_controller.dart
@@ -168,25 +168,31 @@ play_with_relic/
 │       │   ├── auth_controller.dart
 │       │   └── user_controller.dart
 │       ├── services/               # business logic, framework-free
-│       │   ├── auth_service.dart   #   login, "me", first-admin bootstrap
-│       │   └── user_service.dart   #   CRUD rules, password hashing, last-admin guard
+│       │   ├── auth_service.dart   #   login (admins + users), admin sign-up, "me", first-admin bootstrap
+│       │   ├── user_service.dart   #   CRUD on the caller's users, password hashing
+│       │   └── email_rules.dart    #   email must be free in admins and users
 │       ├── repositories/           # data access (interface + orm implementation)
+│       │   ├── admin_repository.dart
 │       │   └── user_repository.dart
 │       ├── models/                 # orm @Table row classes (the "M" in MVC)
 │       │   └── models.dart
 │       ├── entities/               # pure domain objects (freezed)
-│       │   ├── user.dart
-│       │   └── role.dart           #   user | admin
+│       │   ├── admin.dart
+│       │   ├── user.dart           #   has adminId (owner)
+│       │   ├── account.dart        #   AdminAccount | UserAccount (for auth)
+│       │   └── role.dart           #   user | admin (JWT claim, not stored)
 │       ├── dtos/                   # request/response shapes (the "V" for a JSON API)
 │       │   ├── auth/
-│       │   │   ├── auth_schemas.dart           # login schema
+│       │   │   ├── auth_schemas.dart           # login + register schemas
 │       │   │   ├── login_dto.dart
+│       │   │   ├── register_dto.dart
+│       │   │   ├── account_response_dto.dart   # id, name, email, role, adminId?
 │       │   │   └── auth_token_response_dto.dart  # accessToken, tokenType, expiresIn, user
 │       │   └── user/
-│       │       ├── user_schemas.dart       # acanthis validation schemas (name, email, password, role)
+│       │       ├── user_schemas.dart       # acanthis validation schemas (name, email, password)
 │       │       ├── create_user_dto.dart
 │       │       ├── update_user_dto.dart
-│       │       └── user_response_dto.dart  # never includes the password hash
+│       │       └── user_response_dto.dart  # includes adminId; never the password hash
 │       ├── docs/
 │       │   └── openapi_spec.dart   # hand-written OpenAPI 3.1 spec (Swagger)
 │       ├── database/
@@ -195,7 +201,8 @@ play_with_relic/
 │       │   ├── connection.dart     # openDatabase (PostgresDriver), migrateDatabase, ping
 │       │   └── migrations/         # reviewed migrations + history.dart
 │       │       ├── v001_initial.dart
-│       │       └── v002_add_auth_to_users.dart   # password_hash + role (hand-written)
+│       │       ├── v002_add_auth_to_users.dart   # password_hash + role (hand-written)
+│       │       └── v003_split_admins_from_users.dart  # admins table, users.admin_id (hand-written)
 │       ├── middleware/
 │       │   ├── request_logger.dart # pretty access log (outermost)
 │       │   ├── request_id.dart

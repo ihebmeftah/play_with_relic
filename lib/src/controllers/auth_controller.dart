@@ -1,11 +1,11 @@
-import 'package:play_with_relic/src/dtos/auth/register_dto.dart';
 import 'package:relic/relic.dart';
 
 import '../core/http/json_response.dart';
 import '../core/http/request_extensions.dart';
+import '../dtos/auth/account_response_dto.dart';
 import '../dtos/auth/auth_token_response_dto.dart';
 import '../dtos/auth/login_dto.dart';
-import '../dtos/user/user_response_dto.dart';
+import '../dtos/auth/register_dto.dart';
 import '../middleware/authenticate.dart';
 import '../services/auth_service.dart';
 
@@ -15,35 +15,31 @@ class AuthController {
 
   final AuthService _auth;
 
-  /// POST /api/v1/auth/login — public.
+  /// POST /api/v1/auth/login — public; admins and users.
   Future<Response> login(Request req) async {
     final dto = LoginDto.validated(await req.readJsonObject());
-    final result = await _auth.login(dto);
-    return JsonResponse.ok({
-      'data': AuthTokenResponseDto(
-        accessToken: result.token.token,
-        expiresIn: result.token.expiresIn.inSeconds,
-        user: UserResponseDto.fromEntity(result.user),
-      ).toJson(),
-    });
+    return JsonResponse.ok({'data': _tokenJson(await _auth.login(dto))});
   }
 
-  /// POST /api/v1/auth/register — admin only: creates an account.
+  /// POST /api/v1/auth/register — public: creates an admin and signs in.
   Future<Response> register(Request req) async {
     final dto = RegisterDto.validated(await req.readJsonObject());
-    final registerUser = await _auth.registerAdmin(dto);
     return JsonResponse.ok({
-      'data': AuthTokenResponseDto(
-        accessToken: registerUser.token.token,
-        expiresIn: registerUser.token.expiresIn.inSeconds,
-        user: UserResponseDto.fromEntity(registerUser.user),
-      ).toJson(),
+      'data': _tokenJson(await _auth.registerAdmin(dto)),
     });
   }
 
-  /// GET /api/v1/auth/me — any logged-in user.
+  /// GET /api/v1/auth/me — any logged-in admin or user.
   Future<Response> me(Request req) async {
-    final user = await _auth.me(req.auth);
-    return JsonResponse.ok({'data': UserResponseDto.fromEntity(user).toJson()});
+    final account = await _auth.me(req.auth);
+    return JsonResponse.ok({
+      'data': AccountResponseDto.fromAccount(account).toJson(),
+    });
   }
+
+  Map<String, dynamic> _tokenJson(SignedIn result) => AuthTokenResponseDto(
+    accessToken: result.token.token,
+    expiresIn: result.token.expiresIn.inSeconds,
+    user: AccountResponseDto.fromAccount(result.account),
+  ).toJson();
 }

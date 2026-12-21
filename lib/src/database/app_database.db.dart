@@ -6,14 +6,17 @@ import 'package:orm/migration.dart' show freezeSnapshot;
 import 'package:orm/query.dart';
 import 'package:orm/schema.dart';
 
-import "../models/models.dart" as models show UserRow;
+import "../models/models.dart" as models show AdminRow, UserRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
 
 Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
   freezeSnapshot(
-    SchemaSnapshot(engine: driver.engine, tables: const [_usersDefinition]),
+    SchemaSnapshot(
+      engine: driver.engine,
+      tables: const [_adminsDefinition, _usersDefinition],
+    ),
   );
   return openDatabase(driver, observer: onEvent);
 }
@@ -35,6 +38,9 @@ final class AppDatabase {
 
   /// Raw execution and generated tables in the database's root scope.
   late final AppSession session = AppSession._(_database.session);
+
+  /// Typed access to admins.
+  AdminRowTable get admins => session.admins;
 
   /// Typed access to users.
   UserRowTable get users => session.users;
@@ -61,6 +67,11 @@ final class AppSession implements Session {
   AppSession._(this._session);
   final Session _session;
 
+  /// Typed access to admins in this scope.
+  late final AdminRowTable admins = AdminRowTable._(
+    TableQuery<models.AdminRow>(_session, _adminsDefinition, _decodeAdminRow),
+  );
+
   /// Typed access to users in this scope.
   late final UserRowTable users = UserRowTable._(
     TableQuery<models.UserRow>(_session, _usersDefinition, _decodeUserRow),
@@ -76,6 +87,295 @@ final class AppSession implements Session {
   @override
   Future<QueryResult> run(String sql, {List<Object?> parameters = const []}) =>
       _session.run(sql, parameters: parameters);
+}
+
+const _adminsDefinition = TableDefinition("admins", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "name",
+    field: "name",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "email",
+    field: "email",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: true,
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "updated_at",
+    field: "updatedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "password_hash",
+    field: "passwordHash",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.AdminRow _decodeAdminRow(List<Object?> row) => models.AdminRow(
+  id: decodeValue<int>(row[0]),
+  name: decodeValue<String>(row[1]),
+  email: decodeValue<String>(row[2]),
+  createdAt: decodeValue<DateTime>(row[3]),
+  updatedAt: row[4] == null ? null : decodeValue<DateTime>(row[4]),
+  passwordHash: decodeValue<String>(row[5]),
+);
+
+/// An immutable query over the admins table.
+final class AdminRowTable {
+  AdminRowTable._(this._query);
+  final TableQuery<models.AdminRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  AdminRowCreate get create => _AdminRowCreate(_query);
+
+  /// Creates one row, or returns null on a conflict with the selected unique field.
+  ///
+  /// The conflict value must be supplied and non-null. Other constraint errors
+  /// propagate. Query filters, ordering and pagination are rejected.
+  AdminRowCreateIfAbsent get createIfAbsent => _AdminRowCreateIfAbsent(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  AdminRowUpdate get update => _AdminRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.AdminRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.AdminRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.AdminRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  AdminRowTable where({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String>? email,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+    Filter<String>? passwordHash,
+  }) => AdminRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "name": ?name,
+      "email": ?email,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+      "passwordHash": ?passwordHash,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  AdminRowTable whereAny({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String>? email,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+    Filter<String>? passwordHash,
+  }) => AdminRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "name": ?name,
+      "email": ?email,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+      "passwordHash": ?passwordHash,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  AdminRowTable orderBy({
+    Direction? id,
+    Direction? name,
+    Direction? email,
+    Direction? createdAt,
+    Direction? updatedAt,
+    Direction? passwordHash,
+  }) => AdminRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "name": ?name,
+      "email": ?email,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+      "passwordHash": ?passwordHash,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  AdminRowTable limit(int count) => AdminRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  AdminRowTable offset(int count) => AdminRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.AdminRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "admins.",
+    );
+  }
+}
+
+/// Typed creation arguments for admins.
+abstract interface class AdminRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.AdminRow> call({
+    required String name,
+    required String email,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+    required String passwordHash,
+  });
+}
+
+final class _AdminRowCreate implements AdminRowCreate {
+  _AdminRowCreate(this._query);
+  final TableQuery<models.AdminRow> _query;
+  @override
+  Future<models.AdminRow> call({
+    Object? name = _absent,
+    Object? email = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+    Object? passwordHash = _absent,
+  }) => _query.insert({
+    if (_provided(name)) "name": name,
+    if (_provided(email)) "email": email,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+    if (_provided(passwordHash)) "passwordHash": passwordHash,
+  });
+}
+
+/// Typed partial update arguments for admins.
+abstract interface class AdminRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.AdminRow?> call(
+    int key, {
+    String name,
+    String email,
+    DateTime createdAt,
+    DateTime? updatedAt,
+    String passwordHash,
+  });
+}
+
+final class _AdminRowUpdate implements AdminRowUpdate {
+  _AdminRowUpdate(this._query);
+  final TableQuery<models.AdminRow> _query;
+  @override
+  Future<models.AdminRow?> call(
+    int key, {
+    Object? name = _absent,
+    Object? email = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+    Object? passwordHash = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(name)) "name": name,
+    if (_provided(email)) "email": email,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+    if (_provided(passwordHash)) "passwordHash": passwordHash,
+  });
+}
+
+/// Single-column unique constraints that can prevent creation of admins.
+final class AdminRowUnique {
+  const AdminRowUnique._(this._field);
+  final String _field;
+
+  /// Conflict target: email.
+  static const email = AdminRowUnique._("email");
+}
+
+/// Typed creation arguments with an explicit unique conflict target.
+abstract interface class AdminRowCreateIfAbsent {
+  /// Returns the inserted row, or null for a conflict with the selected target.
+  /// The target value must be supplied and non-null; other SQL failures propagate.
+  Future<models.AdminRow?> call(
+    AdminRowUnique target, {
+    required String name,
+    required String email,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+    required String passwordHash,
+  });
+}
+
+final class _AdminRowCreateIfAbsent implements AdminRowCreateIfAbsent {
+  _AdminRowCreateIfAbsent(this._query);
+  final TableQuery<models.AdminRow> _query;
+  @override
+  Future<models.AdminRow?> call(
+    AdminRowUnique target, {
+    Object? name = _absent,
+    Object? email = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+    Object? passwordHash = _absent,
+  }) => _query.insertIfAbsent({
+    if (_provided(name)) "name": name,
+    if (_provided(email)) "email": email,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+    if (_provided(passwordHash)) "passwordHash": passwordHash,
+  }, conflictField: target._field);
 }
 
 const _usersDefinition = TableDefinition("users", [
@@ -134,14 +434,14 @@ const _usersDefinition = TableDefinition("users", [
     unique: false,
   ),
   ColumnDefinition(
-    name: "role",
-    field: "role",
-    type: ScalarType.text,
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
     nullable: false,
     primaryKey: false,
     identity: false,
     unique: false,
-    defaultValue: "user",
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
   ),
 ]);
 models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
@@ -151,7 +451,7 @@ models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   createdAt: decodeValue<DateTime>(row[3]),
   updatedAt: row[4] == null ? null : decodeValue<DateTime>(row[4]),
   passwordHash: decodeValue<String>(row[5]),
-  role: decodeValue<String>(row[6]),
+  adminId: decodeValue<int>(row[6]),
 );
 
 /// An immutable query over the users table.
@@ -202,7 +502,7 @@ final class UserRowTable {
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? updatedAt,
     Filter<String>? passwordHash,
-    Filter<String>? role,
+    Filter<int>? adminId,
   }) => UserRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -211,7 +511,7 @@ final class UserRowTable {
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
-      "role": ?role,
+      "adminId": ?adminId,
     }),
   );
 
@@ -224,7 +524,7 @@ final class UserRowTable {
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? updatedAt,
     Filter<String>? passwordHash,
-    Filter<String>? role,
+    Filter<int>? adminId,
   }) => UserRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -233,7 +533,7 @@ final class UserRowTable {
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
-      "role": ?role,
+      "adminId": ?adminId,
     }),
   );
 
@@ -245,7 +545,7 @@ final class UserRowTable {
     Direction? createdAt,
     Direction? updatedAt,
     Direction? passwordHash,
-    Direction? role,
+    Direction? adminId,
   }) => UserRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -254,7 +554,7 @@ final class UserRowTable {
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
-      "role": ?role,
+      "adminId": ?adminId,
     }),
   );
 
@@ -286,7 +586,7 @@ abstract interface class UserRowCreate {
     required DateTime createdAt,
     DateTime? updatedAt,
     required String passwordHash,
-    String role,
+    required int adminId,
   });
 }
 
@@ -300,14 +600,14 @@ final class _UserRowCreate implements UserRowCreate {
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
-    Object? role = _absent,
+    Object? adminId = _absent,
   }) => _query.insert({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
-    if (_provided(role)) "role": role,
+    if (_provided(adminId)) "adminId": adminId,
   });
 }
 
@@ -321,7 +621,7 @@ abstract interface class UserRowUpdate {
     DateTime createdAt,
     DateTime? updatedAt,
     String passwordHash,
-    String role,
+    int adminId,
   });
 }
 
@@ -336,14 +636,14 @@ final class _UserRowUpdate implements UserRowUpdate {
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
-    Object? role = _absent,
+    Object? adminId = _absent,
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
-    if (_provided(role)) "role": role,
+    if (_provided(adminId)) "adminId": adminId,
   });
 }
 
@@ -367,7 +667,7 @@ abstract interface class UserRowCreateIfAbsent {
     required DateTime createdAt,
     DateTime? updatedAt,
     required String passwordHash,
-    String role,
+    required int adminId,
   });
 }
 
@@ -382,13 +682,13 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
-    Object? role = _absent,
+    Object? adminId = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
-    if (_provided(role)) "role": role,
+    if (_provided(adminId)) "adminId": adminId,
   }, conflictField: target._field);
 }

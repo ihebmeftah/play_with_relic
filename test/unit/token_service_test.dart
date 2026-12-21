@@ -2,19 +2,16 @@ import 'package:dart_jsonwebtoken/dart_jsonwebtoken.dart';
 import 'package:play_with_relic/src/core/exceptions/app_exception.dart';
 import 'package:play_with_relic/src/core/security/password_hasher.dart';
 import 'package:play_with_relic/src/core/security/token_service.dart';
+import 'package:play_with_relic/src/entities/account.dart';
+import 'package:play_with_relic/src/entities/admin.dart';
 import 'package:play_with_relic/src/entities/role.dart';
-import 'package:play_with_relic/src/entities/user.dart';
 import 'package:test/test.dart';
 
 void main() {
   const secret = 'test-secret-test-secret-test-secret!';
   final tokens = JwtTokenService(secret: secret, ttl: const Duration(hours: 1));
-  final admin = User(
-    id: 7,
-    name: 'Root',
-    email: 'root@x.io',
-    role: Role.admin,
-    createdAt: DateTime(2026),
+  final admin = AdminAccount(
+    Admin(id: 7, name: 'Root', email: 'root@x.io', createdAt: DateTime(2026)),
   );
 
   Matcher unauthorized(String message) => throwsA(
@@ -23,7 +20,7 @@ void main() {
 
   test('issue → verify round-trips the claims', () {
     final claims = tokens.verify(tokens.issue(admin).token);
-    expect(claims, (userId: 7, email: 'root@x.io', role: Role.admin));
+    expect(claims, (id: 7, email: 'root@x.io', role: Role.admin));
   });
 
   test('rejects a token signed with another secret', () {

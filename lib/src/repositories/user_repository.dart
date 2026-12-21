@@ -1,9 +1,9 @@
-import 'package:orm/postgres.dart' show UniqueViolationException;
+import 'package:orm/postgres.dart'
+    show ForeignKeyViolationException, UniqueViolationException;
 import 'package:orm/query.dart';
 
 import '../core/exceptions/app_exception.dart';
 import '../database/connection.dart';
-import '../entities/role.dart';
 import '../entities/user.dart';
 import '../models/models.dart';
 
@@ -12,24 +12,20 @@ typedef UserCredentials = ({User user, String passwordHash});
 
 /// Data-access contract for users.
 abstract interface class UserRepository {
-  Future<List<User>> findAll();
+  /// The users owned by [adminId], ordered by id.
+  Future<List<User>> findAllByAdmin(int adminId);
   Future<User?> findById(int id);
   Future<User?> findByEmail(String email);
   Future<UserCredentials?> findCredentialsByEmail(String email);
-  Future<int> countByRole(Role role);
   Future<User> create({
     required String name,
     required String email,
     required String passwordHash,
-    required Role role,
-  });
-  Future<User> createAdminOnly({
-    required String name,
-    required String email,
-    required String passwordHash,
+    required int adminId,
   });
 
-  /// Saves name/email/role/updatedAt; also replaces the hash if given.
+  /// Saves name/email/updatedAt; also replaces the hash if given.
+  /// The owner ([User.adminId]) never changes.
   Future<User> update(User user, {String? passwordHash});
   Future<bool> delete(int id);
 }
@@ -41,8 +37,11 @@ class OrmUserRepository implements UserRepository {
   final AppDatabase _db;
 
   @override
-  Future<List<User>> findAll() async {
-    final rows = await _db.users.orderBy(id: asc).all();
+  Future<List<User>> findAllByAdmin(int adminId) async {
+    final rows = await _db.users
+        .where(adminId: eq(adminId))
+        .orderBy(id: asc)
+        .all();
     return rows.map((r) => r.toEntity()).toList();
   }
 
@@ -62,67 +61,44 @@ class OrmUserRepository implements UserRepository {
   }
 
   @override
-  Future<int> countByRole(Role role) =>
-      _db.users.where(role: eq(role.name)).count();
-
-  @override
   Future<User> create({
     required String name,
     required String email,
     required String passwordHash,
-    required Role role,
-  }) => _guardUnique(() async {
+    required int adminId,
+  }) => _guard(() async {
     // orm has no `DEFAULT now()`: timestamps are set by the application.
     final row = await _db.users.create(
       name: name,
       email: email,
       passwordHash: passwordHash,
-      role: role.name,
+      adminId: adminId,
       createdAt: DateTime.now(),
     );
     return row.toEntity();
   });
 
   @override
-  Future<User> createAdminOnly({
-    required String name,
-    required String email,
-    required String passwordHash,
-  }) => _guardUnique(() async {
-    final row = await _db.users.create(
-      name: name,
-      email: email,
-      passwordHash: passwordHash,
-      role: Role.admin.name,
-      createdAt: DateTime.now(),
-    );
+  Future<User> update(User user, {String? passwordHash}) => _guard(() async {
+    final updatedAt = user.updatedAt ?? DateTime.now();
+    // Generated `update` treats an omitted argument as "unchanged".
+    final row = passwordHash == null
+        ? await _db.users.update(
+            user.id,
+            name: user.name,
+            email: user.email,
+            updatedAt: updatedAt,
+          )
+        : await _db.users.update(
+            user.id,
+            name: user.name,
+            email: user.email,
+            updatedAt: updatedAt,
+            passwordHash: passwordHash,
+          );
+    if (row == null) throw NotFoundException('User ${user.id} not found');
     return row.toEntity();
   });
-
-  @override
-  Future<User> update(User user, {String? passwordHash}) =>
-      _guardUnique(() async {
-        final updatedAt = user.updatedAt ?? DateTime.now();
-        // Generated `update` treats an omitted argument as "unchanged".
-        final row = passwordHash == null
-            ? await _db.users.update(
-                user.id,
-                name: user.name,
-                email: user.email,
-                role: user.role.name,
-                updatedAt: updatedAt,
-              )
-            : await _db.users.update(
-                user.id,
-                name: user.name,
-                email: user.email,
-                role: user.role.name,
-                updatedAt: updatedAt,
-                passwordHash: passwordHash,
-              );
-        if (row == null) throw NotFoundException('User ${user.id} not found');
-        return row.toEntity();
-      });
 
   @override
   Future<bool> delete(int id) async => await _db.users.delete(id) > 0;
@@ -132,13 +108,15 @@ class OrmUserRepository implements UserRepository {
     return rows.isEmpty ? null : rows.single;
   }
 
-  /// Turns a Postgres unique violation (race between check and insert)
-  /// into a 409 instead of a 500.
-  Future<T> _guardUnique<T>(Future<T> Function() action) async {
+  /// Turns constraint violations (e.g. a race between check and insert, or
+  /// the owning admin deleted meanwhile) into 409 instead of 500.
+  Future<T> _guard<T>(Future<T> Function() action) async {
     try {
       return await action();
     } on UniqueViolationException {
       throw const ConflictException('Email is already in use');
+    } on ForeignKeyViolationException {
+      throw const ConflictException('The owning admin no longer exists');
     }
   }
 }
@@ -148,7 +126,7 @@ extension on UserRow {
     id: id,
     name: name,
     email: email,
-    role: Role.parse(role),
+    adminId: adminId,
     createdAt: createdAt,
     updatedAt: updatedAt,
   );
