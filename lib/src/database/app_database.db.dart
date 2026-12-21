@@ -124,6 +124,25 @@ const _usersDefinition = TableDefinition("users", [
     identity: false,
     unique: false,
   ),
+  ColumnDefinition(
+    name: "password_hash",
+    field: "passwordHash",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "role",
+    field: "role",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    defaultValue: "user",
+  ),
 ]);
 models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   id: decodeValue<int>(row[0]),
@@ -131,6 +150,8 @@ models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   email: decodeValue<String>(row[2]),
   createdAt: decodeValue<DateTime>(row[3]),
   updatedAt: row[4] == null ? null : decodeValue<DateTime>(row[4]),
+  passwordHash: decodeValue<String>(row[5]),
+  role: decodeValue<String>(row[6]),
 );
 
 /// An immutable query over the users table.
@@ -180,6 +201,8 @@ final class UserRowTable {
     Filter<String>? email,
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? updatedAt,
+    Filter<String>? passwordHash,
+    Filter<String>? role,
   }) => UserRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -187,6 +210,8 @@ final class UserRowTable {
       "email": ?email,
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
+      "passwordHash": ?passwordHash,
+      "role": ?role,
     }),
   );
 
@@ -198,6 +223,8 @@ final class UserRowTable {
     Filter<String>? email,
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? updatedAt,
+    Filter<String>? passwordHash,
+    Filter<String>? role,
   }) => UserRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -205,6 +232,8 @@ final class UserRowTable {
       "email": ?email,
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
+      "passwordHash": ?passwordHash,
+      "role": ?role,
     }),
   );
 
@@ -215,6 +244,8 @@ final class UserRowTable {
     Direction? email,
     Direction? createdAt,
     Direction? updatedAt,
+    Direction? passwordHash,
+    Direction? role,
   }) => UserRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -222,6 +253,8 @@ final class UserRowTable {
       "email": ?email,
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
+      "passwordHash": ?passwordHash,
+      "role": ?role,
     }),
   );
 
@@ -252,6 +285,8 @@ abstract interface class UserRowCreate {
     required String email,
     required DateTime createdAt,
     DateTime? updatedAt,
+    required String passwordHash,
+    String role,
   });
 }
 
@@ -264,11 +299,15 @@ final class _UserRowCreate implements UserRowCreate {
     Object? email = _absent,
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
+    Object? passwordHash = _absent,
+    Object? role = _absent,
   }) => _query.insert({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
+    if (_provided(passwordHash)) "passwordHash": passwordHash,
+    if (_provided(role)) "role": role,
   });
 }
 
@@ -281,6 +320,8 @@ abstract interface class UserRowUpdate {
     String email,
     DateTime createdAt,
     DateTime? updatedAt,
+    String passwordHash,
+    String role,
   });
 }
 
@@ -294,11 +335,15 @@ final class _UserRowUpdate implements UserRowUpdate {
     Object? email = _absent,
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
+    Object? passwordHash = _absent,
+    Object? role = _absent,
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
+    if (_provided(passwordHash)) "passwordHash": passwordHash,
+    if (_provided(role)) "role": role,
   });
 }
 
@@ -321,6 +366,8 @@ abstract interface class UserRowCreateIfAbsent {
     required String email,
     required DateTime createdAt,
     DateTime? updatedAt,
+    required String passwordHash,
+    String role,
   });
 }
 
@@ -334,10 +381,14 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     Object? email = _absent,
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
+    Object? passwordHash = _absent,
+    Object? role = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
+    if (_provided(passwordHash)) "passwordHash": passwordHash,
+    if (_provided(role)) "role": role,
   }, conflictField: target._field);
 }

@@ -28,10 +28,7 @@ void main() {
 
   setUp(() async {
     await database.session.run('TRUNCATE users RESTART IDENTITY');
-    app = buildApp(
-      const AppConfig(apiKey: 'test-key', logRequests: false),
-      database: database,
-    );
+    app = buildApp(const AppConfig(logRequests: false), database: database);
     final server = await app.serve(
       address: InternetAddress.loopbackIPv4,
       port: 0,
@@ -62,6 +59,7 @@ void main() {
     final spec = jsonDecode(text) as Map<String, dynamic>;
     expect(spec['openapi'], '3.1.0');
     expect(spec['paths'], contains('/api/v1/users/{id}'));
+    expect(spec['paths'], contains('/api/v1/auth/login'));
   });
 
   test('GET /docs serves the Swagger UI page', () async {

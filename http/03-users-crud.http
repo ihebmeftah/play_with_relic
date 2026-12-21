@@ -1,0 +1,96 @@
+# Users — full CRUD flow as admin. Run TOP TO BOTTOM.
+
+@adminToken = {{loginAdmin.response.body.$.data.accessToken}}
+@userId = {{createUser.response.body.$.data.id}}
+@userEmail = {{createUser.response.body.$.data.email}}
+
+### Login as admin (200) — SEND THIS FIRST, the requests below reuse its token
+# @name loginAdmin
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "admin12345"
+}
+
+### Create user (201) — name trimmed, email lowercased, role defaults to "user"
+# @name createUser
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "  Ada Lovelace  ",
+  "email": "Ada-{{$guid}}@Test.io",
+  "password": "ada-pass-123"
+}
+
+### List users (200)
+GET http://127.0.0.1:8080/api/v1/users
+Authorization: Bearer {{adminToken}}
+
+### Get user by id (200)
+GET http://127.0.0.1:8080/api/v1/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Create with the same email (409)
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Copy",
+  "email": "{{userEmail}}",
+  "password": "copy-pass-123"
+}
+
+### Patch name (200) — only the sent fields change
+PATCH http://127.0.0.1:8080/api/v1/users/{{userId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Ada L."
+}
+
+### Change password and promote to admin (200)
+PATCH http://127.0.0.1:8080/api/v1/users/{{userId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "password": "new-pass-456",
+  "role": "admin"
+}
+
+### Login with the new password (200)
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{userEmail}}",
+  "password": "new-pass-456"
+}
+
+### Put name + email (200) — same partial semantics as PATCH
+PUT http://127.0.0.1:8080/api/v1/users/{{userId}}
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Ada King",
+  "email": "{{userEmail}}"
+}
+
+### Delete user (204)
+DELETE http://127.0.0.1:8080/api/v1/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Get deleted user (404)
+GET http://127.0.0.1:8080/api/v1/users/{{userId}}
+Authorization: Bearer {{adminToken}}
+
+### Delete deleted user (404)
+DELETE http://127.0.0.1:8080/api/v1/users/{{userId}}
+Authorization: Bearer {{adminToken}}

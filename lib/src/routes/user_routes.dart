@@ -4,12 +4,13 @@ import '../controllers/user_controller.dart';
 
 /// Mounts the user resource under `/users` of the router it is injected in.
 class UserRoutes implements RouterInjectable {
-  UserRoutes(this._controller, {this.auth});
+  UserRoutes(this._controller, {this.middleware = const []});
 
   final UserController _controller;
 
-  /// Optional middleware scoped to this resource only (e.g. auth).
-  final Middleware? auth;
+  /// Middleware scoped to this resource, outermost first
+  /// (e.g. `[authenticated, adminWrites]`).
+  final List<Middleware> middleware;
 
   @override
   void injectIn(RelicRouter router) {
@@ -20,6 +21,8 @@ class UserRoutes implements RouterInjectable {
       ..anyOf({Method.put, Method.patch}, '/:id', _controller.update)
       ..delete('/:id', _controller.destroy);
 
-    if (auth != null) users.use('/', auth!);
+    for (final m in middleware) {
+      users.use('/', m);
+    }
   }
 }

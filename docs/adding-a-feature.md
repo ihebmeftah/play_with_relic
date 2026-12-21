@@ -10,7 +10,7 @@ Every snippet below comes from a real dry run: it compiles, `dart analyze` is cl
 | --- | --- | --- | --- |
 | 1 | `lib/src/models/models.dart` | Model | Declares the table (`ProductRow`) |
 | 2 | `make gen-orm` | — | Generates `db.products` |
-| 3 | `lib/src/database/migrations/v002_add_products.dart` + `history.dart` | Migration | Creates the table in Postgres |
+| 3 | `lib/src/database/migrations/v003_add_products.dart` + `history.dart` | Migration | Creates the table in Postgres |
 | 4 | `lib/src/entities/product.dart` | Entity | Pure domain object |
 | 5 | `lib/src/dtos/product/product_schemas.dart` | DTO | Validation rules (acanthis) |
 | 6 | `lib/src/dtos/product/create_product_dto.dart` | DTO | POST body |
@@ -21,12 +21,12 @@ Every snippet below comes from a real dry run: it compiles, `dart analyze` is cl
 | 11 | `lib/src/services/product_service.dart` | Service | Business rules |
 | 12 | `lib/src/controllers/product_controller.dart` | Controller | HTTP → service → JSON |
 | 13 | `lib/src/routes/product_routes.dart` | Routes | URL + method → controller |
-| 14 | `lib/src/routes/api_routes.dart` | Routes | Mounts the routes under `/api/v1` |
+| 14 | `lib/src/routes/api_routes.dart` | Routes | Mounts the routes under `/api/v1` with auth |
 | 15 | `lib/src/app.dart` | Composition root | Builds repository → service → controller |
 | 16 | `test/support/fake_product_repository.dart` | Test | In-memory repository |
 | 17 | `test/unit/product_service_test.dart` | Test | Service + validation tests |
 | 18 | `test/integration/products_api_test.dart` | Test | Real HTTP + real Postgres |
-| 19 | `http/06-products.http` | Manual testing | REST Client requests |
+| 19 | `http/07-products.http` | Manual testing | REST Client requests |
 | 20 | `endpoint.md` | Docs | Documents the endpoints |
 | 21 | Run the checks | — | analyze, test, serve |
 
@@ -73,14 +73,14 @@ This rewrites `lib/src/database/app_database.db.dart` and `app_database.snapshot
 Draft the migration from the previous one to the new snapshot. `V` is the next version number and `FROM` is the newest file in `migrations/` (without `.dart`):
 
 ```bash
-make migration-draft V=2 NAME=add_products FROM=v001_initial
+make migration-draft V=3 NAME=add_products FROM=v002_add_auth_to_users
 ```
 
-This creates `migrations/v002_add_products.dart`. Open it and **review the SQL**:
+This creates `migrations/v003_add_products.dart`. Open it and **review the SQL**:
 
 ```dart
 final migration = Migration(
-  version: 2,
+  version: 3,
   name: "add_products",
   engine: Engine.postgresql,
   steps: [
@@ -88,7 +88,7 @@ final migration = Migration(
   ],
   snapshot: frozenSchema,
   reviewedFingerprint:
-      "ae7b038783dbe0f98fae67ddae5f3b00e22cb8979f1d17b17dbe8d99a320b889",
+      "256a0aca23234a8c6112f02606ac5016bdfa58303d119063abc02ae5eaf95bf5",
 );
 ```
 
@@ -99,7 +99,8 @@ import 'package:orm/database.dart';
 import 'package:orm/migration.dart';
 
 import 'v001_initial.dart' as v001;
-import 'v002_add_products.dart' as v002;
+import 'v002_add_auth_to_users.dart' as v002;
+import 'v003_add_products.dart' as v003;
 
 /// Ordered, append-only migration history (PostgreSQL).
 ///
@@ -108,11 +109,11 @@ import 'v002_add_products.dart' as v002;
 /// and append it here. Never edit a migration that has already been applied.
 final history = MigrationHistory(
   engine: Engine.postgresql,
-  migrations: [v001.migration, v002.migration],
+  migrations: [v001.migration, v002.migration, v003.migration],
 );
 ```
 
-The migration runs automatically the next time the server starts (and in the integration tests). Never edit a migration after it has been applied. Make a new one instead. Renames, drops and type changes are not drafted automatically; write that SQL by hand.
+The migration runs automatically the next time the server starts (and in the integration tests). Never edit a migration after it has been applied. Make a new one instead. Renames, drops, type changes and new NOT NULL columns without a default on an existing table are not drafted automatically; write that migration by hand (see `v002_add_auth_to_users.dart` for an example).
 
 ## 4. Entity: `lib/src/entities/product.dart`
 
@@ -530,12 +531,13 @@ import '../controllers/product_controller.dart';
 
 /// Mounts the product resource under `/products`.
 class ProductRoutes implements RouterInjectable {
-  ProductRoutes(this._controller, {this.auth});
+  ProductRoutes(this._controller, {this.middleware = const []});
 
   final ProductController _controller;
 
-  /// Optional middleware scoped to this resource only (e.g. auth).
-  final Middleware? auth;
+  /// Middleware scoped to this resource, outermost first
+  /// (e.g. `[authenticated, adminWrites]`).
+  final List<Middleware> middleware;
 
   @override
   void injectIn(RelicRouter router) {
@@ -546,35 +548,68 @@ class ProductRoutes implements RouterInjectable {
       ..anyOf({Method.put, Method.patch}, '/:id', _controller.update)
       ..delete('/:id', _controller.destroy);
 
-    if (auth != null) products.use('/', auth!);
+    for (final m in middleware) {
+      products.use('/', m);
+    }
   }
 }
 ```
 
-`idParam` (from `core/http/path_params.dart`) parses `:id` as an int; a non-integer id returns 400 automatically. Declare any other typed path parameter as a const next to `idParam` (see the `relic-api` skill).
+The routes take a `middleware` list (applied outermost first), the same as `UserRoutes`. `idParam` (from `core/http/path_params.dart`) parses `:id` as an int; a non-integer id returns 400 automatically. Declare any other typed path parameter as a const next to `idParam` (see the `relic-api` skill).
 
 ## 14. Mount the routes: `lib/src/routes/api_routes.dart`
 
-Add the import, a new parameter, and inject the routes into the `/api/v1` group:
+Add the import, a new parameter, and inject the routes into the `/api/v1` group with the shared access rules:
 
 ```dart
 RelicRouter buildRouter({
-  required AppConfig config,
+  required TokenService tokens,
   required HealthController healthController,
+  required AuthController authController,
   required UserController userController,
   required ProductController productController,
 }) {
+  // Reusable access rules.
+  final authenticated = authenticate(tokens); // 401 without a valid token
+  final adminOnly = requireRole(Role.admin); // 403 unless admin
+  final adminWrites = requireRole(Role.admin, only: writeMethods);
+
   final router = RelicRouter()..inject(HealthRoutes(healthController));
 
-  final auth = apiKeyAuth(config.apiKey);
   router.group('/api/v1')
-    ..inject(UserRoutes(userController, auth: auth))
-    ..inject(ProductRoutes(productController, auth: auth));
+    ..inject(
+      AuthRoutes(
+        authController,
+        authenticated: authenticated,
+        adminOnly: adminOnly,
+      ),
+    )
+    // Reads: any logged-in user. Writes: admins only.
+    ..inject(
+      UserRoutes(userController, middleware: [authenticated, adminWrites]),
+    )
+    ..inject(
+      ProductRoutes(
+        productController,
+        middleware: [authenticated, adminWrites],
+      ),
+    );
   // ... fallback unchanged ...
 }
 ```
 
-`auth` makes POST/PUT/PATCH/DELETE require `x-api-key`; GET stays public. Drop `auth:` to make the whole resource public. For other middleware on a resource (rate limit, JSON-only, ...) see [adding-middleware.md](adding-middleware.md).
+Access rules (already defined at the top of `buildRouter`):
+
+| Middleware list | Effect |
+| --- | --- |
+| `[authenticated, adminWrites]` | Any logged-in user can read; only admins can create, update or delete (used above) |
+| `[authenticated]` | Any logged-in user can do everything |
+| `[authenticated, adminOnly]` | Admins only, even for reads |
+| `[]` | Public |
+
+For other middleware on a resource (rate limit, JSON-only, ...) see [adding-middleware.md](adding-middleware.md).
+
+Inside a controller, `req.auth` gives the caller (`userId`, `email`, `role`); import `../middleware/authenticate.dart`.
 
 ## 15. Wire it up: `lib/src/app.dart`
 
@@ -582,12 +617,20 @@ Build repository → service → controller and pass the controller to `buildRou
 
 ```dart
 RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
-  final userService = UserService(OrmUserRepository(database));
+  final users = OrmUserRepository(database);
+  final hasher = BcryptPasswordHasher(cost: config.auth.bcryptCost);
+  final tokens = JwtTokenService(
+    secret: config.auth.jwtSecret,
+    ttl: config.auth.tokenTtl,
+  );
+  final userService = UserService(users, hasher);
+  final authService = AuthService(users, hasher, tokens);
   final productService = ProductService(OrmProductRepository(database));
 
   final router = buildRouter(
-    config: config,
+    tokens: tokens,
     healthController: HealthController(pingDatabase: database.ping),
+    authController: AuthController(authService, userService),
     userController: UserController(userService),
     productController: ProductController(productService),
   );
@@ -726,7 +769,7 @@ void main() {
 
 ## 18. Integration test: `test/integration/products_api_test.dart`
 
-Real HTTP against the real Postgres test database. `setUp` empties **this** table (`TRUNCATE products ...`). If the table has foreign keys pointing to it, use `TRUNCATE products RESTART IDENTITY CASCADE`.
+Real HTTP against the real Postgres test database. `setUp` empties the tables, creates the admin with `bootstrapAdmin`, and logs in to get `adminToken`. `bcryptCost: 4` keeps hashing fast in tests. If other tables reference yours with foreign keys, add `CASCADE` to the `TRUNCATE`.
 
 ```dart
 import 'dart:convert';
@@ -736,14 +779,52 @@ import 'package:play_with_relic/play_with_relic.dart';
 import 'package:relic/relic.dart';
 import 'package:test/test.dart';
 
-const _apiKey = 'test-key';
-
 /// Runs against the real PostgreSQL *test* database. Needs `make db-up`.
 void main() {
+  const config = AppConfig(
+    logRequests: false,
+    auth: AuthConfig(
+      bcryptCost: 4, // fast hashing in tests
+      adminEmail: 'admin@test.io',
+      adminPassword: 'admin-pass-1',
+    ),
+  );
+
   late AppDatabase database;
   late RelicApp app;
   late Uri base;
+  late String adminToken;
   final client = HttpClient();
+
+  Future<(int, Map<String, dynamic>?)> send(
+    String method,
+    String path, {
+    Object? json,
+    String? token,
+  }) async {
+    final req = await client.openUrl(method, base.resolve(path));
+    if (token != null) req.headers.set('authorization', 'Bearer $token');
+    if (json != null) {
+      req.headers.contentType = ContentType.json;
+      req.write(jsonEncode(json));
+    }
+    final res = await req.close();
+    final text = await res.transform(utf8.decoder).join();
+    return (
+      res.statusCode,
+      text.isEmpty ? null : jsonDecode(text) as Map<String, dynamic>,
+    );
+  }
+
+  Future<String> login(String email, String password) async {
+    final (status, body) = await send(
+      'POST',
+      '/api/v1/auth/login',
+      json: {'email': email, 'password': password},
+    );
+    expect(status, 200);
+    return body!['data']['accessToken'] as String;
+  }
 
   setUpAll(() async {
     final dbConfig = AppConfig.load().database.forTests();
@@ -757,16 +838,15 @@ void main() {
   });
 
   setUp(() async {
-    await database.session.run('TRUNCATE products RESTART IDENTITY');
-    app = buildApp(
-      const AppConfig(apiKey: _apiKey, logRequests: false),
-      database: database,
-    );
+    await database.session.run('TRUNCATE products, users RESTART IDENTITY');
+    await bootstrapAdmin(config, database);
+    app = buildApp(config, database: database);
     final server = await app.serve(
       address: InternetAddress.loopbackIPv4,
       port: 0,
     );
     base = Uri.parse('http://127.0.0.1:${server.port}');
+    adminToken = await login('admin@test.io', 'admin-pass-1');
   });
 
   tearDown(() => app.close());
@@ -775,26 +855,6 @@ void main() {
     await database.close();
   });
 
-  Future<(int, Map<String, dynamic>?)> send(
-    String method,
-    String path, {
-    Object? json,
-    bool auth = false,
-  }) async {
-    final req = await client.openUrl(method, base.resolve(path));
-    if (auth) req.headers.set('x-api-key', _apiKey);
-    if (json != null) {
-      req.headers.contentType = ContentType.json;
-      req.write(jsonEncode(json));
-    }
-    final res = await req.close();
-    final text = await res.transform(utf8.decoder).join();
-    return (
-      res.statusCode,
-      text.isEmpty ? null : jsonDecode(text) as Map<String, dynamic>,
-    );
-  }
-
   const book = {
     'name': 'Dart book',
     'sku': 'dart-1',
@@ -802,18 +862,18 @@ void main() {
     'stock': 10,
   };
 
-  test('full CRUD on /api/v1/products', () async {
+  test('full CRUD on /api/v1/products as admin', () async {
     var (status, body) = await send(
       'POST',
       '/api/v1/products',
       json: book,
-      auth: true,
+      token: adminToken,
     );
     expect(status, 201);
     expect(body!['data']['sku'], 'DART-1');
     final id = body['data']['id'];
 
-    (status, body) = await send('GET', '/api/v1/products');
+    (status, body) = await send('GET', '/api/v1/products', token: adminToken);
     expect(status, 200);
     expect(body!['data'], hasLength(1));
 
@@ -821,15 +881,23 @@ void main() {
       'PATCH',
       '/api/v1/products/$id',
       json: {'stock': 3},
-      auth: true,
+      token: adminToken,
     );
     expect(status, 200);
     expect(body!['data']['stock'], 3);
 
-    (status, body) = await send('DELETE', '/api/v1/products/$id', auth: true);
+    (status, body) = await send(
+      'DELETE',
+      '/api/v1/products/$id',
+      token: adminToken,
+    );
     expect(status, 204);
 
-    (status, body) = await send('GET', '/api/v1/products/$id');
+    (status, body) = await send(
+      'GET',
+      '/api/v1/products/$id',
+      token: adminToken,
+    );
     expect(status, 404);
   });
 
@@ -838,21 +906,40 @@ void main() {
       'POST',
       '/api/v1/products',
       json: book,
-      auth: true,
+      token: adminToken,
     );
     expect(status, 201);
     (status, _) = await send(
       'POST',
       '/api/v1/products',
       json: book,
-      auth: true,
+      token: adminToken,
     );
     expect(status, 409);
   });
 
-  test('writes require x-api-key', () async {
-    final (status, _) = await send('POST', '/api/v1/products', json: book);
+  test('no token → 401; normal user can read but not write (403)', () async {
+    var (status, _) = await send('GET', '/api/v1/products');
     expect(status, 401);
+
+    (status, _) = await send(
+      'POST',
+      '/api/v1/users',
+      json: {'name': 'Ada', 'email': 'ada@test.io', 'password': 'user-pass-1'},
+      token: adminToken,
+    );
+    expect(status, 201);
+    final userToken = await login('ada@test.io', 'user-pass-1');
+
+    (status, _) = await send('GET', '/api/v1/products', token: userToken);
+    expect(status, 200);
+    (status, _) = await send(
+      'POST',
+      '/api/v1/products',
+      json: book,
+      token: userToken,
+    );
+    expect(status, 403);
   });
 
   test('validation errors return 422 with details', () async {
@@ -860,7 +947,7 @@ void main() {
       'POST',
       '/api/v1/products',
       json: {'name': '', 'priceCents': -5},
-      auth: true,
+      token: adminToken,
     );
     expect(status, 422);
     expect(
@@ -871,24 +958,33 @@ void main() {
 }
 ```
 
-## 19. REST Client requests: `http/06-products.http`
+## 19. REST Client requests: `http/07-products.http`
 
-Run these top to bottom: the first request saves the id and SKU for the others.
+Run these top to bottom: the login saves the token, and the create request saves the id and SKU for the others.
 
 ```http
-# Products — CRUD flow. Run the requests TOP TO BOTTOM:
-# "createProduct" stores the new product's id/sku, the others reuse it.
+# Products — CRUD flow as admin. Run the requests TOP TO BOTTOM:
+# the login stores the token, "createProduct" stores the new id/sku.
 
-@apiKey = dev-secret
-
+@adminToken = {{loginAdmin.response.body.$.data.accessToken}}
 @productId = {{createProduct.response.body.$.data.id}}
 @productSku = {{createProduct.response.body.$.data.sku}}
+
+### Login as admin (200) — SEND THIS FIRST
+# @name loginAdmin
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "admin12345"
+}
 
 ### Create product (201) — name trimmed, sku uppercased
 # @name createProduct
 POST http://127.0.0.1:8080/api/v1/products
 Content-Type: application/json
-x-api-key: {{apiKey}}
+Authorization: Bearer {{adminToken}}
 
 {
   "name": "  Dart book  ",
@@ -899,14 +995,16 @@ x-api-key: {{apiKey}}
 
 ### List products (200)
 GET http://127.0.0.1:8080/api/v1/products
+Authorization: Bearer {{adminToken}}
 
 ### Get product by id (200)
 GET http://127.0.0.1:8080/api/v1/products/{{productId}}
+Authorization: Bearer {{adminToken}}
 
 ### Create with the same sku (409)
 POST http://127.0.0.1:8080/api/v1/products
 Content-Type: application/json
-x-api-key: {{apiKey}}
+Authorization: Bearer {{adminToken}}
 
 {
   "name": "Copy",
@@ -918,7 +1016,7 @@ x-api-key: {{apiKey}}
 ### Patch stock (200) — only the sent fields change
 PATCH http://127.0.0.1:8080/api/v1/products/{{productId}}
 Content-Type: application/json
-x-api-key: {{apiKey}}
+Authorization: Bearer {{adminToken}}
 
 {
   "stock": 3
@@ -927,30 +1025,23 @@ x-api-key: {{apiKey}}
 ### Invalid payload (422) — negative price, missing fields
 POST http://127.0.0.1:8080/api/v1/products
 Content-Type: application/json
-x-api-key: {{apiKey}}
+Authorization: Bearer {{adminToken}}
 
 {
   "name": "Bad",
   "priceCents": -1
 }
 
-### Create without x-api-key (401)
-POST http://127.0.0.1:8080/api/v1/products
-Content-Type: application/json
-
-{
-  "name": "No key",
-  "sku": "nokey-{{$guid}}",
-  "priceCents": 1,
-  "stock": 1
-}
+### List without a token (401)
+GET http://127.0.0.1:8080/api/v1/products
 
 ### Delete product (204)
 DELETE http://127.0.0.1:8080/api/v1/products/{{productId}}
-x-api-key: {{apiKey}}
+Authorization: Bearer {{adminToken}}
 
 ### Get deleted product (404)
 GET http://127.0.0.1:8080/api/v1/products/{{productId}}
+Authorization: Bearer {{adminToken}}
 ```
 
 ## 20. Document it: `endpoint.md`
@@ -965,10 +1056,10 @@ make gen            # if you changed any model / freezed class since step 9
 dart format .
 dart analyze        # must print: No issues found!
 dart test           # unit + integration, all must pass
-make serve          # applies migration v002 at startup
+make serve          # applies migration v003 at startup
 ```
 
-Then open `http/06-products.http` and click **Send Request** on each request.
+Then open `http/07-products.http` and click **Send Request** on each request, starting with the login.
 
 ---
 
@@ -980,6 +1071,8 @@ Then open `http/06-products.http` and click **Send Request** on each request.
 | `db.products` doesn't exist | Run `make gen-orm` after editing `models.dart` |
 | Server fails at startup with a migration / catalog / fingerprint error | A migration was edited after being applied, or `history.dart` is missing a step. In dev only: `make db-reset` (deletes all data) |
 | `Route /api/v1/products not found` (404) | Routes not injected in `api_routes.dart`, or the server wasn't restarted |
+| 401 on every request | No `Authorization: Bearer <token>` header, or the token expired; log in again |
+| 403 on writes | The token belongs to a `user`, not an `admin` |
 | 500 instead of 409 on duplicates | `_guardUnique` missing around `create`/`update` in the repository |
 | 422 on fields you didn't send in PATCH | The update schema must use `.partial()` |
 | Integration tests interfere with each other | Each test file must `TRUNCATE` its own tables in `setUp` |

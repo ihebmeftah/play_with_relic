@@ -31,9 +31,12 @@ const _idParameter = {
   'schema': {'type': 'integer', 'format': 'int64', 'minimum': 1},
 };
 
-const _writeSecurity = [
-  {'ApiKeyAuth': <String>[]},
+/// Any logged-in user (`Authorization: Bearer <token>`).
+const _bearer = [
+  {'BearerAuth': <String>[]},
 ];
+
+const _adminOnly = 'Requires an **admin** token (403 otherwise).';
 
 Map<String, Object?> _updateOperation(String method) => {
   'tags': ['Users'],
@@ -41,8 +44,9 @@ Map<String, Object?> _updateOperation(String method) => {
   'summary': method == 'put' ? 'Update a user (PUT)' : 'Update a user (PATCH)',
   'description':
       'Partial update: PUT and PATCH behave the same. '
-      'Send at least one of `name`, `email`.',
-  'security': _writeSecurity,
+      'Send at least one of `name`, `email`, `password`, `role`. '
+      '$_adminOnly Demoting the last admin returns 409.',
+  'security': _bearer,
   'requestBody': {
     'required': true,
     'content': _jsonContent(_ref('schemas/UpdateUserRequest')),
@@ -54,6 +58,7 @@ Map<String, Object?> _updateOperation(String method) => {
     },
     '400': _errorResponse('BadRequest'),
     '401': _errorResponse('Unauthorized'),
+    '403': _errorResponse('Forbidden'),
     '404': _errorResponse('NotFound'),
     '409': _errorResponse('Conflict'),
     '422': _errorResponse('ValidationFailed'),
@@ -69,8 +74,9 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     'description':
         'REST API built on Relic. Successful payloads are wrapped as '
         '`{"data": ...}`; errors as `{"error": {status, message, details?}}`. '
-        'Under `/api/v1`, GET/HEAD/OPTIONS are public; every other method '
-        'needs the `x-api-key` header (click **Authorize**).',
+        'Log in with `POST /api/v1/auth/login`, then click **Authorize** and '
+        'paste the `accessToken`. Every `/api/v1` route except login needs '
+        'that bearer token; reads work for any user, writes need an admin.',
   },
   // Relative server: "Try it out" targets whatever host serves the docs.
   'servers': [
@@ -78,6 +84,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
   ],
   'tags': [
     {'name': 'Health', 'description': 'Liveness and database status.'},
+    {'name': 'Auth', 'description': 'Login and the current user.'},
     {'name': 'Users', 'description': 'User CRUD.'},
   ],
   'paths': {
@@ -101,26 +108,54 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         },
       },
     },
-    '/api/v1/users': {
-      'get': {
-        'tags': ['Users'],
-        'operationId': 'listUsers',
-        'summary': 'List users',
-        'description': 'All users, ordered by id ascending.',
+    '/api/v1/auth/login': {
+      'post': {
+        'tags': ['Auth'],
+        'operationId': 'login',
+        'summary': 'Log in',
+        'description': 'Public. Returns a bearer token for the other routes.',
+        'security': <Object>[],
+        'requestBody': {
+          'required': true,
+          'content': _jsonContent(_ref('schemas/LoginRequest')),
+        },
         'responses': {
           '200': {
-            'description': 'The users.',
-            'content': _jsonContent(
-              _dataEnvelope({'type': 'array', 'items': _ref('schemas/User')}),
-            ),
+            'description': 'Logged in.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/AuthToken'))),
           },
+          '400': _errorResponse('BadRequest'),
+          '401': _error(
+            401,
+            'Wrong email or password.',
+            'Invalid email or password',
+          ),
+          '422': _errorResponse('ValidationFailed'),
         },
       },
+    },
+    '/api/v1/auth/me': {
+      'get': {
+        'tags': ['Auth'],
+        'operationId': 'me',
+        'summary': 'Current user',
+        'security': _bearer,
+        'responses': {
+          '200': {
+            'description': 'The user behind the token.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/User'))),
+          },
+          '401': _errorResponse('Unauthorized'),
+        },
+      },
+    },
+    '/api/v1/auth/register': {
       'post': {
-        'tags': ['Users'],
-        'operationId': 'createUser',
-        'summary': 'Create a user',
-        'security': _writeSecurity,
+        'tags': ['Auth'],
+        'operationId': 'register',
+        'summary': 'Register an account',
+        'description': 'Same as `POST /api/v1/users`. $_adminOnly',
+        'security': _bearer,
         'requestBody': {
           'required': true,
           'content': _jsonContent(_ref('schemas/CreateUserRequest')),
@@ -132,6 +167,47 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           },
           '400': _errorResponse('BadRequest'),
           '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
+          '409': _errorResponse('Conflict'),
+          '422': _errorResponse('ValidationFailed'),
+        },
+      },
+    },
+    '/api/v1/users': {
+      'get': {
+        'tags': ['Users'],
+        'operationId': 'listUsers',
+        'summary': 'List users',
+        'description': 'All users, ordered by id ascending.',
+        'security': _bearer,
+        'responses': {
+          '200': {
+            'description': 'The users.',
+            'content': _jsonContent(
+              _dataEnvelope({'type': 'array', 'items': _ref('schemas/User')}),
+            ),
+          },
+          '401': _errorResponse('Unauthorized'),
+        },
+      },
+      'post': {
+        'tags': ['Users'],
+        'operationId': 'createUser',
+        'summary': 'Create a user',
+        'description': _adminOnly,
+        'security': _bearer,
+        'requestBody': {
+          'required': true,
+          'content': _jsonContent(_ref('schemas/CreateUserRequest')),
+        },
+        'responses': {
+          '201': {
+            'description': 'The created user.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/User'))),
+          },
+          '400': _errorResponse('BadRequest'),
+          '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
           '409': _errorResponse('Conflict'),
           '422': _errorResponse('ValidationFailed'),
         },
@@ -143,12 +219,14 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'tags': ['Users'],
         'operationId': 'getUser',
         'summary': 'Get a user',
+        'security': _bearer,
         'responses': {
           '200': {
             'description': 'The user.',
             'content': _jsonContent(_dataEnvelope(_ref('schemas/User'))),
           },
           '400': _errorResponse('BadRequest'),
+          '401': _errorResponse('Unauthorized'),
           '404': _errorResponse('NotFound'),
         },
       },
@@ -158,33 +236,37 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'tags': ['Users'],
         'operationId': 'deleteUser',
         'summary': 'Delete a user',
-        'security': _writeSecurity,
+        'description': '$_adminOnly Deleting the last admin returns 409.',
+        'security': _bearer,
         'responses': {
           '204': {'description': 'Deleted. No body.'},
           '400': _errorResponse('BadRequest'),
           '401': _errorResponse('Unauthorized'),
+          '403': _errorResponse('Forbidden'),
           '404': _errorResponse('NotFound'),
+          '409': _errorResponse('Conflict'),
         },
       },
     },
   },
   'components': {
     'securitySchemes': {
-      'ApiKeyAuth': {
-        'type': 'apiKey',
-        'in': 'header',
-        'name': 'x-api-key',
-        'description': 'The `API_KEY` from `.env` (default `dev-secret`).',
+      'BearerAuth': {
+        'type': 'http',
+        'scheme': 'bearer',
+        'bearerFormat': 'JWT',
+        'description': 'The `accessToken` from `POST /api/v1/auth/login`.',
       },
     },
     'schemas': {
       'User': {
         'type': 'object',
-        'required': ['id', 'name', 'email', 'createdAt', 'updatedAt'],
+        'required': ['id', 'name', 'email', 'role', 'createdAt', 'updatedAt'],
         'properties': {
           'id': {'type': 'integer', 'format': 'int64', 'example': 1},
           'name': {'type': 'string', 'example': 'Ada'},
           'email': {'type': 'string', 'format': 'email', 'example': 'ada@x.io'},
+          'role': _ref('schemas/Role'),
           'createdAt': {
             'type': 'string',
             'format': 'date-time',
@@ -199,7 +281,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       },
       'CreateUserRequest': {
         'type': 'object',
-        'required': ['name', 'email'],
+        'required': ['name', 'email', 'password'],
         'description': 'Unknown keys are ignored.',
         'properties': {
           'name': {
@@ -215,12 +297,19 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'description': 'Stored in lowercase; must be unique.',
             'example': 'ada@x.io',
           },
+          'password': _password,
+          'role': {
+            ..._ref('schemas/Role'),
+            'description': 'Optional, defaults to `user`.',
+          },
         },
       },
       'UpdateUserRequest': {
         'type': 'object',
         'minProperties': 1,
-        'description': 'At least one field. Unknown keys are ignored.',
+        'description':
+            'At least one field. Unknown keys are ignored. '
+            'Sending `password` replaces it.',
         'properties': {
           'name': {'type': 'string', 'maxLength': 100, 'example': 'Ada L.'},
           'email': {
@@ -229,6 +318,44 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'maxLength': 254,
             'example': 'ada.l@x.io',
           },
+          'password': _password,
+          'role': _ref('schemas/Role'),
+        },
+      },
+      'Role': {
+        'type': 'string',
+        'enum': ['user', 'admin'],
+        'description': '`user` can read; `admin` can also write.',
+      },
+      'LoginRequest': {
+        'type': 'object',
+        'required': ['email', 'password'],
+        'properties': {
+          'email': {
+            'type': 'string',
+            'format': 'email',
+            'example': 'admin@example.com',
+          },
+          'password': {
+            'type': 'string',
+            'format': 'password',
+            'minLength': 1,
+            'maxLength': 72,
+          },
+        },
+      },
+      'AuthToken': {
+        'type': 'object',
+        'required': ['accessToken', 'tokenType', 'expiresIn', 'user'],
+        'properties': {
+          'accessToken': {'type': 'string', 'description': 'A JWT.'},
+          'tokenType': {'type': 'string', 'const': 'Bearer'},
+          'expiresIn': {
+            'type': 'integer',
+            'description': 'Seconds until the token expires.',
+            'example': 3600,
+          },
+          'user': _ref('schemas/User'),
         },
       },
       'Health': {
@@ -274,13 +401,18 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       ),
       'Unauthorized': _error(
         401,
-        'Missing or wrong `x-api-key` header.',
-        'Missing or invalid x-api-key header',
+        'Missing, invalid or expired bearer token.',
+        'Missing bearer token',
+      ),
+      'Forbidden': _error(
+        403,
+        'Logged in, but not an admin.',
+        'Requires the admin role',
       ),
       'NotFound': _error(404, 'User not found.', 'User 7 not found'),
       'Conflict': _error(
         409,
-        'Email already in use.',
+        'Email already in use, or the change would remove the last admin.',
         'Email ada@x.io is already in use',
       ),
       'ValidationFailed': {
@@ -303,6 +435,14 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       },
     },
   },
+};
+
+const _password = {
+  'type': 'string',
+  'format': 'password',
+  'minLength': 8,
+  'maxLength': 72,
+  'description': 'Stored as a bcrypt hash; never returned.',
 };
 
 Map<String, Object?> _error(int status, String description, String message) => {

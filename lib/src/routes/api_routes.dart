@@ -1,11 +1,15 @@
 import 'package:relic/relic.dart';
 
-import '../config/app_config.dart';
+import '../controllers/auth_controller.dart';
 import '../controllers/docs_controller.dart';
 import '../controllers/health_controller.dart';
 import '../controllers/user_controller.dart';
 import '../core/http/json_response.dart';
-import '../middleware/api_key_auth.dart';
+import '../core/security/token_service.dart';
+import '../entities/role.dart';
+import '../middleware/authenticate.dart';
+import '../middleware/require_role.dart';
+import 'auth_routes.dart';
 import 'docs_routes.dart';
 import 'health_routes.dart';
 import 'user_routes.dart';
@@ -15,18 +19,34 @@ import 'user_routes.dart';
 /// To add a resource: create its controller + `XxxRoutes` and inject it
 /// into the `/api/v1` group below.
 RelicRouter buildRouter({
-  required AppConfig config,
+  required TokenService tokens,
   required HealthController healthController,
   required DocsController docsController,
+  required AuthController authController,
   required UserController userController,
 }) {
+  // Reusable access rules.
+  final authenticated = authenticate(tokens); // 401 without a valid token
+  final adminOnly = requireRole(Role.admin); // 403 unless admin
+  final adminWrites = requireRole(Role.admin, only: writeMethods);
+
+  // Health and API docs are public (outside /api/v1).
   final router = RelicRouter()
     ..inject(HealthRoutes(healthController))
     ..inject(DocsRoutes(docsController));
 
-  router
-      .group('/api/v1')
-      .inject(UserRoutes(userController, auth: apiKeyAuth(config.apiKey)));
+  router.group('/api/v1')
+    ..inject(
+      AuthRoutes(
+        authController,
+        authenticated: authenticated,
+        adminOnly: adminOnly,
+      ),
+    )
+    // Reads: any logged-in user. Writes: admins only.
+    ..inject(
+      UserRoutes(userController, middleware: [authenticated, adminWrites]),
+    );
 
   router.fallback = respondWith(
     (req) => JsonResponse.error(404, 'Route ${req.url.path} not found'),

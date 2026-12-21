@@ -15,4 +15,10 @@ final class const UserRow({
   @Unique() required final String email,
   @Column(name: 'created_at') required final DateTime createdAt,
   @Column(name: 'updated_at') final DateTime? updatedAt,
+
+  /// bcrypt hash — the plain password is never stored.
+  @Column(name: 'password_hash') required final String passwordHash,
+
+  /// `user` | `admin` (see `entities/role.dart`).
+  @Column(defaultValue: 'user') required final String role,
 });

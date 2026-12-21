@@ -40,12 +40,18 @@ Try it:
 ```bash
 curl http://127.0.0.1:8080/health
 
+# Log in as the admin from .env (ADMIN_EMAIL / ADMIN_PASSWORD) and keep the token
+TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login \
+  -H 'content-type: application/json' \
+  -d '{"email":"admin@example.com","password":"admin12345"}' \
+  | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')
+
 curl -X POST http://127.0.0.1:8080/api/v1/users \
   -H 'content-type: application/json' \
-  -H 'x-api-key: dev-secret' \
-  -d '{"name":"Ada","email":"ada@example.com"}'
+  -H "authorization: Bearer $TOKEN" \
+  -d '{"name":"Ada","email":"ada@example.com","password":"ada-pass-123"}'
 
-curl http://127.0.0.1:8080/api/v1/users
+curl http://127.0.0.1:8080/api/v1/users -H "authorization: Bearer $TOKEN"
 ```
 
 pgAdmin is at <http://localhost:5050>. The server **"play_with_relic (docker)"** is already registered; the password is the `DB_PASSWORD` from `.env` (default `relic`).
@@ -66,7 +72,7 @@ HTTP request
    │
    ▼
 Router (routes/)            matches method + path, e.g. POST /api/v1/users
-   │                        route-scoped middleware: apiKeyAuth on /users
+   │                        route-scoped middleware: authenticate + requireRole(admin) on writes
    ▼
 Controller (controllers/)   reads the request, validates input into a DTO
    │
@@ -128,9 +134,10 @@ play_with_relic/
 │       │   ├── error_handler.dart
 │       │   ├── request_id.dart
 │       │   ├── cors.dart
-│       │   └── api_key_auth.dart
+│       │   ├── authenticate.dart   # Bearer JWT → req.auth (401)
+│       │   └── require_role.dart   # role check (403)
 │       └── core/
-│           ├── exceptions/app_exception.dart   # AppException + 400/401/404/409/422 subclasses
+│           ├── exceptions/app_exception.dart   # AppException + 400/401/403/404/409/422 subclasses
 │           ├── http/json_response.dart         # JsonResponse.ok / created / noContent / error
 │           ├── http/request_extensions.dart    # req.readJsonObject()
 │           ├── http/path_params.dart           # shared typed path params (idParam)
@@ -205,7 +212,8 @@ Unknown fields are stripped, and transformations (trim, lowercase) are applied b
 | `requestId()` | global | Gives every request an ID (or reuses an incoming `x-request-id`), stores it in the request context (`req.requestId`) and returns it in the `x-request-id` response header. |
 | `cors()` | global | Answers `OPTIONS` preflight requests with 204 and adds `access-control-allow-*` headers. Origin from `CORS_ORIGIN`. |
 | `errorHandler()` | global | Converts exceptions into JSON error responses. |
-| `apiKeyAuth()` | `/api/v1/users` | Requires `x-api-key` on writes (POST/PUT/PATCH/DELETE). Reads are public. |
+| `authenticate(tokens)` | `/api/v1/users`, `/auth/me`, `/auth/register` | Requires `Authorization: Bearer <jwt>`, verifies it, stores the claims as `req.auth` (401 otherwise). |
+| `requireRole(Role.admin, only: writeMethods)` | `/api/v1/users` writes, `/auth/register` | 403 unless the caller's role is `admin`. |
 
 Global middleware sits on an outer app that forwards everything to the router. Relic only runs `use(...)` middleware for routes that matched, so this is what makes logging, CORS and request IDs also apply to 404 and 405 responses.
 
@@ -224,7 +232,7 @@ In a terminal the method is colored by verb (GET green, POST blue, PUT/PATCH cya
 
 ## API reference
 
-**Swagger UI:** <http://127.0.0.1:8080/docs> (the spec itself is at `/openapi.json`). It is written by hand in [lib/src/docs/openapi_spec.dart](lib/src/docs/openapi_spec.dart): update it with every endpoint change. `test/integration/docs_api_test.dart` fails if it documents a route that does not exist. Use **Authorize** to set `x-api-key` for writes.
+**Swagger UI:** <http://127.0.0.1:8080/docs> (the spec itself is at `/openapi.json`). It is written by hand in [lib/src/docs/openapi_spec.dart](lib/src/docs/openapi_spec.dart): update it with every endpoint change. `test/integration/docs_api_test.dart` fails if it documents a route that does not exist. To call protected routes: run `POST /api/v1/auth/login`, copy `accessToken`, click **Authorize** and paste it.
 
 All responses are JSON. Successful payloads are wrapped in `{"data": ...}`; errors in `{"error": {"status", "message", "details?"}}`.
 
@@ -233,18 +241,23 @@ All responses are JSON. Successful payloads are wrapped in `{"data": ...}`; erro
 | GET | `/health` | – | 200 `{status, database, uptimeSeconds}` | 503 if the DB is down |
 | GET | `/docs` | – | 200 Swagger UI (HTML) | |
 | GET | `/openapi.json` | – | 200 OpenAPI 3.1 spec (not wrapped in `data`) | |
-| GET | `/api/v1/users` | – | 200 list | |
-| GET | `/api/v1/users/:id` | – | 200 | 400 non-numeric id, 404 |
-| POST | `/api/v1/users` | `x-api-key` | 201 | 400 bad JSON, 401, 409 duplicate email, 422 |
-| PUT / PATCH | `/api/v1/users/:id` | `x-api-key` | 200 (partial update) | 400, 401, 404, 409, 422 |
-| DELETE | `/api/v1/users/:id` | `x-api-key` | 204 | 401, 404 |
+| POST | `/api/v1/auth/login` | – | 200 `{accessToken, tokenType, expiresIn, user}` | 401 wrong credentials, 422 |
+| GET | `/api/v1/auth/me` | any token | 200 current user | 401 |
+| POST | `/api/v1/auth/register` | admin | 201 | 401, 403, 409, 422 |
+| GET | `/api/v1/users` | any token | 200 list | 401 |
+| GET | `/api/v1/users/:id` | any token | 200 | 400 non-numeric id, 401, 404 |
+| POST | `/api/v1/users` | admin | 201 | 400 bad JSON, 401, 403, 409 duplicate email, 422 |
+| PUT / PATCH | `/api/v1/users/:id` | admin | 200 (partial update) | 400, 401, 403, 404, 409 (incl. last admin), 422 |
+| DELETE | `/api/v1/users/:id` | admin | 204 | 401, 403, 404, 409 last admin |
+
+Full details (bodies, rules, examples): [endpoint.md](endpoint.md).
 
 Unknown routes return a JSON 404. A wrong method on a known route returns 405 with an `allow` header.
 
 User object:
 
 ```json
-{ "id": 1, "name": "Ada", "email": "ada@example.com",
+{ "id": 1, "name": "Ada", "email": "ada@example.com", "role": "user",
   "createdAt": "2026-12-01T22:05:30.010418Z", "updatedAt": null }
 ```
 
@@ -263,7 +276,11 @@ Invalid values (such as `PORT=abc`) stop startup with a clear error. `docker-com
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `HOST` / `PORT` | `127.0.0.1` / `8080` | HTTP bind address |
-| `API_KEY` | `dev-secret` | Value required in `x-api-key` for writes |
+| `JWT_SECRET` | dev-only value | HMAC secret for access tokens, at least 32 chars. **Set it in production** (`openssl rand -base64 48`) |
+| `JWT_TTL_MINUTES` | `60` | Access token lifetime |
+| `BCRYPT_COST` | `10` | bcrypt work factor (each +1 doubles hashing time) |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | – | First admin, created at startup when no admin exists |
+| `ADMIN_NAME` | `Admin` | Name of that admin |
 | `CORS_ORIGIN` | `*` | Allowed CORS origin |
 | `LOG_REQUESTS` | `true` | Pretty request logging (`requestLogger()`); `NO_COLOR=1` disables colors |
 | `DB_HOST` / `DB_PORT` | `localhost` / `5432` | PostgreSQL server |
