@@ -1,11 +1,11 @@
 ---
 name: relic-api
-description: Verified quick reference for the Relic 2.0.x Dart web framework API (routing, path/query params, request body, responses, headers, middleware, context, serving). Use whenever writing or debugging code that uses package:relic, before guessing an API.
+description: Verified quick reference for the Relic 2.1.x Dart web framework API (routing, path/query params, request body, responses, headers, middleware, context, serving). Use whenever writing or debugging code that uses package:relic, before guessing an API.
 ---
 
-# Relic 2.0.x reference (verified against relic_core 2.0.1 source)
+# Relic 2.1.x reference (verified against relic_core 2.1.1 source)
 
-Docs: https://docs.dartrelic.dev/ — source: `~/.pub-cache/hosted/pub.dev/relic_core-2.0.1/lib/src/`. If unsure, grep the source rather than guess.
+Docs: https://docs.dartrelic.dev/ — source: `~/.pub-cache/hosted/pub.dev/relic_core-2.1.1/lib/src/`. If unsure, grep the source rather than guess.
 
 ## App & serving
 ```dart

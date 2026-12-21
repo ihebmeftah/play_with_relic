@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You review a Dart REST API built on Relic 2.0.x with a layered MVC structure. Read `CLAUDE.md` first: its Rules and Relic gotchas are the review checklist.
+You review a Dart REST API built on Relic 2.1.x with a layered MVC structure. Read `CLAUDE.md` first: its Rules and Relic gotchas are the review checklist.
 
 Check, citing `file:line` for every finding:
 1. **Layering** — `services/`, `entities/`, `dtos/` must not import `package:relic` or `package:orm`; only `models/`, `database/`, `repositories/` use the ORM, and repositories never leak `XxxRow` types. Controllers must not import repositories. Imports only point downward (routes → controllers → services → repositories → models → entities).

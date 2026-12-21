@@ -1,6 +1,6 @@
 # play_with_relic
 
-REST API in Dart on [Relic](https://docs.dartrelic.dev/) 2.0.x (`package:relic`), layered MVC, PostgreSQL via **`package:orm`** ([medz/dart-orm](https://github.com/medz/dart-orm), pinned `6.0.0-beta.12`; pre-release, so regenerate after any upgrade).
+REST API in Dart on [Relic](https://docs.dartrelic.dev/) 2.1.x (`package:relic`), layered MVC, PostgreSQL via **`package:orm`** ([medz/dart-orm](https://github.com/medz/dart-orm), pinned `6.0.0-beta.12`; pre-release, so regenerate after any upgrade).
 
 ## Frontend
 
@@ -78,7 +78,7 @@ docker/      postgres init script (creates DB_TEST_NAME), pgadmin servers.json
 - `PostgresDriver` owns a pool; the `public` schema must exist. Close with `db.close()`.
 - Tests run with `concurrency: 1` (`dart_test.yaml`) because files share the test DB; integration tests `TRUNCATE refresh_tokens, users, admins RESTART IDENTITY CASCADE` in `setUp`.
 
-## Relic gotchas (verified against relic_core 2.0.1)
+## Relic gotchas (verified against relic_core 2.1.1)
 
 - `app.use(path, mw)` runs only for **matched** routes. Global middleware therefore lives on the outer `RelicApp` that forwards `any('/**', router.asHandler)` (see `lib/src/app.dart`).
 - Same-path `use`: first registered = outermost.
