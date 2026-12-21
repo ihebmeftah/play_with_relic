@@ -1,0 +1,74 @@
+# taskflow (Flutter web)
+
+Advanced task-management **web-only** client for the Relic API in the repository root (`../`, contract in `../endpoint.md`). Flutter 3.50 / Dart 3.14.
+
+Stack: **shadcn_ui** (UI) · **go_router + go_router_builder** (typed routes) · **get_it** (DI) · **Riverpod 3 + riverpod_generator** (state) · **dio + retrofit** (HTTP) · **json_serializable** (models) · **flutter_secure_storage** (tokens) · `.env` via `--dart-define-from-file`.
+
+## Commands (run from `flutter/`)
+
+- `make run`: Chrome on `WEB_PORT` (3000) with `.env`. The API must be running (`make db-up && make serve` in the repo root)
+- `make gen`: code generation (json, retrofit, riverpod, go_router). Run after touching any `@JsonSerializable`, `@RestApi`, `@riverpod`/`@Riverpod`, or `@TypedGoRoute` file. `make watch` for watch mode
+- `make analyze`: must print **No issues found!** (generated `*.g.dart` are excluded, so also run tests)
+- `make test`: unit + widget tests (no backend needed)
+- `make check`: format + analyze + test. Run it before finishing
+- `make build`: release build into `build/web`
+
+## Architecture (MVC per feature)
+
+```text
+lib/
+  main.dart → app/bootstrap.dart   path URLs, DI, global error hooks, ProviderScope(retry: none)
+  app/
+    app.dart                       ShadApp.router, theme mode, first-open health check + toasts
+    di/injection.dart              get_it: env, Logger, AppToaster, secure storage, Dio, APIs, repositories
+    di/core_providers.dart         Riverpod bridges to get_it singletons (override these in tests)
+    router/routes.dart             @TypedGoRoute / @TypedShellRoute classes (→ routes.g.dart)
+    router/app_router.dart         GoRouter provider; refreshes on session changes
+    router/auth_redirect.dart      pure guard function (unit-tested)
+  core/                            feature-agnostic
+    config/app_env.dart            typed .env (String.fromEnvironment)
+    network/                       dio_factory, AuthInterceptor, LoggingInterceptor, ApiException, ApiResponse<T>, AuthEventBus
+    storage/token_storage.dart     ONLY place tokens are read/written
+    feedback/app_toaster.dart      context-free toasts (shadcn Sonner)
+    theme/                         AppTheme (light/dark ShadThemeData), AppColors, AppSpacing/AppRadius/Gap, context.colors/text
+    layout/breakpoints.dart        ScreenSize.compact/medium/expanded
+    utils/validators.dart          composable form validators (mirror API rules)
+    widgets/                       reusable UI: AppLogo, LoadingButton, ErrorView/EmptyState/LoadingView, form/ (AppTextField, EmailField, PasswordField, ServerFormErrors)
+  features/<feature>/
+    models/        JSON models (@JsonSerializable). Requests: createFactory:false + fromForm()
+    data/          <x>_api.dart (Retrofit @RestApi) + <x>_repository.dart (throws ApiException only)
+    controllers/   Riverpod notifiers (@riverpod). The "C" in MVC
+    views/         screens (ConsumerWidget / ConsumerStatefulWidget) + views/widgets/
+```
+
+Request flow: **View** → `ref.read(xControllerProvider.notifier).action()` → **Controller** → `ref.read(xRepositoryProvider)` → **Repository** → Retrofit **API** → Dio (+ AuthInterceptor).
+
+## Rules
+
+- **Layers:** views never touch repositories/APIs/Dio; controllers never import `package:shadcn_ui`/widgets; repositories never import Riverpod or Flutter UI. `core/` never imports `features/`.
+- **DI split:** get_it builds infrastructure (`injection.dart`); Riverpod holds state. Bridge each repository with a `@Riverpod(keepAlive: true) XRepository xRepository(Ref ref) => getIt<XRepository>();` so tests override the provider, not get_it.
+- **Errors never block the user.** Repositories convert everything to `ApiException` (`ApiException.from(e)`). Views show inline `ErrorView` (with retry) for a failed region, toasts via `AppToaster` for action results. No blocking dialogs or full-screen spinners for actions. Disable only the button that is submitting (`LoadingButton(loading: ...)`).
+- **Forms:** `ShadForm` + `AppTextField`/`EmailField`/`PasswordField`; field `id` = API JSON key. Validate with `Validators.*` (keep in sync with `../endpoint.md`). Map server errors with the `ServerFormErrors` mixin: `ShadForm(onChanged: clearServerErrors)`, call `clearServerErrors()` before `saveAndValidate()`, `showSubmitError(error, ...)` on failure. A field error set by the server sticks until cleared, and until then the form can never re-submit.
+- **Submit pattern:** a per-form `@riverpod` controller with `FutureOr<void> build() {}` and `Future<bool> submit(...)` using `AsyncValue.guard`, checking `ref.mounted` after awaits. The view `ref.listen`s for `AsyncError` → `showSubmitError`.
+- **Navigation:** typed routes only (`const HomeRoute().go(context)`), no string paths. Sign-in/out never navigates manually: update `SessionController`, and `authRedirect` moves the user. New authenticated pages go under `AppShellRoute` in `routes.dart` and get a `NavItem.path` in `nav_items.dart`.
+- **Security:** tokens only via `TokenStorage` (secure storage). Never log headers/bodies (LoggingInterceptor logs method/path/status only). Never put secrets in `.env`: it is compiled into public JS. Requests that must not carry the token: `@Extra({AuthInterceptor.authKey: false})`.
+- **UI:** shadcn widgets first (`ShadButton`, `ShadCard`, `ShadInputFormField`, `ShadBadge`, `ShadPopover`, `ShadTooltip`, `ShadSheet`, `ShadSonner` toasts). Colors from `context.colors` (+ `.success/.warning/.info`), text from `context.text`, spacing from `AppSpacing`/`Gap`, radii from `AppRadius`. No hard-coded colors outside `core/theme/`. Icons: `LucideIcons`. Every screen must render without overflow at 390px wide (there is a widget test for it).
+- **Imports:** `shadcn_ui` does NOT re-export Flutter widgets: also import `package:flutter/widgets.dart`. Material lives in `package:material_ui/material_ui.dart` in this Flutter version (avoid it; use shadcn).
+- **Generated files** (`*.g.dart`) are never edited by hand.
+- **Tests:** every repository → unit test with a fake API (`test/support/fakes.dart`); every screen/flow → widget test through `pumpApp` (full router). Use `settle()`, not `pumpAndSettle` (repeating animations), and `drainToasts()` at the end of tests that show toasts.
+- New feature → `new-feature` skill. New endpoint → `new-endpoint` skill. shadcn API questions → `shadcn-ui` skill. Review → `flutter-architect` agent.
+
+## Backend facts that shape the client
+
+- Envelope: success `{"data": ...}` (use `ApiResponse<T>`), error `{"error": {status, message, details?}}` (parsed by `ApiException`). `/health` has no envelope; its 503 carries the status in `error.details`.
+- Auth: `POST /api/v1/auth/login` → access token only (`expiresIn` seconds, default 3600). **No refresh token yet**: a 401 on an authenticated call emits `AuthEvent.sessionExpired` → session cleared → login. `TokenStorage` already persists `refreshToken` if the API ever returns one; refresh-and-retry would go in `AuthInterceptor.onError`.
+- `POST /api/v1/auth/register` is **admin-only** (no public sign-up). The register screen calls it with the current token if any; unauthenticated users get an "invite-only" toast.
+- CORS: the API allows `*` by default. If `CORS_ORIGIN` is pinned, use `http://localhost:3000` (`WEB_PORT`).
+
+## Gotchas (verified)
+
+- Riverpod 3 retries failed providers by default; disabled globally in `bootstrap.dart` (`retry: _noRetry`) and in tests.
+- `ShadApp` puts `ShadToaster` + `ShadSonner` above the router's navigator, so `AppToaster` uses `rootNavigatorKey` (also given to `GoRouter`).
+- `ShadButton`: to fill width with a custom child row use `expands: true` (don't wrap the child in `Expanded`).
+- go_router_builder 4: route classes are `class XRoute extends GoRouteData with $XRoute`; shell routes `extends ShellRouteData` (no mixin).
+- build_runner 2.17 removed `--delete-conflicting-outputs`.

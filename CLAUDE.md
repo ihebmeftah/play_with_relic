@@ -2,6 +2,10 @@
 
 REST API in Dart on [Relic](https://docs.dartrelic.dev/) 2.0.x (`package:relic`), layered MVC, PostgreSQL via **`package:orm`** ([medz/dart-orm](https://github.com/medz/dart-orm), pinned `6.0.0-beta.12`; pre-release, so regenerate after any upgrade).
 
+## Frontend
+
+`flutter/` is the Flutter **web** client (Taskflow). It has its own `CLAUDE.md`, `.claude/` (skills `new-feature`, `new-endpoint`, `shadcn-ui`; agent `flutter-architect`) and `.mcp.json`. Work on it from inside `flutter/`. API changes here (paths, envelopes, auth, CORS) must stay compatible with `flutter/lib/features/*/data/*_api.dart`.
+
 ## Commands
 
 - `make db-up` — start PostgreSQL 17 + pgAdmin (docker compose, reads `.env`). `make db-down` stops, `make db-reset` **deletes all data**, `make db-psql` opens psql, `make db-logs`

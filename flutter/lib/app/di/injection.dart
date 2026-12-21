@@ -1,0 +1,78 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:get_it/get_it.dart';
+import 'package:logger/logger.dart';
+
+import '../../core/config/app_env.dart';
+import '../../core/feedback/app_toaster.dart';
+import '../../core/network/auth_events.dart';
+import '../../core/network/dio_factory.dart';
+import '../../core/storage/token_storage.dart';
+import '../../features/auth/data/auth_api.dart';
+import '../../features/auth/data/auth_repository.dart';
+import '../../features/health/data/health_api.dart';
+import '../../features/health/data/health_repository.dart';
+
+/// Service locator for long-lived infrastructure (config, HTTP, storage,
+/// APIs, repositories).
+///
+/// **get_it owns *how objects are built*; Riverpod owns *state*.** Riverpod
+/// providers bridge to get_it (`ref => getIt<AuthRepository>()`), so tests
+/// override the provider rather than touching get_it.
+final getIt = GetIt.instance;
+
+/// Root navigator key: lets [AppToaster] show toasts without a context.
+final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+/// Registers everything. Call once from `main` before `runApp`.
+Future<void> configureDependencies({AppEnv? env}) async {
+  final config = env ?? AppEnv.fromEnvironment();
+
+  getIt
+    // Core
+    ..registerSingleton<AppEnv>(config)
+    ..registerLazySingleton<Logger>(
+      () => Logger(
+        level: kReleaseMode ? Level.warning : Level.debug,
+        printer: SimplePrinter(colors: false),
+      ),
+    )
+    ..registerLazySingleton<AppToaster>(() => AppToaster(rootNavigatorKey))
+    ..registerLazySingleton<AuthEventBus>(
+      AuthEventBus.new,
+      dispose: (bus) => bus.dispose(),
+    )
+    // Storage
+    ..registerLazySingleton<FlutterSecureStorage>(
+      () => const FlutterSecureStorage(
+        webOptions: WebOptions(
+          dbName: 'taskflow_secure',
+          publicKey: 'taskflow_secure_key',
+        ),
+      ),
+    )
+    ..registerLazySingleton<TokenStorage>(
+      () => TokenStorage(getIt<FlutterSecureStorage>()),
+    )
+    // Network
+    ..registerLazySingleton<Dio>(
+      () => createDio(
+        env: getIt<AppEnv>(),
+        tokens: getIt<TokenStorage>(),
+        events: getIt<AuthEventBus>(),
+        logger: getIt<Logger>(),
+      ),
+    )
+    // APIs (Retrofit)
+    ..registerLazySingleton<HealthApi>(() => HealthApi(getIt<Dio>()))
+    ..registerLazySingleton<AuthApi>(() => AuthApi(getIt<Dio>()))
+    // Repositories
+    ..registerLazySingleton<HealthRepository>(
+      () => HealthRepository(getIt<HealthApi>()),
+    )
+    ..registerLazySingleton<AuthRepository>(
+      () => AuthRepository(getIt<AuthApi>(), getIt<TokenStorage>()),
+    );
+}

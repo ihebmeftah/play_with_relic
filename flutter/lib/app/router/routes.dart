@@ -1,0 +1,84 @@
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../features/auth/views/login_screen.dart';
+import '../../features/auth/views/register_screen.dart';
+import '../../features/auth/views/splash_screen.dart';
+import '../../features/home/views/home_screen.dart';
+import '../../features/home/views/widgets/app_shell.dart';
+
+part 'routes.g.dart';
+
+/// Typed routes (go_router_builder). Navigate with
+/// `const HomeRoute().go(context)`, never with string paths.
+/// After editing, run `make gen`.
+
+// ---------------------------------------------------------------- public
+
+@TypedGoRoute<SplashRoute>(path: '/splash')
+class SplashRoute extends GoRouteData with $SplashRoute {
+  const SplashRoute({this.from});
+
+  /// Where to continue once the session is restored.
+  final String? from;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, const SplashScreen());
+}
+
+@TypedGoRoute<LoginRoute>(path: '/login')
+class LoginRoute extends GoRouteData with $LoginRoute {
+  const LoginRoute({this.from});
+
+  /// Location to return to after signing in.
+  final String? from;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, const LoginScreen());
+}
+
+@TypedGoRoute<RegisterRoute>(path: '/register')
+class RegisterRoute extends GoRouteData with $RegisterRoute {
+  const RegisterRoute();
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, const RegisterScreen());
+}
+
+// ------------------------------------------------------- authenticated
+
+/// Everything behind sign-in shares the sidebar/top-bar shell. Add new
+/// pages (tasks, projects, ...) as children here.
+@TypedShellRoute<AppShellRoute>(
+  routes: <TypedRoute<RouteData>>[TypedGoRoute<HomeRoute>(path: '/')],
+)
+class AppShellRoute extends ShellRouteData {
+  const AppShellRoute();
+
+  @override
+  Widget builder(BuildContext context, GoRouterState state, Widget navigator) =>
+      AppShell(location: state.uri.path, child: navigator);
+}
+
+class HomeRoute extends GoRouteData with $HomeRoute {
+  const HomeRoute();
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, const HomeScreen());
+}
+
+/// Short fade between pages: feels native on the web, no sliding.
+CustomTransitionPage<void> fadePage(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 180),
+      transitionsBuilder: (context, animation, _, child) => FadeTransition(
+        opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
+        child: child,
+      ),
+    );

@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(flutter analyze:*)",
+      "Bash(flutter test:*)",
+      "Bash(flutter pub get)",
+      "Bash(flutter pub deps:*)",
+      "Bash(flutter pub outdated:*)",
+      "Bash(flutter build web:*)",
+      "Bash(dart format:*)",
+      "Bash(dart fix:*)",
+      "Bash(dart run build_runner:*)",
+      "Bash(make gen)",
+      "Bash(make analyze)",
+      "Bash(make test)",
+      "Bash(make format)",
+      "Bash(make check)",
+      "WebFetch(domain:pub.dev)",
+      "WebFetch(domain:mariuti.com)",
+      "WebFetch(domain:riverpod.dev)",
+      "WebFetch(domain:docs.flutter.dev)"
+    ],
+    "deny": [
+      "Bash(flutter pub publish:*)",
+      "Bash(dart pub publish:*)",
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ]
+  },
+  "enabledMcpjsonServers": ["dart"],
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=$(jq -r '.tool_input.file_path // empty'); case \"$f\" in *.g.dart) ;; *.dart) [ -f \"$f\" ] && dart format \"$f\" >/dev/null 2>&1;; esac; exit 0"
+          }
+        ]
+      }
+    ]
+  }
+}

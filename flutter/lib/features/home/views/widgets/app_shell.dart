@@ -1,0 +1,157 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
+
+import '../../../../app/di/core_providers.dart';
+import '../../../../app/widgets/theme_toggle.dart';
+import '../../../../core/layout/breakpoints.dart';
+import '../../../../core/theme/app_spacing.dart';
+import '../../../../core/theme/theme_extensions.dart';
+import '../../../../core/widgets/app_logo.dart';
+import '../../../health/views/widgets/health_indicator.dart';
+import 'sidebar.dart';
+import 'user_menu.dart';
+
+/// Authenticated layout: sidebar + top bar around the routed page.
+/// Responsive: full sidebar ≥ 1200, icon rail ≥ 720, sheet below.
+class AppShell extends StatelessWidget {
+  const AppShell({super.key, required this.location, required this.child});
+
+  final String location;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = context.screenSize;
+    final body = Column(
+      children: [
+        _TopBar(location: location, showMenu: size == ScreenSize.compact),
+        Expanded(child: child),
+      ],
+    );
+
+    if (size == ScreenSize.compact) return body;
+    return Row(
+      children: [
+        Sidebar(location: location, collapsed: size == ScreenSize.medium),
+        Expanded(child: body),
+      ],
+    );
+  }
+}
+
+class _TopBar extends ConsumerWidget {
+  const _TopBar({required this.location, required this.showMenu});
+
+  final String location;
+  final bool showMenu;
+
+  void _openMenu(BuildContext context) {
+    showShadSheet<void>(
+      context: context,
+      side: ShadSheetSide.left,
+      builder: (sheetContext) => ShadSheet(
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints(maxWidth: 256),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height,
+          child: Sidebar(
+            location: location,
+            onNavigate: () => Navigator.of(sheetContext).pop(),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+    final compact = context.screenSize == ScreenSize.compact;
+
+    return Container(
+      height: 64,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      decoration: BoxDecoration(
+        color: colors.background.withValues(alpha: 0.85),
+        border: Border(bottom: BorderSide(color: colors.border)),
+      ),
+      child: Row(
+        children: [
+          if (showMenu) ...[
+            ShadIconButton.ghost(
+              icon: const Icon(LucideIcons.menu, size: 20),
+              onPressed: () => _openMenu(context),
+            ),
+            Gap.sm,
+            const AppLogo(size: 26),
+            const Spacer(),
+          ] else
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: _SearchButton(
+                    onTap: () => ref
+                        .read(toasterProvider)
+                        .info(
+                          'Search is coming soon',
+                          description:
+                              "You'll be able to find tasks and projects here.",
+                        ),
+                  ),
+                ),
+              ),
+            ),
+          Gap.md,
+          HealthIndicator(compact: compact),
+          const ThemeToggle(),
+          Gap.sm,
+          const UserMenu(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Looks like a search input; real search ships with tasks.
+class _SearchButton extends StatelessWidget {
+  const _SearchButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return ShadButton.outline(
+      onPressed: onTap,
+      width: double.infinity,
+      height: 38,
+      mainAxisAlignment: MainAxisAlignment.start,
+      foregroundColor: colors.mutedForeground,
+      hoverForegroundColor: colors.foreground,
+      expands: true,
+      leading: const Icon(LucideIcons.search, size: 16),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Search tasks, projects, people…',
+              style: TextStyle(fontWeight: FontWeight.w400),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: colors.muted,
+              borderRadius: BorderRadius.circular(AppRadius.sm),
+              border: Border.all(color: colors.border),
+            ),
+            child: Text('⌘K', style: context.text.muted.copyWith(fontSize: 11)),
+          ),
+        ],
+      ),
+    );
+  }
+}
