@@ -33,7 +33,7 @@ lib/
     theme/                         AppTheme (light/dark ShadThemeData), AppColors, AppSpacing/AppRadius/Gap, context.colors/text
     layout/breakpoints.dart        ScreenSize.compact/medium/expanded
     utils/validators.dart          composable form validators (mirror API rules)
-    widgets/                       reusable UI: AppLogo, LoadingButton, ErrorView/EmptyState/LoadingView, form/ (AppTextField, EmailField, PasswordField, ServerFormErrors)
+    widgets/                       reusable UI: AppLogo, LoadingButton, Pager, ErrorView/EmptyState/LoadingView, form/ (AppTextField, EmailField, PasswordField, ServerFormErrors)
   features/<feature>/
     models/        JSON models (@JsonSerializable). Requests: createFactory:false + fromForm()
     data/          <x>_api.dart (Retrofit @RestApi) + <x>_repository.dart (throws ApiException only)
@@ -64,6 +64,7 @@ Request flow: **View** → `ref.read(xControllerProvider.notifier).action()` →
 - Auth: login/register/refresh return `accessToken` (`expiresIn` s, short) + `refreshToken` (single-use, rotated, `refreshExpiresIn` s, default 30 days) + `user`. `POST /api/v1/auth/register` is public and creates an admin.
 - Refresh flow: `core/network/token_refresher.dart` is the **only** caller of `POST /auth/refresh` (bare Dio, no auth interceptor) and shares one in-flight call, because a second refresh with the same token would fail (rotation). `AuthInterceptor.onError`: 401 on a request that carried a token → refresh → retry once; refresh rejected (any HTTP response) or retry 401 → `AuthEvent.sessionExpired` → logout; refresh unreachable → error only, session kept. `AuthRepository.restoreSession` refreshes on app start (the response carries the user). `logout()` clears locally and calls `POST /auth/logout` in the background.
 - Team (`features/team`, `/team?tab=users|departments`, admin-only): users (paginated `PagedResponse<T>` in `core/network/paged_response.dart`, page size `TeamRepository.pageSize`) and departments CRUD. Request bodies are hand-written (`team_requests.dart`) because `departmentId`/`description` are sent as `null` to clear; the select uses `noDepartment` (0) for "none". Mutation controllers that views only `ref.read` must also be `ref.watch`ed, or auto-dispose kills them mid-call (see `teamDeleteControllerProvider`).
+- Projects (`features/projects`, `/projects`, admin-only): paginated (`ProjectsRepository.pageSize`) card grid with debounced search + status/priority filters (`ProjectFilter`, value-equal so it can key the `projectsProvider` family). `ProjectRequest` always sends every key (so `null` clears on edit) and dates as `YYYY-MM-DD`; enums carry an `unknown` fallback. The dialog reads departments and the lead picker (`leadOptionsProvider` → `TeamRepository.allMembers()`, ≤ 100) from the team feature. `Pager` (core/widgets) is shared with the team users tab.
 - CORS: the API allows `*` by default. If `CORS_ORIGIN` is pinned, use `http://localhost:3000` (`WEB_PORT`).
 
 ## Gotchas (verified)

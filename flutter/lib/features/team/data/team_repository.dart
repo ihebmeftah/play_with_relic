@@ -24,6 +24,11 @@ class TeamRepository {
     ),
   );
 
+  /// Up to 100 members (the API maximum), for pickers such as the
+  /// project lead select.
+  Future<List<TeamMember>> allMembers() =>
+      _guard(() async => (await _api.listMembers(pageSize: 100)).data);
+
   Future<TeamMember> createMember(CreateMemberRequest request) =>
       _guard(() async => (await _api.createMember(request)).data);
 

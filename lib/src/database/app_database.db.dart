@@ -8,7 +8,7 @@ import 'package:orm/schema.dart';
 
 import "../models/models.dart"
     as models
-    show AdminRow, UserRow, RefreshTokenRow, DepartmentRow;
+    show AdminRow, UserRow, RefreshTokenRow, DepartmentRow, ProjectRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
@@ -22,6 +22,7 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
         _usersDefinition,
         _refreshTokensDefinition,
         _departmentsDefinition,
+        _projectsDefinition,
       ],
     ),
   );
@@ -57,6 +58,9 @@ final class AppDatabase {
 
   /// Typed access to departments.
   DepartmentRowTable get departments => session.departments;
+
+  /// Typed access to projects.
+  ProjectRowTable get projects => session.projects;
 
   /// Commits successful work and rolls back callback or SQL failures.
   ///
@@ -105,6 +109,15 @@ final class AppSession implements Session {
       _session,
       _departmentsDefinition,
       _decodeDepartmentRow,
+    ),
+  );
+
+  /// Typed access to projects in this scope.
+  late final ProjectRowTable projects = ProjectRowTable._(
+    TableQuery<models.ProjectRow>(
+      _session,
+      _projectsDefinition,
+      _decodeProjectRow,
     ),
   );
   @override
@@ -1309,6 +1322,381 @@ final class _DepartmentRowUpdate implements DepartmentRowUpdate {
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(description)) "description": description,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+const _projectsDefinition = TableDefinition("projects", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "name",
+    field: "name",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "description",
+    field: "description",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "status",
+    field: "status",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "priority",
+    field: "priority",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "start_date",
+    field: "startDate",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "due_date",
+    field: "dueDate",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "department_id",
+    field: "departmentId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("departments", "id", onDelete: "set null"),
+  ),
+  ColumnDefinition(
+    name: "lead_id",
+    field: "leadId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "set null"),
+  ),
+  ColumnDefinition(
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "updated_at",
+    field: "updatedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.ProjectRow _decodeProjectRow(List<Object?> row) => models.ProjectRow(
+  id: decodeValue<int>(row[0]),
+  name: decodeValue<String>(row[1]),
+  description: row[2] == null ? null : decodeValue<String>(row[2]),
+  status: decodeValue<String>(row[3]),
+  priority: decodeValue<String>(row[4]),
+  startDate: row[5] == null ? null : decodeValue<DateTime>(row[5]),
+  dueDate: row[6] == null ? null : decodeValue<DateTime>(row[6]),
+  departmentId: row[7] == null ? null : decodeValue<int>(row[7]),
+  leadId: row[8] == null ? null : decodeValue<int>(row[8]),
+  adminId: decodeValue<int>(row[9]),
+  createdAt: decodeValue<DateTime>(row[10]),
+  updatedAt: row[11] == null ? null : decodeValue<DateTime>(row[11]),
+);
+
+/// An immutable query over the projects table.
+final class ProjectRowTable {
+  ProjectRowTable._(this._query);
+  final TableQuery<models.ProjectRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  ProjectRowCreate get create => _ProjectRowCreate(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  ProjectRowUpdate get update => _ProjectRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.ProjectRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.ProjectRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.ProjectRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  ProjectRowTable where({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String?>? description,
+    Filter<String>? status,
+    Filter<String>? priority,
+    Filter<DateTime?>? startDate,
+    Filter<DateTime?>? dueDate,
+    Filter<int?>? departmentId,
+    Filter<int?>? leadId,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => ProjectRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "name": ?name,
+      "description": ?description,
+      "status": ?status,
+      "priority": ?priority,
+      "startDate": ?startDate,
+      "dueDate": ?dueDate,
+      "departmentId": ?departmentId,
+      "leadId": ?leadId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  ProjectRowTable whereAny({
+    Filter<int>? id,
+    Filter<String>? name,
+    Filter<String?>? description,
+    Filter<String>? status,
+    Filter<String>? priority,
+    Filter<DateTime?>? startDate,
+    Filter<DateTime?>? dueDate,
+    Filter<int?>? departmentId,
+    Filter<int?>? leadId,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => ProjectRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "name": ?name,
+      "description": ?description,
+      "status": ?status,
+      "priority": ?priority,
+      "startDate": ?startDate,
+      "dueDate": ?dueDate,
+      "departmentId": ?departmentId,
+      "leadId": ?leadId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  ProjectRowTable orderBy({
+    Direction? id,
+    Direction? name,
+    Direction? description,
+    Direction? status,
+    Direction? priority,
+    Direction? startDate,
+    Direction? dueDate,
+    Direction? departmentId,
+    Direction? leadId,
+    Direction? adminId,
+    Direction? createdAt,
+    Direction? updatedAt,
+  }) => ProjectRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "name": ?name,
+      "description": ?description,
+      "status": ?status,
+      "priority": ?priority,
+      "startDate": ?startDate,
+      "dueDate": ?dueDate,
+      "departmentId": ?departmentId,
+      "leadId": ?leadId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  ProjectRowTable limit(int count) => ProjectRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  ProjectRowTable offset(int count) => ProjectRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.ProjectRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "projects.",
+    );
+  }
+}
+
+/// Typed creation arguments for projects.
+abstract interface class ProjectRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.ProjectRow> call({
+    required String name,
+    String? description,
+    required String status,
+    required String priority,
+    DateTime? startDate,
+    DateTime? dueDate,
+    int? departmentId,
+    int? leadId,
+    required int adminId,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _ProjectRowCreate implements ProjectRowCreate {
+  _ProjectRowCreate(this._query);
+  final TableQuery<models.ProjectRow> _query;
+  @override
+  Future<models.ProjectRow> call({
+    Object? name = _absent,
+    Object? description = _absent,
+    Object? status = _absent,
+    Object? priority = _absent,
+    Object? startDate = _absent,
+    Object? dueDate = _absent,
+    Object? departmentId = _absent,
+    Object? leadId = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.insert({
+    if (_provided(name)) "name": name,
+    if (_provided(description)) "description": description,
+    if (_provided(status)) "status": status,
+    if (_provided(priority)) "priority": priority,
+    if (_provided(startDate)) "startDate": startDate,
+    if (_provided(dueDate)) "dueDate": dueDate,
+    if (_provided(departmentId)) "departmentId": departmentId,
+    if (_provided(leadId)) "leadId": leadId,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+/// Typed partial update arguments for projects.
+abstract interface class ProjectRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.ProjectRow?> call(
+    int key, {
+    String name,
+    String? description,
+    String status,
+    String priority,
+    DateTime? startDate,
+    DateTime? dueDate,
+    int? departmentId,
+    int? leadId,
+    int adminId,
+    DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _ProjectRowUpdate implements ProjectRowUpdate {
+  _ProjectRowUpdate(this._query);
+  final TableQuery<models.ProjectRow> _query;
+  @override
+  Future<models.ProjectRow?> call(
+    int key, {
+    Object? name = _absent,
+    Object? description = _absent,
+    Object? status = _absent,
+    Object? priority = _absent,
+    Object? startDate = _absent,
+    Object? dueDate = _absent,
+    Object? departmentId = _absent,
+    Object? leadId = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(name)) "name": name,
+    if (_provided(description)) "description": description,
+    if (_provided(status)) "status": status,
+    if (_provided(priority)) "priority": priority,
+    if (_provided(startDate)) "startDate": startDate,
+    if (_provided(dueDate)) "dueDate": dueDate,
+    if (_provided(departmentId)) "departmentId": departmentId,
+    if (_provided(leadId)) "leadId": leadId,
     if (_provided(adminId)) "adminId": adminId,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,

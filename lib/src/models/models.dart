@@ -77,3 +77,30 @@ final class const DepartmentRow({
   @Column(name: 'created_at') required final DateTime createdAt,
   @Column(name: 'updated_at') final DateTime? updatedAt,
 });
+
+/// `projects` table, owned by one admin. [status] / [priority] hold the
+/// enum names of `ProjectStatus` / `ProjectPriority`; dates are calendar
+/// days stored as UTC midnight.
+@Table('projects')
+final class const ProjectRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  required final String name,
+  final String? description,
+  required final String status,
+  required final String priority,
+  @Column(name: 'start_date') final DateTime? startDate,
+  @Column(name: 'due_date') final DateTime? dueDate,
+  @Column(name: 'department_id')
+  @References('departments', onDelete: 'set null')
+  final int? departmentId,
+
+  /// Project lead: one of the admin's users.
+  @Column(name: 'lead_id')
+  @References('users', onDelete: 'set null')
+  final int? leadId,
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  required final int adminId,
+  @Column(name: 'created_at') required final DateTime createdAt,
+  @Column(name: 'updated_at') final DateTime? updatedAt,
+});

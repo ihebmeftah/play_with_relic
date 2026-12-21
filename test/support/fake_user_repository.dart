@@ -51,6 +51,11 @@ class FakeUserRepository implements UserRepository {
   Future<User?> findById(int id) async => _rows[id];
 
   @override
+  Future<List<User>> findByIds(Iterable<int> ids) async => [
+    for (final id in ids.toSet()) ?_rows[id],
+  ];
+
+  @override
   Future<User?> findByEmail(String email) async =>
       _rows.values.where((u) => u.email == email).firstOrNull;
 

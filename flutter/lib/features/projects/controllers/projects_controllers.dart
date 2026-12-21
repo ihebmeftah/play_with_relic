@@ -1,0 +1,79 @@
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../app/di/injection.dart';
+import '../../../core/network/paged_response.dart';
+import '../../team/controllers/team_controllers.dart';
+import '../../team/models/team_member.dart';
+import '../data/projects_repository.dart';
+import '../models/project.dart';
+import '../models/project_requests.dart';
+
+part 'projects_controllers.g.dart';
+
+@Riverpod(keepAlive: true)
+ProjectsRepository projectsRepository(Ref ref) => getIt<ProjectsRepository>();
+
+/// One page of projects (newest first) matching [filter].
+@riverpod
+Future<PagedResponse<Project>> projects(
+  Ref ref, {
+  int page = 1,
+  ProjectFilter filter = const ProjectFilter(),
+}) => ref.watch(projectsRepositoryProvider).list(page: page, filter: filter);
+
+/// Users that can lead a project (the caller's team, up to 100).
+@riverpod
+Future<List<TeamMember>> leadOptions(Ref ref) =>
+    ref.watch(teamRepositoryProvider).allMembers();
+
+/// Create/edit project form. Refreshes the project list on success.
+@riverpod
+class ProjectFormController extends _$ProjectFormController {
+  @override
+  FutureOr<void> build() {}
+
+  Future<bool> create(ProjectRequest request) =>
+      _run((repo) => repo.create(request));
+
+  Future<bool> edit(int id, ProjectRequest request) =>
+      _run((repo) => repo.update(id, request));
+
+  Future<bool> _run(Future<Object?> Function(ProjectsRepository) action) async {
+    if (state.isLoading) return false;
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => action(ref.read(projectsRepositoryProvider)),
+    );
+    if (!ref.mounted) return false;
+    state = switch (result) {
+      AsyncError(:final error, :final stackTrace) => AsyncError(
+        error,
+        stackTrace,
+      ),
+      _ => const AsyncData(null),
+    };
+    if (result.hasError) return false;
+    ref.invalidate(projectsProvider);
+    return true;
+  }
+}
+
+/// Deletes projects. Returns `null` on success, or the error to toast.
+/// Views must `ref.watch` it so auto-dispose doesn't kill it mid-call.
+@riverpod
+class ProjectDeleteController extends _$ProjectDeleteController {
+  @override
+  FutureOr<void> build() {}
+
+  Future<Object?> delete(int id) async {
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () => ref.read(projectsRepositoryProvider).delete(id),
+    );
+    if (!ref.mounted) return result.error;
+    state = result;
+    if (result.hasError) return result.error;
+    ref.invalidate(projectsProvider);
+    return null;
+  }
+}

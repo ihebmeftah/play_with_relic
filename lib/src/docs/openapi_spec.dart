@@ -6,6 +6,8 @@
 /// that every documented path exists).
 library;
 
+part 'openapi_projects.dart';
+
 const _json = 'application/json';
 
 Map<String, Object?> _ref(String name) => {r'$ref': '#/components/$name'};
@@ -150,6 +152,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     {
       'name': 'Departments',
       'description': 'CRUD on the calling admin\'s departments.',
+    },
+    {
+      'name': 'Projects',
+      'description': 'CRUD on the calling admin\'s projects.',
     },
   ],
   'paths': {
@@ -491,6 +497,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         },
       },
     },
+    ..._projectPaths,
   },
   'components': {
     'securitySchemes': {
@@ -502,6 +509,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       },
     },
     'schemas': {
+      ..._projectSchemas,
       'User': {
         'type': 'object',
         'description': 'A row of `users`, owned by one admin.',

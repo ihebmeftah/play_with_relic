@@ -24,6 +24,11 @@ Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`)
 | POST | `/api/v1/departments` | admin token | 201 | 400, 401, 403, 409, 422 |
 | PUT / PATCH | `/api/v1/departments/:id` | admin token | 200 | 400, 401, 403, 404, 409, 422 |
 | DELETE | `/api/v1/departments/:id` | admin token | 204 | 400, 401, 403, 404 |
+| GET | `/api/v1/projects?page=&pageSize=&status=&priority=&departmentId=&search=` | admin token | 200 | 400, 401, 403, 422 |
+| GET | `/api/v1/projects/:id` | admin token | 200 | 400, 401, 403, 404 |
+| POST | `/api/v1/projects` | admin token | 201 | 400, 401, 403, 422 |
+| PUT / PATCH | `/api/v1/projects/:id` | admin token | 200 | 400, 401, 403, 404, 422 |
+| DELETE | `/api/v1/projects/:id` | admin token | 204 | 400, 401, 403, 404 |
 
 ## Conventions
 
@@ -376,3 +381,50 @@ Any subset of `name`, `description` (at least one); `"description": null` clears
 ### `DELETE /api/v1/departments/:id`
 
 **204**. Its users are **kept**, with `departmentId` set to `null` (`ON DELETE SET NULL`). **404** if missing or another admin's.
+
+## Projects
+
+All `/api/v1/projects` endpoints need an **admin** token. Projects belong to the admin who created them: other admins' projects return `404`.
+
+### Project object
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | integer | |
+| `name` | string | 1–150 characters after trimming |
+| `description` | string or `null` | at most 2000 characters |
+| `status` | string | `planning` (default), `active`, `onHold`, `completed`, `cancelled` |
+| `priority` | string | `low`, `medium` (default), `high`, `urgent` |
+| `startDate` | string (`YYYY-MM-DD`) or `null` | |
+| `dueDate` | string (`YYYY-MM-DD`) or `null` | on or after `startDate` |
+| `department` | `{id, name}` or `null` | one of the admin's departments; becomes `null` if it is deleted |
+| `lead` | `{id, name, email}` or `null` | one of the admin's users; becomes `null` if they are deleted |
+| `createdAt` | string (date-time) | |
+| `updatedAt` | string (date-time) or `null` | |
+
+### `GET /api/v1/projects`
+
+Paginated, newest first: `{"data": [<Project>], "meta": {page, pageSize, total, totalPages}}`. Query: `page` (default 1), `pageSize` (default 20, max 100), and optional filters combined with AND: `status`, `priority`, `departmentId`, `search` (case-insensitive substring of the name). An unknown `status`/`priority` is **422**.
+
+### `GET /api/v1/projects/:id`
+
+**200** `{"data": <Project>}`, **404** if missing or another admin's.
+
+### `POST /api/v1/projects`
+
+Body: `name` (required); optional `description`, `status`, `priority`, `startDate`, `dueDate`, `departmentId`, `leadId` (write the ids, read back the embedded objects). **201** `{"data": <Project>}`. **422** for invalid fields, an impossible date, `dueDate` before `startDate`, or a `departmentId`/`leadId` that is not the caller's (`{"departmentId": "Department 9 not found"}`).
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/v1/projects \
+  -H 'Content-Type: application/json' \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"name": "Apollo", "priority": "high", "startDate": "2026-01-10", "dueDate": "2026-03-31", "departmentId": 2, "leadId": 3}'
+```
+
+### `PUT /api/v1/projects/:id` and `PATCH /api/v1/projects/:id`
+
+Any subset of the create fields (at least one). `null` clears `description`, `startDate`, `dueDate`, `departmentId`, `leadId`; an absent key is unchanged. The date order is checked against the resulting values. **200**, **404**, **422**.
+
+### `DELETE /api/v1/projects/:id`
+
+**204**. **404** if missing or another admin's.

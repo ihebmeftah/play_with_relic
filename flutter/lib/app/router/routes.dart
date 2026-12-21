@@ -6,6 +6,7 @@ import '../../features/auth/views/register_screen.dart';
 import '../../features/auth/views/splash_screen.dart';
 import '../../features/home/views/home_screen.dart';
 import '../../features/home/views/widgets/app_shell.dart';
+import '../../features/projects/views/projects_screen.dart';
 import '../../features/team/views/team_screen.dart';
 
 part 'routes.g.dart';
@@ -56,6 +57,7 @@ class RegisterRoute extends GoRouteData with $RegisterRoute {
 @TypedShellRoute<AppShellRoute>(
   routes: <TypedRoute<RouteData>>[
     TypedGoRoute<HomeRoute>(path: '/'),
+    TypedGoRoute<ProjectsRoute>(path: '/projects'),
     TypedGoRoute<TeamRoute>(path: '/team'),
   ],
 )
@@ -73,6 +75,15 @@ class HomeRoute extends GoRouteData with $HomeRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       fadePage(state, const HomeScreen());
+}
+
+/// Projects of the signed-in admin (admins only).
+class ProjectsRoute extends GoRouteData with $ProjectsRoute {
+  const ProjectsRoute();
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, const ProjectsScreen());
 }
 
 /// Team: users and departments (admins only). [tab] is `users` (default)

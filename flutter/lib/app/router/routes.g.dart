@@ -112,6 +112,11 @@ RouteBase get $appShellRoute => ShellRouteData.$route(
       factory: $HomeRoute._fromState,
     ),
     GoRouteData.$route(
+      path: '/projects',
+      hasOverriddenOnExit: false,
+      factory: $ProjectsRoute._fromState,
+    ),
+    GoRouteData.$route(
       path: '/team',
       hasOverriddenOnExit: false,
       factory: $TeamRoute._fromState,
@@ -128,6 +133,26 @@ mixin $HomeRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $ProjectsRoute on GoRouteData {
+  static ProjectsRoute _fromState(GoRouterState state) => const ProjectsRoute();
+
+  @override
+  String get location => GoRouteData.$location('/projects');
 
   @override
   void go(BuildContext context) => context.go(location);

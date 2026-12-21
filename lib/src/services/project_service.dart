@@ -1,0 +1,172 @@
+import '../core/exceptions/app_exception.dart';
+import '../dtos/project/create_project_dto.dart';
+import '../dtos/project/project_schemas.dart';
+import '../dtos/project/update_project_dto.dart';
+import '../entities/department.dart';
+import '../entities/page.dart';
+import '../entities/project.dart';
+import '../entities/user.dart';
+import '../repositories/department_repository.dart';
+import '../repositories/project_repository.dart';
+import '../repositories/user_repository.dart';
+
+/// A project with its department and lead resolved (both optional).
+typedef ProjectView = ({Project project, Department? department, User? lead});
+
+/// Business logic for projects. Scoped to the calling admin like users and
+/// departments: another admin's project is 404, and the department / lead
+/// must be one of the caller's own (422). `dueDate` may not be before
+/// `startDate` (422). Knows nothing about HTTP.
+class ProjectService {
+  ProjectService(this._projects, this._departments, this._users);
+
+  final ProjectRepository _projects;
+  final DepartmentRepository _departments;
+  final UserRepository _users;
+
+  Future<Page<ProjectView>> list(
+    int adminId,
+    PageRequest request,
+    ProjectFilter filter,
+  ) async {
+    final search = filter.search?.trim();
+    final page = await _projects.findPageByAdmin(adminId, request, (
+      status: filter.status,
+      priority: filter.priority,
+      departmentId: filter.departmentId,
+      search: (search == null || search.isEmpty) ? null : search,
+    ));
+    final departments = {
+      for (final d in await _departments.findAllByAdmin(adminId)) d.id: d,
+    };
+    final leads = {
+      for (final u in await _users.findByIds({
+        for (final p in page.items)
+          if (p.leadId != null) p.leadId!,
+      }))
+        u.id: u,
+    };
+    return page.map(
+      (p) => (
+        project: p,
+        department: departments[p.departmentId],
+        lead: leads[p.leadId],
+      ),
+    );
+  }
+
+  Future<ProjectView> getById(int adminId, int id) async =>
+      _view(await _owned(adminId, id));
+
+  Future<ProjectView> create(int adminId, CreateProjectDto dto) async {
+    final startDate = _day(dto.startDate);
+    final dueDate = _day(dto.dueDate);
+    _ensureDateOrder(startDate, dueDate);
+    final department = await _ownedDepartment(adminId, dto.departmentId);
+    final lead = await _ownedLead(adminId, dto.leadId);
+    final project = await _projects.create(
+      Project(
+        id: 0,
+        name: dto.name,
+        description: _blankToNull(dto.description),
+        status: dto.status,
+        priority: dto.priority,
+        startDate: startDate,
+        dueDate: dueDate,
+        departmentId: department?.id,
+        leadId: lead?.id,
+        adminId: adminId,
+        createdAt: DateTime.now(),
+      ),
+    );
+    return (project: project, department: department, lead: lead);
+  }
+
+  Future<ProjectView> update(int adminId, int id, UpdateProjectDto dto) async {
+    final existing = await _owned(adminId, id);
+    final startDate = dto.sent('startDate')
+        ? _day(dto.startDate)
+        : existing.startDate;
+    final dueDate = dto.sent('dueDate') ? _day(dto.dueDate) : existing.dueDate;
+    _ensureDateOrder(startDate, dueDate);
+    if (dto.sent('departmentId')) {
+      await _ownedDepartment(adminId, dto.departmentId);
+    }
+    if (dto.sent('leadId')) await _ownedLead(adminId, dto.leadId);
+
+    final updated = await _projects.update(
+      existing.copyWith(
+        name: dto.name ?? existing.name,
+        description: dto.sent('description')
+            ? _blankToNull(dto.description)
+            : existing.description,
+        status: dto.status ?? existing.status,
+        priority: dto.priority ?? existing.priority,
+        startDate: startDate,
+        dueDate: dueDate,
+        departmentId: dto.sent('departmentId')
+            ? dto.departmentId
+            : existing.departmentId,
+        leadId: dto.sent('leadId') ? dto.leadId : existing.leadId,
+        updatedAt: DateTime.now(),
+      ),
+    );
+    return _view(updated);
+  }
+
+  Future<void> delete(int adminId, int id) async {
+    await _owned(adminId, id);
+    if (!await _projects.delete(id)) {
+      throw NotFoundException('Project $id not found');
+    }
+  }
+
+  Future<Project> _owned(int adminId, int id) async {
+    final project = await _projects.findById(id);
+    if (project == null || project.adminId != adminId) {
+      throw NotFoundException('Project $id not found');
+    }
+    return project;
+  }
+
+  Future<ProjectView> _view(Project p) async => (
+    project: p,
+    department: p.departmentId == null
+        ? null
+        : await _departments.findById(p.departmentId!),
+    lead: p.leadId == null ? null : await _users.findById(p.leadId!),
+  );
+
+  Future<Department?> _ownedDepartment(int adminId, int? id) async {
+    if (id == null) return null;
+    final department = await _departments.findById(id);
+    if (department == null || department.adminId != adminId) {
+      throw ValidationException({'departmentId': 'Department $id not found'});
+    }
+    return department;
+  }
+
+  Future<User?> _ownedLead(int adminId, int? id) async {
+    if (id == null) return null;
+    final user = await _users.findById(id);
+    if (user == null || user.adminId != adminId) {
+      throw ValidationException({'leadId': 'User $id not found'});
+    }
+    return user;
+  }
+
+  static void _ensureDateOrder(DateTime? start, DateTime? due) {
+    if (start != null && due != null && due.isBefore(start)) {
+      throw ValidationException({
+        'dueDate': 'Due date must be on or after the start date',
+      });
+    }
+  }
+
+  /// Schemas already checked the format; `null` stays `null`.
+  static DateTime? _day(String? value) =>
+      value == null ? null : parseDay(value);
+
+  static String? _blankToNull(String? s) =>
+      (s == null || s.trim().isEmpty) ? null : s.trim();
+}

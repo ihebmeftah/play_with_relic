@@ -16,7 +16,7 @@ class NavItem {
 const mainNavItems = <NavItem>[
   NavItem(label: 'Dashboard', icon: LucideIcons.layoutDashboard, path: '/'),
   NavItem(label: 'My tasks', icon: LucideIcons.squareCheckBig),
-  NavItem(label: 'Projects', icon: LucideIcons.folderKanban),
+  NavItem(label: 'Projects', icon: LucideIcons.folderKanban, path: '/projects'),
   NavItem(label: 'Calendar', icon: LucideIcons.calendarDays),
   NavItem(label: 'Inbox', icon: LucideIcons.inbox),
 ];

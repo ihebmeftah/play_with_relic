@@ -15,6 +15,8 @@ import '../../features/auth/data/auth_api.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/health/data/health_api.dart';
 import '../../features/health/data/health_repository.dart';
+import '../../features/projects/data/projects_api.dart';
+import '../../features/projects/data/projects_repository.dart';
 import '../../features/team/data/team_api.dart';
 import '../../features/team/data/team_repository.dart';
 
@@ -79,12 +81,16 @@ Future<void> configureDependencies({AppEnv? env}) async {
     ..registerLazySingleton<HealthApi>(() => HealthApi(getIt<Dio>()))
     ..registerLazySingleton<AuthApi>(() => AuthApi(getIt<Dio>()))
     ..registerLazySingleton<TeamApi>(() => TeamApi(getIt<Dio>()))
+    ..registerLazySingleton<ProjectsApi>(() => ProjectsApi(getIt<Dio>()))
     // Repositories
     ..registerLazySingleton<HealthRepository>(
       () => HealthRepository(getIt<HealthApi>()),
     )
     ..registerLazySingleton<TeamRepository>(
       () => TeamRepository(getIt<TeamApi>()),
+    )
+    ..registerLazySingleton<ProjectsRepository>(
+      () => ProjectsRepository(getIt<ProjectsApi>()),
     )
     ..registerLazySingleton<AuthRepository>(
       () => AuthRepository(

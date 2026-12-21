@@ -7,6 +7,7 @@ import '../../../../core/layout/breakpoints.dart';
 import '../../../../core/network/paged_response.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
+import '../../../../core/widgets/pager.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../controllers/team_controllers.dart';
 import '../../models/department.dart';
@@ -195,71 +196,9 @@ class _MembersList extends StatelessWidget {
               'Showing ${meta.firstItem}–${meta.lastItem} of ${meta.total}',
               style: context.text.muted,
             ),
-            _Pager(meta: meta, compact: compact, onPage: onPage),
+            Pager(meta: meta, compact: compact, onPage: onPage),
           ],
         ),
-      ],
-    );
-  }
-}
-
-/// Previous / "Page x of y" / Next. Icon-only buttons on phones.
-class _Pager extends StatelessWidget {
-  const _Pager({
-    required this.meta,
-    required this.compact,
-    required this.onPage,
-  });
-
-  final PageMeta meta;
-  final bool compact;
-  final ValueChanged<int> onPage;
-
-  @override
-  Widget build(BuildContext context) {
-    final previous = meta.hasPrevious ? () => onPage(meta.page - 1) : null;
-    final next = meta.hasNext ? () => onPage(meta.page + 1) : null;
-    const prevIcon = Icon(LucideIcons.chevronLeft, size: 16);
-    const nextIcon = Icon(LucideIcons.chevronRight, size: 16);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (compact)
-          ShadIconButton.outline(
-            icon: prevIcon,
-            width: 32,
-            height: 32,
-            onPressed: previous,
-          )
-        else
-          ShadButton.outline(
-            size: ShadButtonSize.sm,
-            leading: prevIcon,
-            onPressed: previous,
-            child: const Text('Previous'),
-          ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-          child: Text(
-            'Page ${meta.page} of ${meta.totalPages}',
-            style: context.text.small,
-          ),
-        ),
-        if (compact)
-          ShadIconButton.outline(
-            icon: nextIcon,
-            width: 32,
-            height: 32,
-            onPressed: next,
-          )
-        else
-          ShadButton.outline(
-            size: ShadButtonSize.sm,
-            trailing: nextIcon,
-            onPressed: next,
-            child: const Text('Next'),
-          ),
       ],
     );
   }

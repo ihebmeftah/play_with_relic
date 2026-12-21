@@ -21,6 +21,9 @@ abstract interface class UserRepository {
     int? departmentId,
   });
   Future<User?> findById(int id);
+
+  /// The users with these ids (any order; unknown ids are skipped).
+  Future<List<User>> findByIds(Iterable<int> ids);
   Future<User?> findByEmail(String email);
   Future<UserCredentials?> findCredentialsByEmail(String email);
   Future<User> create({
@@ -70,6 +73,13 @@ class OrmUserRepository implements UserRepository {
 
   @override
   Future<User?> findById(int id) async => (await _db.users.get(id))?.toEntity();
+
+  @override
+  Future<List<User>> findByIds(Iterable<int> ids) async {
+    if (ids.isEmpty) return const [];
+    final rows = await _db.users.where(id: oneOf(ids.toSet())).all();
+    return rows.map((r) => r.toEntity()).toList();
+  }
 
   @override
   Future<User?> findByEmail(String email) async =>
