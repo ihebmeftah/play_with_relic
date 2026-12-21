@@ -1,6 +1,6 @@
 # Adding a new feature (endpoint group), file by file
 
-This guide adds a complete REST resource to the API, from the database table to the `.http` file. The worked example is **products** (`/api/v1/products`). For your own feature, replace `product` / `Product` / `products` with your resource name (singular, PascalCase, plural).
+This guide adds a complete REST resource to the API, from the database table to the Swagger docs. The worked example is **products** (`/api/v1/products`). For your own feature, replace `product` / `Product` / `products` with your resource name (singular, PascalCase, plural).
 
 Every snippet below comes from a real dry run: it compiles, `dart analyze` is clean, and the tests pass.
 
@@ -26,7 +26,7 @@ Every snippet below comes from a real dry run: it compiles, `dart analyze` is cl
 | 16 | `test/support/fake_product_repository.dart` | Test | In-memory repository |
 | 17 | `test/unit/product_service_test.dart` | Test | Service + validation tests |
 | 18 | `test/integration/products_api_test.dart` | Test | Real HTTP + real Postgres |
-| 19 | `http/07-products.http` | Manual testing | REST Client requests |
+| 19 | `lib/src/docs/openapi_spec.dart` | Docs | Swagger / OpenAPI spec |
 | 20 | `endpoint.md` | Docs | Documents the endpoints |
 | 21 | Run the checks | — | analyze, test, serve |
 
@@ -70,7 +70,7 @@ This rewrites `lib/src/database/app_database.db.dart` and `app_database.snapshot
 
 ## 3. Migration: `lib/src/database/migrations/`
 
-Draft the migration from the previous one to the new snapshot. `V` is the next version number and `FROM` is the newest file in `migrations/` (without `.dart`):
+Draft the migration from the previous one to the new snapshot. `V` is the next version number and `FROM` is the newest file in `migrations/` (without `.dart`). How migrations work, and what to do if the drafter refuses a change, is covered in [database-migrations.md](database-migrations.md):
 
 ```bash
 make migration-draft V=3 NAME=add_products FROM=v002_add_auth_to_users
@@ -105,7 +105,8 @@ import 'v003_add_products.dart' as v003;
 /// Ordered, append-only migration history (PostgreSQL).
 ///
 /// After changing `models/models.dart` + `make gen-orm`, draft the next step
-/// with `make migration-draft V=2 NAME=add_x FROM=v001_initial`, review it,
+/// with `make migration-draft V=3 NAME=add_x FROM=v002_add_auth_to_users`
+/// (FROM = the latest migration; see docs/database-migrations.md)
 /// and append it here. Never edit a migration that has already been applied.
 final history = MigrationHistory(
   engine: Engine.postgresql,
@@ -958,91 +959,16 @@ void main() {
 }
 ```
 
-## 19. REST Client requests: `http/07-products.http`
+## 19. Swagger: `lib/src/docs/openapi_spec.dart`
 
-Run these top to bottom: the login saves the token, and the create request saves the id and SKU for the others.
+The spec is written by hand. Add the new paths, schemas and responses so they show up at <http://127.0.0.1:8080/docs>:
 
-```http
-# Products — CRUD flow as admin. Run the requests TOP TO BOTTOM:
-# the login stores the token, "createProduct" stores the new id/sku.
+- **Paths:** `/api/v1/products` (`get`, `post`) and `/api/v1/products/{id}` (`parameters: [_idParameter]`, then `get`, `put`, `patch`, `delete`). Follow the `/api/v1/users` entries.
+- **Security:** set `'security': _bearer` on every operation and list `'401': _errorResponse('Unauthorized')`. Add `'403': _errorResponse('Forbidden')` on admin-only writes. See [authentication-and-authorization.md](authentication-and-authorization.md).
+- **Schemas** under `components.schemas`: `Product` (the response DTO's fields), `CreateProductRequest` (required fields and limits from `product_schemas.dart`) and `UpdateProductRequest` (same fields, none required, `minProperties: 1`).
+- **Tag:** add `{'name': 'Products', ...}` to `tags` and use `'tags': ['Products']` on the operations.
 
-@adminToken = {{loginAdmin.response.body.$.data.accessToken}}
-@productId = {{createProduct.response.body.$.data.id}}
-@productSku = {{createProduct.response.body.$.data.sku}}
-
-### Login as admin (200) — SEND THIS FIRST
-# @name loginAdmin
-POST http://127.0.0.1:8080/api/v1/auth/login
-Content-Type: application/json
-
-{
-  "email": "admin@example.com",
-  "password": "admin12345"
-}
-
-### Create product (201) — name trimmed, sku uppercased
-# @name createProduct
-POST http://127.0.0.1:8080/api/v1/products
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "name": "  Dart book  ",
-  "sku": "book-{{$guid}}",
-  "priceCents": 4900,
-  "stock": 10
-}
-
-### List products (200)
-GET http://127.0.0.1:8080/api/v1/products
-Authorization: Bearer {{adminToken}}
-
-### Get product by id (200)
-GET http://127.0.0.1:8080/api/v1/products/{{productId}}
-Authorization: Bearer {{adminToken}}
-
-### Create with the same sku (409)
-POST http://127.0.0.1:8080/api/v1/products
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "name": "Copy",
-  "sku": "{{productSku}}",
-  "priceCents": 100,
-  "stock": 1
-}
-
-### Patch stock (200) — only the sent fields change
-PATCH http://127.0.0.1:8080/api/v1/products/{{productId}}
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "stock": 3
-}
-
-### Invalid payload (422) — negative price, missing fields
-POST http://127.0.0.1:8080/api/v1/products
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "name": "Bad",
-  "priceCents": -1
-}
-
-### List without a token (401)
-GET http://127.0.0.1:8080/api/v1/products
-
-### Delete product (204)
-DELETE http://127.0.0.1:8080/api/v1/products/{{productId}}
-Authorization: Bearer {{adminToken}}
-
-### Get deleted product (404)
-GET http://127.0.0.1:8080/api/v1/products/{{productId}}
-Authorization: Bearer {{adminToken}}
-```
+`test/integration/docs_api_test.dart` calls every documented operation and fails if one doesn't match a real route. It can't tell if you forgot an endpoint, so check `/docs` after `make serve`.
 
 ## 20. Document it: `endpoint.md`
 
@@ -1059,7 +985,7 @@ dart test           # unit + integration, all must pass
 make serve          # applies migration v003 at startup
 ```
 
-Then open `http/07-products.http` and click **Send Request** on each request, starting with the login.
+Then open <http://127.0.0.1:8080/docs>: run **POST /api/v1/auth/login**, click **Authorize**, paste the `accessToken`, and try each products operation.
 
 ---
 

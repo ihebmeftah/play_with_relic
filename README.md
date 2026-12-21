@@ -1,6 +1,6 @@
 # play_with_relic
 
-A REST API written in Dart with the [Relic](https://docs.dartrelic.dev/) web framework. It is organised as a layered **MVC** application, stores data in **PostgreSQL** through **[`package:orm`](https://github.com/medz/dart-orm)** (6.0.0-beta.12), validates input with **acanthis** schemas (Joi/Zod-style), and uses **freezed** for immutable data classes.
+A REST API written in Dart with the [Relic](https://docs.dartrelic.dev/) web framework. It is organised as a layered **MVC** application, stores data in **PostgreSQL** through **[`package:orm`](https://github.com/medz/dart-orm)** (6.0.0-beta.12), validates input with **acanthis** schemas (Joi/Zod-style), and uses **freezed** for immutable data classes. Users log in with a **JWT** (bcrypt-hashed passwords, `user` / `admin` roles), and every endpoint is documented in **Swagger UI** at `/docs`.
 
 It currently exposes one resource, `users`, built so that new resources can copy its pattern file-for-file.
 
@@ -8,6 +8,7 @@ It currently exposes one resource, `users`, built so that new resources can copy
 
 ## Contents
 
+- [Documentation](#documentation)
 - [Quick start](#quick-start)
 - [How a request flows](#how-a-request-flows)
 - [Project structure](#project-structure)
@@ -21,6 +22,20 @@ It currently exposes one resource, `users`, built so that new resources can copy
 - [Make commands](#make-commands)
 - [Adding a new resource](#adding-a-new-resource)
 - [Claude Code setup](#claude-code-setup)
+
+---
+
+## Documentation
+
+| Read this | When you want to |
+| --- | --- |
+| **Swagger UI**: <http://127.0.0.1:8080/docs> (spec: `/openapi.json`) | Browse and try every endpoint (start the server with `make serve`) |
+| [endpoint.md](endpoint.md) | Read the full HTTP reference: bodies, rules, status codes, examples |
+| [docs/adding-a-feature.md](docs/adding-a-feature.md) | Add a new resource, file by file (model → migration → … → tests → Swagger) |
+| [docs/adding-middleware.md](docs/adding-middleware.md) | Write, register (global / group / single route) and test middleware |
+| [docs/authentication-and-authorization.md](docs/authentication-and-authorization.md) | Understand login, JWT and roles, 401 vs 403, and protect an endpoint |
+| [docs/database-migrations.md](docs/database-migrations.md) | Change the database schema with `package:orm`: drafted and hand-written migrations, troubleshooting |
+| [CLAUDE.md](CLAUDE.md) | See the architecture rules, conventions and known pitfalls in one page |
 
 ---
 
@@ -62,6 +77,26 @@ If PostgreSQL is not reachable, `make serve` exits immediately with a hint inste
 
 ## How a request flows
 
+### At startup (`bin/play_with_relic.dart`)
+
+```text
+AppConfig.load()            .env + environment variables
+   │
+   ▼
+openDatabase + ping         exits with a hint if PostgreSQL is unreachable (make db-up)
+   │
+   ▼
+migrateDatabase             applies pending migrations from database/migrations/history.dart
+   │
+   ▼
+bootstrapAdmin              creates the first admin from ADMIN_EMAIL / ADMIN_PASSWORD if none exists
+   │
+   ▼
+buildApp → serve            http://127.0.0.1:8080
+```
+
+### For each request
+
 ```text
 HTTP request
    │
@@ -71,14 +106,19 @@ HTTP request
 └──────────────────────────────────────────────────────────────────────────────┘
    │
    ▼
-Router (routes/)            matches method + path, e.g. POST /api/v1/users
-   │                        route-scoped middleware: authenticate + requireRole(admin) on writes
+Router (routes/api_routes.dart)    matches method + path, then applies the route's access rule:
+   │
+   │   public           GET /health, GET /docs, GET /openapi.json, POST /api/v1/auth/login
+   │   authenticated    GET /api/v1/auth/me, GET /api/v1/users[/:id]
+   │                      → authenticate: Bearer JWT → req.auth            (401 otherwise)
+   │   admin            POST /api/v1/auth/register, POST/PUT/PATCH/DELETE /api/v1/users[/:id]
+   │                      → authenticate → requireRole(admin)              (403 otherwise)
    ▼
-Controller (controllers/)   reads the request, validates input into a DTO
+Controller (controllers/)   reads the request (and req.auth), validates input into a DTO
    │
    ▼
-Service (services/)         business rules (e.g. "email must be unique")
-   │
+Service (services/)         business rules: unique email, bcrypt hashing, JWT issuing,
+   │                        "cannot remove the last admin"
    ▼
 Repository (repositories/)  orm queries, maps XxxRow ⇄ entities
    │
@@ -86,9 +126,21 @@ Repository (repositories/)  orm queries, maps XxxRow ⇄ entities
 PostgreSQL (models/ = orm @Table classes, migrations in database/migrations/)
 ```
 
-On the way back, the controller turns the returned **entity** into a **response DTO** and wraps it as `{"data": ...}`.
+On the way back, the controller turns the returned **entity** into a **response DTO** and wraps it as `{"data": ...}`. The password hash only goes as far as `AuthService` (to check a login) and never appears in a response. `/docs` and `/openapi.json` don't reach a service: `DocsController` serves the Swagger UI page and the spec from `docs/openapi_spec.dart`.
 
-If anything throws on the way, `errorHandler` turns it into a JSON error. For example, `ValidationException` becomes 422, `NotFoundException` 404 and `ConflictException` 409; anything unexpected becomes a 500 and is logged.
+If anything throws on the way, `errorHandler` turns it into a JSON error:
+
+| Exception | Status |
+| --- | --- |
+| `BadRequestException` (empty body, bad JSON) or `FormatException` (non-integer `:id`) | 400 |
+| `UnauthorizedException` (no/invalid/expired token, wrong login) | 401 |
+| `ForbiddenException` (not an admin) | 403 |
+| `NotFoundException` | 404 |
+| `ConflictException` (duplicate email, last admin) | 409 |
+| `ValidationException` (acanthis schema failed) | 422 |
+| anything else | 500 (logged, details hidden) |
+
+Details: [docs/authentication-and-authorization.md](docs/authentication-and-authorization.md).
 
 ---
 
@@ -97,60 +149,83 @@ If anything throws on the way, `errorHandler` turns it into a JSON error. For ex
 ```text
 play_with_relic/
 ├── bin/
-│   └── play_with_relic.dart        # entry point: load config, connect DB, serve, graceful shutdown
+│   └── play_with_relic.dart        # entry point: config, DB check, migrate, bootstrap admin, serve, graceful shutdown
 ├── lib/
-│   ├── play_with_relic.dart        # public exports (buildApp, AppConfig, AppDatabase, openDatabase)
+│   ├── play_with_relic.dart        # public exports (buildApp, bootstrapAdmin, AppConfig, openDatabase, buildOpenApiSpec, ...)
 │   └── src/
-│       ├── app.dart                # composition root: wires everything + global middleware
+│       ├── app.dart                # composition root: wires everything + global middleware; bootstrapAdmin
 │       ├── config/
-│       │   └── app_config.dart     # AppConfig + DatabaseConfig, loaded from env / .env
-│       ├── routes/                 # URL → controller mapping
-│       │   ├── api_routes.dart     #   builds the router, /api/v1 group, JSON 404 fallback
-│       │   ├── health_routes.dart
-│       │   └── user_routes.dart    #   /users CRUD + auth middleware
+│       │   └── app_config.dart     # AppConfig + DatabaseConfig + AuthConfig, loaded from env / .env
+│       ├── routes/                 # URL → controller mapping + access rules
+│       │   ├── api_routes.dart     #   builds the router, access rules, /api/v1 group, JSON 404 fallback
+│       │   ├── health_routes.dart  #   GET /health
+│       │   ├── docs_routes.dart    #   GET /docs (Swagger UI) + GET /openapi.json
+│       │   ├── auth_routes.dart    #   /auth/login (public), /auth/me, /auth/register (admin)
+│       │   └── user_routes.dart    #   /users CRUD + its middleware list
 │       ├── controllers/            # HTTP layer (the "C" in MVC)
 │       │   ├── health_controller.dart
+│       │   ├── docs_controller.dart    # serves the spec + Swagger UI HTML
+│       │   ├── auth_controller.dart
 │       │   └── user_controller.dart
 │       ├── services/               # business logic, framework-free
-│       │   └── user_service.dart
+│       │   ├── auth_service.dart   #   login, "me", first-admin bootstrap
+│       │   └── user_service.dart   #   CRUD rules, password hashing, last-admin guard
 │       ├── repositories/           # data access (interface + orm implementation)
 │       │   └── user_repository.dart
 │       ├── models/                 # orm @Table row classes (the "M" in MVC)
 │       │   └── models.dart
 │       ├── entities/               # pure domain objects (freezed)
-│       │   └── user.dart
+│       │   ├── user.dart
+│       │   └── role.dart           #   user | admin
 │       ├── dtos/                   # request/response shapes (the "V" for a JSON API)
+│       │   ├── auth/
+│       │   │   ├── auth_schemas.dart           # login schema
+│       │   │   ├── login_dto.dart
+│       │   │   └── auth_token_response_dto.dart  # accessToken, tokenType, expiresIn, user
 │       │   └── user/
-│       │       ├── user_schemas.dart       # acanthis validation schemas
+│       │       ├── user_schemas.dart       # acanthis validation schemas (name, email, password, role)
 │       │       ├── create_user_dto.dart
 │       │       ├── update_user_dto.dart
-│       │       └── user_response_dto.dart
+│       │       └── user_response_dto.dart  # never includes the password hash
+│       ├── docs/
+│       │   └── openapi_spec.dart   # hand-written OpenAPI 3.1 spec (Swagger)
 │       ├── database/
 │       │   ├── app_database.db.dart        # GENERATED typed client (make gen-orm)
 │       │   ├── app_database.snapshot.dart  # GENERATED schema snapshot
 │       │   ├── connection.dart     # openDatabase (PostgresDriver), migrateDatabase, ping
-│       │   └── migrations/         # reviewed vNNN_*.dart + history.dart
+│       │   └── migrations/         # reviewed migrations + history.dart
+│       │       ├── v001_initial.dart
+│       │       └── v002_add_auth_to_users.dart   # password_hash + role (hand-written)
 │       ├── middleware/
-│       │   ├── error_handler.dart
+│       │   ├── request_logger.dart # pretty access log (outermost)
 │       │   ├── request_id.dart
 │       │   ├── cors.dart
+│       │   ├── error_handler.dart  # AppException → JSON error
 │       │   ├── authenticate.dart   # Bearer JWT → req.auth (401)
-│       │   └── require_role.dart   # role check (403)
+│       │   └── require_role.dart   # role check (403), writeMethods
 │       └── core/
 │           ├── exceptions/app_exception.dart   # AppException + 400/401/403/404/409/422 subclasses
 │           ├── http/json_response.dart         # JsonResponse.ok / created / noContent / error
 │           ├── http/request_extensions.dart    # req.readJsonObject()
 │           ├── http/path_params.dart           # shared typed path params (idParam)
+│           ├── security/password_hasher.dart   # PasswordHasher + BcryptPasswordHasher
+│           ├── security/token_service.dart     # TokenService + JwtTokenService, AuthClaims
 │           └── validation/validate.dart        # acanthis issues → ValidationException
 ├── test/
-│   ├── unit/                       # services, DTO validation, config (no DB)
-│   ├── integration/                # real HTTP server + real PostgreSQL test DB
-│   └── support/                    # test fakes (FakeUserRepository)
+│   ├── unit/                       # services, auth middleware, tokens, config, logger (no DB)
+│   ├── integration/                # real HTTP server + real PostgreSQL test DB (users, auth, docs)
+│   └── support/                    # test fakes (FakeUserRepository, FakePasswordHasher)
+├── docs/                           # developer guides (see "Documentation" above)
+│   ├── adding-a-feature.md
+│   ├── adding-middleware.md
+│   ├── authentication-and-authorization.md
+│   └── database-migrations.md
+├── endpoint.md                     # HTTP reference of every endpoint
 ├── docker/
 │   ├── postgres/init/              # creates the test database on first start
 │   └── pgadmin/servers.json        # pre-registers the server in pgAdmin
 ├── docker-compose.yml              # postgres + pgadmin
-├── .env.example                    # all config keys (copy to .env)
+├── .env.example                    # all config keys (copy to .env), incl. JWT_* / BCRYPT_COST / ADMIN_*
 ├── build.yaml                      # code generation options
 ├── dart_test.yaml                  # tests run one file at a time (shared DB)
 ├── makefile
@@ -216,6 +291,8 @@ Unknown fields are stripped, and transformations (trim, lowercase) are applied b
 | `requireRole(Role.admin, only: writeMethods)` | `/api/v1/users` writes, `/auth/register` | 403 unless the caller's role is `admin`. |
 
 Global middleware sits on an outer app that forwards everything to the router. Relic only runs `use(...)` middleware for routes that matched, so this is what makes logging, CORS and request IDs also apply to 404 and 405 responses.
+
+Writing your own: [docs/adding-middleware.md](docs/adding-middleware.md). How `authenticate` and `requireRole` work, and how to protect an endpoint: [docs/authentication-and-authorization.md](docs/authentication-and-authorization.md).
 
 ### Request log format
 
@@ -304,8 +381,10 @@ Invalid values (such as `PORT=abc`) stop startup with a clear error. `docker-com
 - **Schema changes:**
   1. Edit `models/models.dart`.
   2. `make gen-orm`.
-  3. `make migration-draft V=2 NAME=add_avatar FROM=v001_initial`, then review the SQL.
+  3. `make migration-draft V=3 NAME=add_avatar FROM=v002_add_auth_to_users` (`FROM` = the latest migration), then review the SQL.
   4. Append the migration to `migrations/history.dart`. Never edit an applied migration.
+
+  Full guide, including changes the ORM can't draft (NOT NULL, rename, drop) and error fixes: [docs/database-migrations.md](docs/database-migrations.md).
 
   A database with tables the ORM did not create (e.g. from the old drift version) fails the catalog check: run `make db-reset` (which deletes all data).
 - **Connection:** `PostgresDriver` with a connection pool; transactions via `db.transaction((tx) async { ... })`.
@@ -320,8 +399,8 @@ make test        # all tests
 make test-unit   # unit tests only, no database needed
 ```
 
-- **Unit tests** (`test/unit/`) cover services with an in-memory `FakeUserRepository`, DTO validation and config loading.
-- **Integration tests** (`test/integration/`) start the real server on a random port, connect to the `relic_app_test` database, clear tables before each test and call the API over HTTP. They cover the CRUD flow, 401/404/409/422/400, CORS, request IDs and `/health`.
+- **Unit tests** (`test/unit/`) cover services with an in-memory `FakeUserRepository` and `FakePasswordHasher`, DTO validation, JWT tokens, the `authenticate` / `requireRole` middleware, the request logger and config loading.
+- **Integration tests** (`test/integration/`) start the real server on a random port, connect to the `relic_app_test` database, clear tables before each test and call the API over HTTP. They log in as a bootstrapped admin and cover login, roles (401/403), the CRUD flow, 404/409/422/400, the last-admin rule, CORS, request IDs and `/health`. `docs_api_test.dart` checks `/docs`, `/openapi.json`, and that every operation in the spec is a real route.
 - Test files run one at a time (`dart_test.yaml`) because they share the test database.
 
 ---
@@ -338,6 +417,9 @@ make test-unit   # unit tests only, no database needed
 | [json_annotation](https://pub.dev/packages/json_annotation) | ^4.12.0 | Annotations for JSON (de)serialization |
 | [acanthis](https://pub.dev/packages/acanthis) | ^2.0.0 | Schema validation (Joi/Zod-style) for request bodies |
 | [dotenv](https://pub.dev/packages/dotenv) | ^4.2.0 | Loads `.env` files |
+| [bcrypt](https://pub.dev/packages/bcrypt) | ^1.2.2 | Password hashing |
+| [dart_jsonwebtoken](https://pub.dev/packages/dart_jsonwebtoken) | ^3.4.1 | Signs and verifies JWT access tokens (HS256) |
+| Swagger UI | 5.17.14 (CDN) | `/docs` page; loaded from jsDelivr by the browser, not a Dart dependency |
 
 ### Development
 
@@ -392,7 +474,7 @@ Mirror the `users` files. For a resource `product`:
 9. Wire repository → service → controller in `app.dart`.
 10. Add unit and integration tests.
 
-With Claude Code you can run `/new-resource product` to do all of this.
+The full walkthrough, with every file's code: [docs/adding-a-feature.md](docs/adding-a-feature.md). With Claude Code you can run `/new-resource product` to do all of this.
 
 ---
 
@@ -402,9 +484,6 @@ The repo ships with configuration for [Claude Code](https://claude.com/claude-co
 
 | File | Purpose |
 | --- | --- |
-| `endpoint.md` | Reference of every developed HTTP endpoint |
-| `docs/adding-a-feature.md` | Step-by-step, file-by-file guide to add a new resource |
-| `docs/adding-middleware.md` | How to write, register (global / group / single route) and test middleware, with 5 examples |
 | `CLAUDE.md` | Architecture rules, conventions and known pitfalls (Relic, orm/Postgres) |
 | `.mcp.json` | Dart MCP server (`dart mcp-server`): analyze, format, run tests, search pub.dev |
 | `.claude/settings.json` | Allowed commands, and a hook that runs `dart format` on every edited `.dart` file |

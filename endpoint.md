@@ -2,9 +2,7 @@
 
 Base URL (local): `http://127.0.0.1:8080`
 
-Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`).
-
-Ready-to-run requests for the VS Code **REST Client** extension (`humao.rest-client`) are in [http/](http/), one file per area (`01-health` … `06-routing-misc`). Each file starts with a **"Login as admin"** request: send it first, and the other requests in that file reuse its token. Then click **Send Request** above any request. Files with a "Run TOP TO BOTTOM" note chain values (ids, emails, tokens) from earlier requests.
+Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`). Log in with `POST /api/v1/auth/login`, click **Authorize** and paste the `accessToken` to call protected routes. How auth works: [docs/authentication-and-authorization.md](docs/authentication-and-authorization.md).
 
 | Method | Path | Auth | Success | Errors |
 | --- | --- | --- | --- | --- |

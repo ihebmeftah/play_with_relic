@@ -31,7 +31,8 @@ gen-orm:
 
 # Drafts a reviewed migration from the current snapshot. Then append it to
 # lib/src/database/migrations/history.dart.
-#   make migration-draft V=2 NAME=add_avatar FROM=v001_initial
+#   make migration-draft V=3 NAME=add_avatar FROM=v002_add_auth_to_users
+# (FROM = latest migration). See docs/database-migrations.md.
 migration-draft:
 	dart run orm migration draft $(if $(FROM),--from lib/src/database/migrations/$(FROM).dart) --to lib/src/database/app_database.snapshot.dart --out lib/src/database/migrations/v$(shell printf '%03d' $(V))_$(NAME).dart --version $(V) --name $(NAME)
 

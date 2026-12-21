@@ -8,7 +8,7 @@ REST API in Dart on [Relic](https://docs.dartrelic.dev/) 2.0.x (`package:relic`)
 - `make serve` / `dart run bin/play_with_relic.dart` — run on <http://127.0.0.1:8080> (exits with a hint if Postgres is unreachable)
 - `make dev` — run with hot reload (`--enable-vm-service`)
 - `make gen` — runs `make gen-orm` (ORM client from `models/models.dart` → `database/app_database.db.dart` + `.snapshot.dart`) then `build_runner build` (`*.g.dart` / `*.freezed.dart`). Run after changing any `@freezed` class or `@Table` model; `make watch` covers freezed only
-- `make migration-draft V=2 NAME=add_x FROM=v001_initial` — draft the next reviewed migration into `database/migrations/`, then append it to `migrations/history.dart`
+- `make migration-draft V=3 NAME=add_x FROM=v002_add_auth_to_users` — draft the next reviewed migration into `database/migrations/` (`FROM` = latest migration), then append it to `migrations/history.dart`. Guide: `docs/database-migrations.md`
 - `dart analyze` — must report **No issues found!** before finishing. Generated files are excluded from analysis, so also run `dart test` (compile errors in generated code only show there)
 - `dart test` — needs `make db-up`. `make test-unit` runs DB-free unit tests only
 - `dart format .`
@@ -47,6 +47,7 @@ docker/      postgres init script (creates DB_TEST_NAME), pgadmin servers.json
 - JSON responses only via `JsonResponse.ok/created/noContent/error`, payloads wrapped as `{"data": ...}`.
 - Typed path params: declare once as consts in `core/http/path_params.dart`, read with `req.pathParameters.get(idParam)`.
 - `ContextProperty` instances must be top-level globals (Relic limit: 1024).
+- Auth: `authenticate(tokens)` (401) then `requireRole(...)` (403); see `docs/authentication-and-authorization.md`. Data-dependent rules (ownership, last admin) go in services.
 - New resource → `new-resource` skill. New middleware → `new-middleware` skill. Relic API questions → `relic-api` skill.
 - Every new or changed endpoint must be reflected in `lib/src/docs/openapi_spec.dart` (Swagger at `/docs`); `docs_api_test.dart` checks documented routes exist.
 - Every new endpoint gets an integration test in `test/integration/` (real Postgres test DB); every service gets unit tests in `test/unit/` with a fake repository from `test/support/`.

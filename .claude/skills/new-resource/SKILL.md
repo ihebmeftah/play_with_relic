@@ -35,4 +35,4 @@ Run `make gen` now (ORM client with `db.xxxs` + freezed/json code).
 
 ## Done when
 
-`dart analyze` → "No issues found!" and `dart test` → all passed (DB running). Add the new endpoints to `endpoint.md` (same format as the users section), then print them as a table (method, path, auth, status codes).
+`dart analyze` → "No issues found!" and `dart test` → all passed (DB running). Add the new endpoints to `lib/src/docs/openapi_spec.dart` (Swagger, `'security': _bearer` + 401/403 responses) and to `endpoint.md` (same format as the users section), then print them as a table (method, path, auth, status codes).
