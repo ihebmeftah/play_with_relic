@@ -2,11 +2,15 @@
 
 Base URL (local): `http://127.0.0.1:8080`
 
+Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`).
+
 Ready-to-run requests for the VS Code **REST Client** extension (`humao.rest-client`) are in [http/](http/), one file per area (`01-health` … `05-routing-misc`). The base URL `http://127.0.0.1:8080` is written into each request and the API key is set by `@apiKey = dev-secret` at the top of the files that need it, so no environment is needed: click **Send Request** above any request. In `02-users-crud.http`, run the requests from top to bottom: the create request saves the new user's id and email for the others.
 
 | Method | Path | Auth | Success | Errors |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | none | 200 | 503 |
+| GET | `/docs` | none | 200 (HTML, Swagger UI) | — |
+| GET | `/openapi.json` | none | 200 (OpenAPI 3.1) | — |
 | GET | `/api/v1/users` | none | 200 | — |
 | GET | `/api/v1/users/:id` | none | 200 | 400, 404 |
 | POST | `/api/v1/users` | `x-api-key` | 201 | 400, 401, 409, 422 |

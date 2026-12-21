@@ -224,11 +224,15 @@ In a terminal the method is colored by verb (GET green, POST blue, PUT/PATCH cya
 
 ## API reference
 
+**Swagger UI:** <http://127.0.0.1:8080/docs> (the spec itself is at `/openapi.json`). It is written by hand in [lib/src/docs/openapi_spec.dart](lib/src/docs/openapi_spec.dart): update it with every endpoint change. `test/integration/docs_api_test.dart` fails if it documents a route that does not exist. Use **Authorize** to set `x-api-key` for writes.
+
 All responses are JSON. Successful payloads are wrapped in `{"data": ...}`; errors in `{"error": {"status", "message", "details?"}}`.
 
 | Method | Path | Auth | Success | Errors |
 | --- | --- | --- | --- | --- |
 | GET | `/health` | – | 200 `{status, database, uptimeSeconds}` | 503 if the DB is down |
+| GET | `/docs` | – | 200 Swagger UI (HTML) | |
+| GET | `/openapi.json` | – | 200 OpenAPI 3.1 spec (not wrapped in `data`) | |
 | GET | `/api/v1/users` | – | 200 list | |
 | GET | `/api/v1/users/:id` | – | 200 | 400 non-numeric id, 404 |
 | POST | `/api/v1/users` | `x-api-key` | 201 | 400 bad JSON, 401, 409 duplicate email, 422 |

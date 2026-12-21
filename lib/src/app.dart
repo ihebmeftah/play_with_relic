@@ -1,6 +1,7 @@
 import 'package:relic/relic.dart';
 
 import 'config/app_config.dart';
+import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
 import 'controllers/user_controller.dart';
 import 'database/connection.dart';
@@ -24,6 +25,7 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
   final router = buildRouter(
     config: config,
     healthController: HealthController(pingDatabase: database.ping),
+    docsController: DocsController(),
     userController: UserController(userService),
   );
 
