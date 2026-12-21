@@ -4,7 +4,7 @@ import 'user.dart';
 
 part 'auth_token.g.dart';
 
-/// `data` of `POST /auth/login`.
+/// `data` of `POST /auth/login`, `/auth/register` and `/auth/refresh`.
 @JsonSerializable(createToJson: false)
 class AuthToken {
   const AuthToken({
@@ -13,6 +13,7 @@ class AuthToken {
     required this.user,
     this.tokenType = 'Bearer',
     this.refreshToken,
+    this.refreshExpiresIn,
   });
 
   factory AuthToken.fromJson(Map<String, dynamic> json) =>
@@ -24,7 +25,11 @@ class AuthToken {
   /// Seconds until [accessToken] expires.
   final int expiresIn;
 
-  /// Not issued by the API yet; stored securely if it ever is.
+  /// Single-use; swapped for a new pair by `POST /auth/refresh`.
+  /// Nullable only to tolerate an older API.
   final String? refreshToken;
+
+  /// Seconds until [refreshToken] expires.
+  final int? refreshExpiresIn;
   final User user;
 }

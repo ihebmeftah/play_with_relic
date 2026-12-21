@@ -81,7 +81,7 @@ void main() {
 
   setUp(() async {
     await database.session.run(
-      'TRUNCATE users, admins RESTART IDENTITY CASCADE',
+      'TRUNCATE refresh_tokens, users, admins RESTART IDENTITY CASCADE',
     );
     await bootstrapAdmin(config, database);
     app = buildApp(config, database: database);
@@ -179,6 +179,66 @@ void main() {
         json: payload,
       );
       expect(status, 409);
+    });
+
+    test('refresh rotates the token pair; logout revokes it', () async {
+      final (_, login, _) = await send(
+        'POST',
+        '/api/v1/auth/login',
+        json: {'email': 'admin@test.io', 'password': 'admin-pass-1'},
+      );
+      final first = login!['data']['refreshToken'] as String;
+      expect(login['data']['refreshExpiresIn'], 30 * 24 * 3600);
+
+      var (status, body, _) = await send(
+        'POST',
+        '/api/v1/auth/refresh',
+        json: {'refreshToken': first},
+      );
+      expect(status, 200);
+      final data = body!['data'] as Map<String, dynamic>;
+      expect(data['user']['role'], 'admin');
+      final second = data['refreshToken'] as String;
+      expect(second, isNot(first));
+
+      // The new access token works.
+      (status, _, _) = await send(
+        'GET',
+        '/api/v1/auth/me',
+        token: data['accessToken'] as String,
+      );
+      expect(status, 200);
+
+      // The old refresh token is single-use.
+      (status, body, _) = await send(
+        'POST',
+        '/api/v1/auth/refresh',
+        json: {'refreshToken': first},
+      );
+      expect(status, 401);
+      expect(body!['error']['message'], 'Invalid refresh token');
+
+      (status, _, _) = await send(
+        'POST',
+        '/api/v1/auth/logout',
+        json: {'refreshToken': second},
+      );
+      expect(status, 204);
+      (status, _, _) = await send(
+        'POST',
+        '/api/v1/auth/refresh',
+        json: {'refreshToken': second},
+      );
+      expect(status, 401);
+    });
+
+    test('refresh validates its body', () async {
+      final (status, _, _) = await send(
+        'POST',
+        '/api/v1/auth/refresh',
+        json: <String, Object?>{},
+      );
+      expect(status, 422);
     });
 
     test('register refuses an email that belongs to a user', () async {

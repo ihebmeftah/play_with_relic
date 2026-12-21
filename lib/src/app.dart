@@ -6,6 +6,7 @@ import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
 import 'controllers/user_controller.dart';
 import 'core/security/password_hasher.dart';
+import 'core/security/refresh_token_codec.dart';
 import 'core/security/token_service.dart';
 import 'database/connection.dart';
 import 'entities/admin.dart';
@@ -15,6 +16,7 @@ import 'middleware/request_id.dart';
 import 'middleware/request_logger.dart';
 import 'core/exceptions/app_exception.dart';
 import 'repositories/admin_repository.dart';
+import 'repositories/refresh_token_repository.dart';
 import 'repositories/user_repository.dart';
 import 'routes/api_routes.dart';
 import 'services/auth_service.dart';
@@ -35,7 +37,15 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     ttl: config.auth.tokenTtl,
   );
   final userService = UserService(users, admins, hasher);
-  final authService = AuthService(admins, users, hasher, tokens);
+  final authService = AuthService(
+    admins,
+    users,
+    hasher,
+    tokens,
+    refreshTokens: OrmRefreshTokenRepository(database),
+    refreshCodec: SecureRefreshTokenCodec(),
+    refreshTtl: config.auth.refreshTtl,
+  );
 
   final router = buildRouter(
     tokens: tokens,
@@ -72,6 +82,9 @@ Future<String> bootstrapAdmin(AppConfig config, AppDatabase database) async {
     OrmUserRepository(database),
     BcryptPasswordHasher(cost: auth.bcryptCost),
     JwtTokenService(secret: auth.jwtSecret, ttl: auth.tokenTtl),
+    refreshTokens: OrmRefreshTokenRepository(database),
+    refreshCodec: SecureRefreshTokenCodec(),
+    refreshTtl: auth.refreshTtl,
   );
   final Admin? admin;
   try {

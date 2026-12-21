@@ -24,6 +24,13 @@ abstract class AuthApi {
   @Extra({AuthInterceptor.authKey: false})
   Future<ApiResponse<AuthToken>> register(@Body() RegisterRequest body);
 
+  /// Public: revokes the refresh token on the server (204).
+  /// The refresh call itself lives in `TokenRefresher` (core/network), so
+  /// the interceptor and session restore share one in-flight request.
+  @POST('/api/v1/auth/logout')
+  @Extra({AuthInterceptor.authKey: false})
+  Future<void> logout(@Body() RefreshRequest body);
+
   /// Any valid token.
   @GET('/api/v1/auth/me')
   Future<ApiResponse<User>> me();

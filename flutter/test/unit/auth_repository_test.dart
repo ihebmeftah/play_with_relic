@@ -9,8 +9,8 @@ import 'package:taskflow/features/auth/models/auth_token.dart';
 
 import '../support/fakes.dart';
 
-DioException _status(int code) {
-  final o = RequestOptions(path: '/api/v1/auth/me');
+DioException _status(int code, [String path = '/api/v1/auth/me']) {
+  final o = RequestOptions(path: path);
   return DioException.badResponse(
     statusCode: code,
     requestOptions: o,
@@ -22,17 +22,32 @@ void main() {
   final now = DateTime.utc(2026, 12, 21, 12);
   late FakeAuthApi api;
   late TokenStorage tokens;
+  late FakeTokenRefresher refresher;
   late AuthRepository repo;
 
   setUp(() {
     api = FakeAuthApi();
     tokens = memoryTokenStorage();
-    repo = AuthRepository(api, tokens, clock: () => now);
+    refresher = FakeTokenRefresher(tokens);
+    repo = AuthRepository(api, tokens, refresher, clock: () => now);
   });
 
-  test('login stores the token with its expiry', () async {
+  Future<void> saveSession({String? refreshToken = 'r1'}) => tokens.save(
+    StoredTokens(
+      accessToken: 'jwt',
+      expiresAt: now.subtract(const Duration(minutes: 1)), // expired
+      refreshToken: refreshToken,
+    ),
+  );
+
+  test('login stores both tokens and the access expiry', () async {
     api.onLogin = (_) async => ApiResponse(
-      data: AuthToken(accessToken: 'jwt', expiresIn: 3600, user: testUser),
+      data: AuthToken(
+        accessToken: 'jwt',
+        expiresIn: 3600,
+        refreshToken: 'r1',
+        user: testUser,
+      ),
     );
 
     final user = await repo.login(
@@ -43,7 +58,7 @@ void main() {
     final stored = await tokens.read();
     expect(stored?.accessToken, 'jwt');
     expect(stored?.expiresAt, now.add(const Duration(hours: 1)));
-    expect(stored?.refreshToken, isNull);
+    expect(stored?.refreshToken, 'r1');
   });
 
   test('login failures surface as ApiException', () async {
@@ -61,68 +76,59 @@ void main() {
     expect(await tokens.read(), isNull);
   });
 
-  group('restoreSession', () {
-    test('no token → null without calling the API', () async {
+  group('restoreSession (refreshes on app start)', () {
+    test('nothing saved → null, no refresh', () async {
       expect(await repo.restoreSession(), isNull);
-      expect(api.meCalls, 0);
+      expect(refresher.calls, 0);
     });
 
-    test('expired token → cleared, null', () async {
-      await tokens.save(
-        StoredTokens(
-          accessToken: 'old',
-          expiresAt: now.subtract(const Duration(minutes: 1)),
-        ),
-      );
-      expect(await repo.restoreSession(), isNull);
-      expect(await tokens.read(), isNull);
-      expect(api.meCalls, 0);
-    });
-
-    test('valid token → GET /auth/me', () async {
-      await tokens.save(
-        StoredTokens(
-          accessToken: 'jwt',
-          expiresAt: now.add(const Duration(hours: 1)),
-        ),
-      );
-      api.onMe = () async => ApiResponse(data: testUser);
+    test('saved session → refresh, even if the access token expired', () async {
+      await saveSession();
+      refresher.onRefresh = () async => authTokenJson();
       expect((await repo.restoreSession())?.id, testUser.id);
+      expect(refresher.calls, 1);
+      expect(api.meCalls, 0); // the refresh response carries the user
     });
 
-    test('token rejected (401) → cleared, null', () async {
-      await tokens.save(
-        StoredTokens(
-          accessToken: 'jwt',
-          expiresAt: now.add(const Duration(hours: 1)),
-        ),
-      );
-      api.onMe = () async => throw _status(401);
+    test('refresh rejected (401) → cleared, null', () async {
+      await saveSession();
+      refresher.onRefresh = () async =>
+          throw _status(401, '/api/v1/auth/refresh');
       expect(await repo.restoreSession(), isNull);
       expect(await tokens.read(), isNull);
     });
 
-    test('network error → rethrown, token kept', () async {
-      await tokens.save(
-        StoredTokens(
-          accessToken: 'jwt',
-          expiresAt: now.add(const Duration(hours: 1)),
-        ),
-      );
-      api.onMe = () async => throw DioException.connectionError(
-        requestOptions: RequestOptions(path: '/'),
+    test('network error → rethrown, session kept', () async {
+      await saveSession();
+      refresher.onRefresh = () async => throw DioException.connectionError(
+        requestOptions: RequestOptions(path: '/api/v1/auth/refresh'),
         reason: 'offline',
       );
       await expectLater(repo.restoreSession(), throwsA(isA<ApiException>()));
       expect(await tokens.read(), isNotNull);
     });
+
+    test('server error (500) → rethrown, session kept', () async {
+      await saveSession();
+      refresher.onRefresh = () async =>
+          throw _status(500, '/api/v1/auth/refresh');
+      await expectLater(repo.restoreSession(), throwsA(isA<ApiException>()));
+      expect(await tokens.read(), isNotNull);
+    });
+
+    test('old session without refresh token → cleared, null', () async {
+      await saveSession(refreshToken: null);
+      expect(await repo.restoreSession(), isNull);
+      expect(await tokens.read(), isNull);
+      expect(refresher.calls, 0);
+    });
   });
 
-  test('logout clears tokens', () async {
-    await tokens.save(
-      StoredTokens(accessToken: 'jwt', expiresAt: now, refreshToken: 'r'),
-    );
+  test('logout clears tokens and revokes the refresh token', () async {
+    await saveSession();
     await repo.logout();
     expect(await tokens.read(), isNull);
+    await Future<void>.delayed(Duration.zero);
+    expect(api.logoutCalls, ['r1']);
   });
 }

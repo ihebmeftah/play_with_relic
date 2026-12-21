@@ -19,6 +19,16 @@ class LoginRequest {
   Map<String, dynamic> toJson() => _$LoginRequestToJson(this);
 }
 
+/// Body of `POST /auth/refresh` and `POST /auth/logout`.
+@JsonSerializable(createFactory: false)
+class RefreshRequest {
+  const RefreshRequest({required this.refreshToken});
+
+  final String refreshToken;
+
+  Map<String, dynamic> toJson() => _$RefreshRequestToJson(this);
+}
+
 /// Body of `POST /auth/register`.
 @JsonSerializable(createFactory: false)
 class RegisterRequest {

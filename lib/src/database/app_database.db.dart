@@ -6,7 +6,9 @@ import 'package:orm/migration.dart' show freezeSnapshot;
 import 'package:orm/query.dart';
 import 'package:orm/schema.dart';
 
-import "../models/models.dart" as models show AdminRow, UserRow;
+import "../models/models.dart"
+    as models
+    show AdminRow, UserRow, RefreshTokenRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
@@ -15,7 +17,11 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
   freezeSnapshot(
     SchemaSnapshot(
       engine: driver.engine,
-      tables: const [_adminsDefinition, _usersDefinition],
+      tables: const [
+        _adminsDefinition,
+        _usersDefinition,
+        _refreshTokensDefinition,
+      ],
     ),
   );
   return openDatabase(driver, observer: onEvent);
@@ -44,6 +50,9 @@ final class AppDatabase {
 
   /// Typed access to users.
   UserRowTable get users => session.users;
+
+  /// Typed access to refresh_tokens.
+  RefreshTokenRowTable get refreshTokens => session.refreshTokens;
 
   /// Commits successful work and rolls back callback or SQL failures.
   ///
@@ -75,6 +84,15 @@ final class AppSession implements Session {
   /// Typed access to users in this scope.
   late final UserRowTable users = UserRowTable._(
     TableQuery<models.UserRow>(_session, _usersDefinition, _decodeUserRow),
+  );
+
+  /// Typed access to refresh_tokens in this scope.
+  late final RefreshTokenRowTable refreshTokens = RefreshTokenRowTable._(
+    TableQuery<models.RefreshTokenRow>(
+      _session,
+      _refreshTokensDefinition,
+      _decodeRefreshTokenRow,
+    ),
   );
   @override
   Engine get engine => _session.engine;
@@ -690,5 +708,326 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
     if (_provided(adminId)) "adminId": adminId,
+  }, conflictField: target._field);
+}
+
+const _refreshTokensDefinition = TableDefinition("refresh_tokens", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "token_hash",
+    field: "tokenHash",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: true,
+  ),
+  ColumnDefinition(
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "user_id",
+    field: "userId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "expires_at",
+    field: "expiresAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "revoked_at",
+    field: "revokedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.RefreshTokenRow _decodeRefreshTokenRow(List<Object?> row) =>
+    models.RefreshTokenRow(
+      id: decodeValue<int>(row[0]),
+      tokenHash: decodeValue<String>(row[1]),
+      adminId: row[2] == null ? null : decodeValue<int>(row[2]),
+      userId: row[3] == null ? null : decodeValue<int>(row[3]),
+      expiresAt: decodeValue<DateTime>(row[4]),
+      createdAt: decodeValue<DateTime>(row[5]),
+      revokedAt: row[6] == null ? null : decodeValue<DateTime>(row[6]),
+    );
+
+/// An immutable query over the refresh_tokens table.
+final class RefreshTokenRowTable {
+  RefreshTokenRowTable._(this._query);
+  final TableQuery<models.RefreshTokenRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  RefreshTokenRowCreate get create => _RefreshTokenRowCreate(_query);
+
+  /// Creates one row, or returns null on a conflict with the selected unique field.
+  ///
+  /// The conflict value must be supplied and non-null. Other constraint errors
+  /// propagate. Query filters, ordering and pagination are rejected.
+  RefreshTokenRowCreateIfAbsent get createIfAbsent =>
+      _RefreshTokenRowCreateIfAbsent(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  RefreshTokenRowUpdate get update => _RefreshTokenRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.RefreshTokenRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.RefreshTokenRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.RefreshTokenRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  RefreshTokenRowTable where({
+    Filter<int>? id,
+    Filter<String>? tokenHash,
+    Filter<int?>? adminId,
+    Filter<int?>? userId,
+    Filter<DateTime>? expiresAt,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? revokedAt,
+  }) => RefreshTokenRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "tokenHash": ?tokenHash,
+      "adminId": ?adminId,
+      "userId": ?userId,
+      "expiresAt": ?expiresAt,
+      "createdAt": ?createdAt,
+      "revokedAt": ?revokedAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  RefreshTokenRowTable whereAny({
+    Filter<int>? id,
+    Filter<String>? tokenHash,
+    Filter<int?>? adminId,
+    Filter<int?>? userId,
+    Filter<DateTime>? expiresAt,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? revokedAt,
+  }) => RefreshTokenRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "tokenHash": ?tokenHash,
+      "adminId": ?adminId,
+      "userId": ?userId,
+      "expiresAt": ?expiresAt,
+      "createdAt": ?createdAt,
+      "revokedAt": ?revokedAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  RefreshTokenRowTable orderBy({
+    Direction? id,
+    Direction? tokenHash,
+    Direction? adminId,
+    Direction? userId,
+    Direction? expiresAt,
+    Direction? createdAt,
+    Direction? revokedAt,
+  }) => RefreshTokenRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "tokenHash": ?tokenHash,
+      "adminId": ?adminId,
+      "userId": ?userId,
+      "expiresAt": ?expiresAt,
+      "createdAt": ?createdAt,
+      "revokedAt": ?revokedAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  RefreshTokenRowTable limit(int count) =>
+      RefreshTokenRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  RefreshTokenRowTable offset(int count) =>
+      RefreshTokenRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.RefreshTokenRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "refresh_tokens.",
+    );
+  }
+}
+
+/// Typed creation arguments for refresh_tokens.
+abstract interface class RefreshTokenRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.RefreshTokenRow> call({
+    required String tokenHash,
+    int? adminId,
+    int? userId,
+    required DateTime expiresAt,
+    required DateTime createdAt,
+    DateTime? revokedAt,
+  });
+}
+
+final class _RefreshTokenRowCreate implements RefreshTokenRowCreate {
+  _RefreshTokenRowCreate(this._query);
+  final TableQuery<models.RefreshTokenRow> _query;
+  @override
+  Future<models.RefreshTokenRow> call({
+    Object? tokenHash = _absent,
+    Object? adminId = _absent,
+    Object? userId = _absent,
+    Object? expiresAt = _absent,
+    Object? createdAt = _absent,
+    Object? revokedAt = _absent,
+  }) => _query.insert({
+    if (_provided(tokenHash)) "tokenHash": tokenHash,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(userId)) "userId": userId,
+    if (_provided(expiresAt)) "expiresAt": expiresAt,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(revokedAt)) "revokedAt": revokedAt,
+  });
+}
+
+/// Typed partial update arguments for refresh_tokens.
+abstract interface class RefreshTokenRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.RefreshTokenRow?> call(
+    int key, {
+    String tokenHash,
+    int? adminId,
+    int? userId,
+    DateTime expiresAt,
+    DateTime createdAt,
+    DateTime? revokedAt,
+  });
+}
+
+final class _RefreshTokenRowUpdate implements RefreshTokenRowUpdate {
+  _RefreshTokenRowUpdate(this._query);
+  final TableQuery<models.RefreshTokenRow> _query;
+  @override
+  Future<models.RefreshTokenRow?> call(
+    int key, {
+    Object? tokenHash = _absent,
+    Object? adminId = _absent,
+    Object? userId = _absent,
+    Object? expiresAt = _absent,
+    Object? createdAt = _absent,
+    Object? revokedAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(tokenHash)) "tokenHash": tokenHash,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(userId)) "userId": userId,
+    if (_provided(expiresAt)) "expiresAt": expiresAt,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(revokedAt)) "revokedAt": revokedAt,
+  });
+}
+
+/// Single-column unique constraints that can prevent creation of refresh_tokens.
+final class RefreshTokenRowUnique {
+  const RefreshTokenRowUnique._(this._field);
+  final String _field;
+
+  /// Conflict target: tokenHash.
+  static const tokenHash = RefreshTokenRowUnique._("tokenHash");
+}
+
+/// Typed creation arguments with an explicit unique conflict target.
+abstract interface class RefreshTokenRowCreateIfAbsent {
+  /// Returns the inserted row, or null for a conflict with the selected target.
+  /// The target value must be supplied and non-null; other SQL failures propagate.
+  Future<models.RefreshTokenRow?> call(
+    RefreshTokenRowUnique target, {
+    required String tokenHash,
+    int? adminId,
+    int? userId,
+    required DateTime expiresAt,
+    required DateTime createdAt,
+    DateTime? revokedAt,
+  });
+}
+
+final class _RefreshTokenRowCreateIfAbsent
+    implements RefreshTokenRowCreateIfAbsent {
+  _RefreshTokenRowCreateIfAbsent(this._query);
+  final TableQuery<models.RefreshTokenRow> _query;
+  @override
+  Future<models.RefreshTokenRow?> call(
+    RefreshTokenRowUnique target, {
+    Object? tokenHash = _absent,
+    Object? adminId = _absent,
+    Object? userId = _absent,
+    Object? expiresAt = _absent,
+    Object? createdAt = _absent,
+    Object? revokedAt = _absent,
+  }) => _query.insertIfAbsent({
+    if (_provided(tokenHash)) "tokenHash": tokenHash,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(userId)) "userId": userId,
+    if (_provided(expiresAt)) "expiresAt": expiresAt,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(revokedAt)) "revokedAt": revokedAt,
   }, conflictField: target._field);
 }

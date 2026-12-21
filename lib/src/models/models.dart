@@ -37,3 +37,23 @@ final class const UserRow({
   @References('admins', onDelete: 'cascade')
   required final int adminId,
 });
+
+/// `refresh_tokens` table: long-lived, single-use tokens that buy a new
+/// access token. Only a SHA-256 hash is stored. Exactly one of [adminId] /
+/// [userId] is set (the account it belongs to).
+@Table('refresh_tokens')
+final class const RefreshTokenRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  @Column(name: 'token_hash') @Unique() required final String tokenHash,
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  final int? adminId,
+  @Column(name: 'user_id')
+  @References('users', onDelete: 'cascade')
+  final int? userId,
+  @Column(name: 'expires_at') required final DateTime expiresAt,
+  @Column(name: 'created_at') required final DateTime createdAt,
+
+  /// Set when the token is used (rotated) or the session logs out.
+  @Column(name: 'revoked_at') final DateTime? revokedAt,
+});

@@ -11,8 +11,8 @@ class StoredTokens {
   final String accessToken;
   final DateTime expiresAt;
 
-  /// Persisted when the API returns one. The Relic API currently issues
-  /// only access tokens, so this is `null` until it adds refresh tokens.
+  /// Single-use token for `POST /auth/refresh`. `null` only for sessions
+  /// saved before the API issued refresh tokens.
   final String? refreshToken;
 
   /// Treat tokens as expired slightly early so a request never leaves with
@@ -42,8 +42,10 @@ class TokenStorage {
   StoredTokens? _cache;
   bool _loaded = false;
 
-  Future<StoredTokens?> read() async {
-    if (_loaded) return _cache;
+  /// The saved tokens. [reload] bypasses the in-memory copy: use it before
+  /// a refresh, because another browser tab may have rotated the tokens.
+  Future<StoredTokens?> read({bool reload = false}) async {
+    if (_loaded && !reload) return _cache;
     try {
       final values = await _storage.readAll();
       final access = values[_accessKey];

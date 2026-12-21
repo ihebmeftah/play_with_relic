@@ -27,7 +27,7 @@ lib/
     router/auth_redirect.dart      pure guard function (unit-tested)
   core/                            feature-agnostic
     config/app_env.dart            typed .env (String.fromEnvironment)
-    network/                       dio_factory, AuthInterceptor, LoggingInterceptor, ApiException, ApiResponse<T>, AuthEventBus
+    network/                       dio_factory, AuthInterceptor (refresh + retry), TokenRefresher, LoggingInterceptor, ApiException, ApiResponse<T>, AuthEventBus
     storage/token_storage.dart     ONLY place tokens are read/written
     feedback/app_toaster.dart      context-free toasts (shadcn Sonner)
     theme/                         AppTheme (light/dark ShadThemeData), AppColors, AppSpacing/AppRadius/Gap, context.colors/text
@@ -61,8 +61,8 @@ Request flow: **View** → `ref.read(xControllerProvider.notifier).action()` →
 ## Backend facts that shape the client
 
 - Envelope: success `{"data": ...}` (use `ApiResponse<T>`), error `{"error": {status, message, details?}}` (parsed by `ApiException`). `/health` has no envelope; its 503 carries the status in `error.details`.
-- Auth: `POST /api/v1/auth/login` → access token only (`expiresIn` seconds, default 3600). **No refresh token yet**: a 401 on an authenticated call emits `AuthEvent.sessionExpired` → session cleared → login. `TokenStorage` already persists `refreshToken` if the API ever returns one; refresh-and-retry would go in `AuthInterceptor.onError`.
-- `POST /api/v1/auth/register` is **admin-only** (no public sign-up). The register screen calls it with the current token if any; unauthenticated users get an "invite-only" toast.
+- Auth: login/register/refresh return `accessToken` (`expiresIn` s, short) + `refreshToken` (single-use, rotated, `refreshExpiresIn` s, default 30 days) + `user`. `POST /api/v1/auth/register` is public and creates an admin.
+- Refresh flow: `core/network/token_refresher.dart` is the **only** caller of `POST /auth/refresh` (bare Dio, no auth interceptor) and shares one in-flight call, because a second refresh with the same token would fail (rotation). `AuthInterceptor.onError`: 401 on a request that carried a token → refresh → retry once; refresh rejected (any HTTP response) or retry 401 → `AuthEvent.sessionExpired` → logout; refresh unreachable → error only, session kept. `AuthRepository.restoreSession` refreshes on app start (the response carries the user). `logout()` clears locally and calls `POST /auth/logout` in the background.
 - CORS: the API allows `*` by default. If `CORS_ORIGIN` is pinned, use `http://localhost:3000` (`WEB_PORT`).
 
 ## Gotchas (verified)

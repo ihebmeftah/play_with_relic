@@ -60,6 +60,13 @@ class AppConfig {
           final minutes? => Duration(minutes: minutes),
           null => a.tokenTtl,
         },
+        refreshTtl: switch (_parseInt(
+          'REFRESH_TTL_DAYS',
+          env('REFRESH_TTL_DAYS'),
+        )) {
+          final days? => Duration(days: days),
+          null => a.refreshTtl,
+        },
         bcryptCost:
             _parseInt('BCRYPT_COST', env('BCRYPT_COST')) ?? a.bcryptCost,
         adminEmail: _nonEmpty(env('ADMIN_EMAIL')),
@@ -147,6 +154,7 @@ class AuthConfig {
   const AuthConfig({
     this.jwtSecret = 'dev-only-jwt-secret-change-me-0123456789',
     this.tokenTtl = const Duration(minutes: 60),
+    this.refreshTtl = const Duration(days: 30),
     this.bcryptCost = 10,
     this.adminEmail,
     this.adminPassword,
@@ -158,6 +166,9 @@ class AuthConfig {
 
   /// How long an access token stays valid.
   final Duration tokenTtl;
+
+  /// How long a refresh token stays valid (each refresh issues a new one).
+  final Duration refreshTtl;
 
   /// bcrypt work factor (4–31). Each +1 doubles the hashing time.
   final int bcryptCost;

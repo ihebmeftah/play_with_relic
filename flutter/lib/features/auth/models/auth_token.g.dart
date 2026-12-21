@@ -12,4 +12,5 @@ AuthToken _$AuthTokenFromJson(Map<String, dynamic> json) => AuthToken(
   user: User.fromJson(json['user'] as Map<String, dynamic>),
   tokenType: json['tokenType'] as String? ?? 'Bearer',
   refreshToken: json['refreshToken'] as String?,
+  refreshExpiresIn: (json['refreshExpiresIn'] as num?)?.toInt(),
 );

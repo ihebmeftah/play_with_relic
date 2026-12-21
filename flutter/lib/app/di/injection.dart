@@ -9,6 +9,7 @@ import '../../core/config/app_env.dart';
 import '../../core/feedback/app_toaster.dart';
 import '../../core/network/auth_events.dart';
 import '../../core/network/dio_factory.dart';
+import '../../core/network/token_refresher.dart';
 import '../../core/storage/token_storage.dart';
 import '../../features/auth/data/auth_api.dart';
 import '../../features/auth/data/auth_repository.dart';
@@ -57,11 +58,18 @@ Future<void> configureDependencies({AppEnv? env}) async {
       () => TokenStorage(getIt<FlutterSecureStorage>()),
     )
     // Network
+    ..registerLazySingleton<TokenRefresher>(
+      () => TokenRefresher(
+        createBareDio(env: getIt<AppEnv>(), logger: getIt<Logger>()),
+        getIt<TokenStorage>(),
+      ),
+    )
     ..registerLazySingleton<Dio>(
       () => createDio(
         env: getIt<AppEnv>(),
         tokens: getIt<TokenStorage>(),
         events: getIt<AuthEventBus>(),
+        refresher: getIt<TokenRefresher>(),
         logger: getIt<Logger>(),
       ),
     )
@@ -73,6 +81,10 @@ Future<void> configureDependencies({AppEnv? env}) async {
       () => HealthRepository(getIt<HealthApi>()),
     )
     ..registerLazySingleton<AuthRepository>(
-      () => AuthRepository(getIt<AuthApi>(), getIt<TokenStorage>()),
+      () => AuthRepository(
+        getIt<AuthApi>(),
+        getIt<TokenStorage>(),
+        getIt<TokenRefresher>(),
+      ),
     );
 }

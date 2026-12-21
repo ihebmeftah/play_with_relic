@@ -1,6 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:taskflow/core/network/api_exception.dart';
 import 'package:taskflow/core/network/api_response.dart';
+import 'package:taskflow/core/network/token_refresher.dart';
 import 'package:taskflow/core/storage/token_storage.dart';
 import 'package:taskflow/features/auth/data/auth_api.dart';
 import 'package:taskflow/features/auth/data/auth_repository.dart';
@@ -32,6 +34,7 @@ class FakeAuthApi implements AuthApi {
   Future<ApiResponse<User>> Function()? onMe;
 
   int meCalls = 0;
+  final logoutCalls = <String>[];
 
   @override
   Future<ApiResponse<AuthToken>> login(LoginRequest body) => onLogin!(body);
@@ -41,16 +44,49 @@ class FakeAuthApi implements AuthApi {
       onRegister!(body);
 
   @override
+  Future<void> logout(RefreshRequest body) async =>
+      logoutCalls.add(body.refreshToken);
+
+  @override
   Future<ApiResponse<User>> me() {
     meCalls++;
     return onMe!();
   }
 }
 
+/// Scriptable [TokenRefresher]: [onRefresh] returns the AuthToken JSON
+/// (`data`) or throws a [DioException]. No HTTP, no storage writes.
+class FakeTokenRefresher extends TokenRefresher {
+  FakeTokenRefresher([TokenStorage? tokens])
+    : super(Dio(), tokens ?? memoryTokenStorage());
+
+  Future<Map<String, dynamic>> Function()? onRefresh;
+  int calls = 0;
+
+  @override
+  Future<Map<String, dynamic>> refresh() {
+    calls++;
+    return onRefresh!();
+  }
+}
+
+/// `data` of a successful login/refresh, as JSON.
+Map<String, dynamic> authTokenJson({
+  String accessToken = 'new-access',
+  String refreshToken = 'new-refresh',
+}) => {
+  'accessToken': accessToken,
+  'tokenType': 'Bearer',
+  'expiresIn': 900,
+  'refreshToken': refreshToken,
+  'refreshExpiresIn': 2592000,
+  'user': testUser.toJson(),
+};
+
 /// [AuthRepository] with canned results, for controller/widget tests.
 class FakeAuthRepository extends AuthRepository {
   FakeAuthRepository({this.restored, this.restoreError})
-    : super(FakeAuthApi(), memoryTokenStorage());
+    : super(FakeAuthApi(), memoryTokenStorage(), FakeTokenRefresher());
 
   User? restored;
   Object? restoreError;

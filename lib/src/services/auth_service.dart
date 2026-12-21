@@ -1,5 +1,6 @@
 import '../core/exceptions/app_exception.dart';
 import '../core/security/password_hasher.dart';
+import '../core/security/refresh_token_codec.dart';
 import '../core/security/token_service.dart';
 import '../dtos/auth/login_dto.dart';
 import '../dtos/auth/register_dto.dart';
@@ -7,21 +8,42 @@ import '../entities/account.dart';
 import '../entities/admin.dart';
 import '../entities/role.dart';
 import '../repositories/admin_repository.dart';
+import '../repositories/refresh_token_repository.dart';
 import '../repositories/user_repository.dart';
 import 'email_rules.dart';
 
-/// An account and a freshly signed token for it.
-typedef SignedIn = ({Account account, IssuedToken token});
+/// A refresh token as handed to the client (only its hash is stored).
+typedef IssuedRefreshToken = ({String token, Duration expiresIn});
 
-/// Login, admin sign-up, "who am I", and the first-admin bootstrap.
-/// Knows nothing about HTTP.
+/// An account with a fresh access token and a fresh refresh token.
+typedef SignedIn = ({
+  Account account,
+  IssuedToken token,
+  IssuedRefreshToken refresh,
+});
+
+/// Login, admin sign-up, token refresh, logout, "who am I", and the
+/// first-admin bootstrap. Knows nothing about HTTP.
 class AuthService {
-  AuthService(this._admins, this._users, this._hasher, this._tokens);
+  AuthService(
+    this._admins,
+    this._users,
+    this._hasher,
+    this._tokens, {
+    required this._refreshTokens,
+    required this._refreshCodec,
+    required this._refreshTtl,
+  });
 
   final AdminRepository _admins;
   final UserRepository _users;
   final PasswordHasher _hasher;
   final TokenService _tokens;
+  final RefreshTokenRepository _refreshTokens;
+  final RefreshTokenCodec _refreshCodec;
+  final Duration _refreshTtl;
+
+  static const _invalidRefresh = UnauthorizedException('Invalid refresh token');
 
   /// Hash checked when the email is unknown, so both failure paths take
   /// about the same time (no "does this email exist?" timing leak).
@@ -68,14 +90,41 @@ class AuthService {
     return _signIn(AdminAccount(admin));
   }
 
+  /// Swaps a refresh token for a new access + refresh token pair.
+  /// The old refresh token is revoked (rotation): each one works once.
+  /// 401 if it is unknown, already used/revoked, or expired.
+  Future<SignedIn> refresh(String refreshToken) async {
+    final stored = await _refreshTokens.findByHash(
+      _refreshCodec.hash(refreshToken),
+    );
+    if (stored == null || stored.revokedAt != null) throw _invalidRefresh;
+    if (stored.isExpired(DateTime.now())) {
+      throw const UnauthorizedException('Refresh token expired');
+    }
+    // Atomic: if a concurrent refresh used it first, this one fails.
+    if (!await _refreshTokens.revoke(stored.id)) throw _invalidRefresh;
+    return _signIn(await _account(stored.role, stored.accountId));
+  }
+
+  /// Revokes a refresh token (server-side logout). Unknown or already
+  /// revoked tokens are ignored, so logging out twice is fine.
+  Future<void> logout(String refreshToken) async {
+    final stored = await _refreshTokens.findByHash(
+      _refreshCodec.hash(refreshToken),
+    );
+    if (stored != null) await _refreshTokens.revoke(stored.id);
+  }
+
   /// The account behind a verified token (401 if it was deleted since).
-  Future<Account> me(AuthClaims claims) async {
-    final Account? account = switch (claims.role) {
-      Role.admin => switch (await _admins.findById(claims.id)) {
+  Future<Account> me(AuthClaims claims) => _account(claims.role, claims.id);
+
+  Future<Account> _account(Role role, int id) async {
+    final Account? account = switch (role) {
+      Role.admin => switch (await _admins.findById(id)) {
         final a? => AdminAccount(a),
         null => null,
       },
-      Role.user => switch (await _users.findById(claims.id)) {
+      Role.user => switch (await _users.findById(id)) {
         final u? => UserAccount(u),
         null => null,
       },
@@ -101,6 +150,18 @@ class AuthService {
     );
   }
 
-  SignedIn _signIn(Account account) =>
-      (account: account, token: _tokens.issue(account));
+  Future<SignedIn> _signIn(Account account) async {
+    final refresh = _refreshCodec.generate();
+    await _refreshTokens.create(
+      tokenHash: _refreshCodec.hash(refresh),
+      role: account.role,
+      accountId: account.id,
+      expiresAt: DateTime.now().add(_refreshTtl),
+    );
+    return (
+      account: account,
+      token: _tokens.issue(account),
+      refresh: (token: refresh, expiresIn: _refreshTtl),
+    );
+  }
 }

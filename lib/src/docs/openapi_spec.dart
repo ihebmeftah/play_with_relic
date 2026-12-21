@@ -185,6 +185,59 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         },
       },
     },
+    '/api/v1/auth/refresh': {
+      'post': {
+        'tags': ['Auth'],
+        'operationId': 'refreshToken',
+        'summary': 'Refresh the access token',
+        'description':
+            'Public (the access token may already be expired). Swaps a '
+            'refresh token for a new access token **and a new refresh '
+            'token**: each refresh token works once (rotation). Clients '
+            'call this when a request returns 401, and on app start; if it '
+            'fails, log the user out.',
+        'security': <Object>[],
+        'requestBody': {
+          'required': true,
+          'content': _jsonContent(_ref('schemas/RefreshRequest')),
+        },
+        'responses': {
+          '200': {
+            'description': 'New token pair.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/AuthToken'))),
+          },
+          '400': _errorResponse('BadRequest'),
+          '401': _error(
+            401,
+            'Unknown, already used, revoked or expired refresh token, or '
+                'the account was deleted.',
+            'Invalid refresh token',
+          ),
+          '422': _errorResponse('ValidationFailed'),
+        },
+      },
+    },
+    '/api/v1/auth/logout': {
+      'post': {
+        'tags': ['Auth'],
+        'operationId': 'logout',
+        'summary': 'Log out',
+        'description':
+            'Public. Revokes the refresh token. Unknown or already revoked '
+            'tokens are ignored. The access token stays valid until it '
+            'expires: the client must forget it.',
+        'security': <Object>[],
+        'requestBody': {
+          'required': true,
+          'content': _jsonContent(_ref('schemas/RefreshRequest')),
+        },
+        'responses': {
+          '204': {'description': 'Logged out. No body.'},
+          '400': _errorResponse('BadRequest'),
+          '422': _errorResponse('ValidationFailed'),
+        },
+      },
+    },
     '/api/v1/users': {
       'get': {
         'tags': ['Users'],
@@ -422,16 +475,46 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           'password': _password,
         },
       },
+      'RefreshRequest': {
+        'type': 'object',
+        'required': ['refreshToken'],
+        'properties': {
+          'refreshToken': {
+            'type': 'string',
+            'minLength': 1,
+            'maxLength': 200,
+            'description': 'From login, register or a previous refresh.',
+          },
+        },
+      },
       'AuthToken': {
         'type': 'object',
-        'required': ['accessToken', 'tokenType', 'expiresIn', 'user'],
+        'required': [
+          'accessToken',
+          'tokenType',
+          'expiresIn',
+          'refreshToken',
+          'refreshExpiresIn',
+          'user',
+        ],
         'properties': {
           'accessToken': {'type': 'string', 'description': 'A JWT.'},
           'tokenType': {'type': 'string', 'const': 'Bearer'},
           'expiresIn': {
             'type': 'integer',
-            'description': 'Seconds until the token expires.',
+            'description': 'Seconds until the access token expires.',
             'example': 3600,
+          },
+          'refreshToken': {
+            'type': 'string',
+            'description':
+                'Opaque, single-use. Send it to `POST /api/v1/auth/refresh` '
+                'for a new pair. Store it securely.',
+          },
+          'refreshExpiresIn': {
+            'type': 'integer',
+            'description': 'Seconds until the refresh token expires.',
+            'example': 2592000,
           },
           'user': _ref('schemas/Account'),
         },

@@ -19,6 +19,9 @@ class AuthRoutes implements RouterInjectable {
     router.group('/auth')
       ..post('/login', _controller.login)
       ..post('/register', _controller.register)
+      // Public: the access token may already be expired when these run.
+      ..post('/refresh', _controller.refresh)
+      ..post('/logout', _controller.logout)
       ..get('/me', authenticated(_controller.me));
   }
 }

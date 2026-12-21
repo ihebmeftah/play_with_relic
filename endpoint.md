@@ -12,6 +12,8 @@ Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`)
 | POST | `/api/v1/auth/login` | none | 200 | 400, 401, 422 |
 | GET | `/api/v1/auth/me` | any token | 200 | 401 |
 | POST | `/api/v1/auth/register` | none | 200 | 400, 409, 422 |
+| POST | `/api/v1/auth/refresh` | none (refresh token in body) | 200 | 400, 401, 422 |
+| POST | `/api/v1/auth/logout` | none (refresh token in body) | 204 | 400, 422 |
 | GET | `/api/v1/users` | admin token | 200 | 401, 403 |
 | GET | `/api/v1/users/:id` | admin token | 200 | 400, 401, 403, 404 |
 | POST | `/api/v1/users` | admin token | 201 | 400, 401, 403, 409, 422 |
@@ -76,7 +78,7 @@ The database is unreachable.
 
 ## Authentication
 
-Access tokens are JWTs signed with HS256 (`JWT_SECRET`). They are valid for `JWT_TTL_MINUTES` (default 60) and carry the account id (`sub`), `email` and `role`. `role` is not a database column: it is `admin` for a row of `admins` and `user` for a row of `users`, and tells the server which table `sub` refers to (ids can repeat across the two tables). There is no refresh token: log in again when a token expires.
+Access tokens are JWTs signed with HS256 (`JWT_SECRET`). They are valid for `JWT_TTL_MINUTES` (default 60) and carry the account id (`sub`), `email` and `role`. `role` is not a database column: it is `admin` for a row of `admins` and `user` for a row of `users`, and tells the server which table `sub` refers to (ids can repeat across the two tables). Login, register and refresh also return a **refresh token** (valid `REFRESH_TTL_DAYS`, default 30): when a call returns `401`, swap it for a new pair with `POST /api/v1/auth/refresh` and retry; if that fails, log out.
 
 The first admin is created at server startup from `ADMIN_EMAIL` / `ADMIN_PASSWORD` (`.env`) if no admin exists yet. Passwords are stored as bcrypt hashes (`BCRYPT_COST`, default 10) and are never returned by the API.
 
@@ -105,6 +107,8 @@ curl -X POST http://127.0.0.1:8080/api/v1/auth/login \
     "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
     "tokenType": "Bearer",
     "expiresIn": 3600,
+    "refreshToken": "q8X1n0...base64url",
+    "refreshExpiresIn": 2592000,
     "user": {
       "id": 1,
       "name": "Admin",
@@ -117,7 +121,7 @@ curl -X POST http://127.0.0.1:8080/api/v1/auth/login \
 }
 ```
 
-`expiresIn` is in seconds. `user` is an [Account object](#account-object).
+`expiresIn` and `refreshExpiresIn` are in seconds. Store the `refreshToken` securely: it is the long-lived credential. `user` is an [Account object](#account-object).
 
 ### Account object
 
@@ -166,6 +170,24 @@ curl -X POST http://127.0.0.1:8080/api/v1/auth/register \
 #### Responses
 
 **200** with `{"data": <AuthToken>}` (same shape as login, `user.role` is `"admin"`). **409** when the email is used by an admin or a user. **422** for invalid fields.
+
+### `POST /api/v1/auth/refresh`
+
+**Public** (the access token may already be expired). Body: `{"refreshToken": "..."}`.
+
+Returns **200** with a new `{"data": <AuthToken>}`: a new access token **and a new refresh token**. Refresh tokens are **single-use** (rotation): the one you sent is revoked, so always save the new one. Send this when a request returns `401` (then retry the request), and when the app starts with a saved session.
+
+**401** `Invalid refresh token` (unknown, already used, or logged out), `Refresh token expired`, or `Account no longer exists`. The client should log out. **422** when `refreshToken` is missing.
+
+```bash
+curl -X POST http://127.0.0.1:8080/api/v1/auth/refresh \
+  -H 'Content-Type: application/json' \
+  -d '{"refreshToken": "q8X1n0..."}'
+```
+
+### `POST /api/v1/auth/logout`
+
+**Public.** Body: `{"refreshToken": "..."}`. Revokes the refresh token and returns **204**. Unknown or already revoked tokens are ignored. The access token stays valid until it expires, so the client must also forget it.
 
 ---
 

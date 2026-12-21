@@ -128,7 +128,23 @@ The server never looks a token up in the database. It only checks the signature 
 - **There is no logout on the server.** The client simply forgets the token.
 - **Changing `JWT_SECRET` logs everybody out**, because all existing tokens become invalid. Use this in an emergency.
 
-Keep `JWT_TTL_MINUTES` short (the default is 60) to limit this window. If you need instant revocation, add a check against the database (for example, a `tokenVersion` column compared in `authenticate`) or refresh tokens. Neither exists yet.
+Keep `JWT_TTL_MINUTES` short to limit this window: refresh tokens make short access tokens painless.
+
+### Refresh tokens
+
+| | Access token | Refresh token |
+| --- | --- | --- |
+| Form | JWT, verified without the DB | Random 256 bits (base64url), only its SHA-256 is stored in `refresh_tokens` |
+| Lifetime | `JWT_TTL_MINUTES` | `REFRESH_TTL_DAYS` (default 30) |
+| Sent to | every protected route (`Authorization: Bearer`) | `POST /auth/refresh`, `POST /auth/logout` only (JSON body) |
+| Revocable | no (until it expires) | yes: `revoked_at`; deleting the account cascades |
+
+- Login and register create one (`AuthService._signIn`).
+- `POST /auth/refresh` (`AuthService.refresh`) looks the hash up, rejects unknown/revoked (`Invalid refresh token`) or expired (`Refresh token expired`) tokens, then **revokes it atomically** (`UPDATE ... WHERE revoked_at IS NULL`; if two requests race with the same token, only one wins) and issues a new access + refresh pair for the same account and role. **Rotation**: each refresh token works once.
+- `POST /auth/logout` revokes it. Old revoked/expired rows are not cleaned up automatically yet.
+- Codec: `core/security/refresh_token_codec.dart` (`SecureRefreshTokenCodec`); repository: `repositories/refresh_token_repository.dart`.
+
+**Client flow** (the Flutter app does this in `AuthInterceptor` + `TokenRefresher`): on a `401` from a request that carried a token, call refresh **once** (share the call between parallel requests, or rotation makes the second one fail), save both new tokens, retry the request. If refresh returns an error response, log out. On app start with a saved session, refresh first.
 
 ---
 
@@ -338,7 +354,8 @@ curl http://127.0.0.1:8080/api/v1/users -H "authorization: Bearer $TOKEN"
 | --- | --- |
 | `401 Missing bearer token` | No `Authorization` header, or it doesn't start with `Bearer ` |
 | `401 Invalid token` | Copied incompletely, signed with another `JWT_SECRET`, or the server's secret changed |
-| `401 Token expired` | Log in again |
+| `401 Token expired` | Call `POST /auth/refresh` with the refresh token, or log in again |
+| `401 Invalid refresh token` | The refresh token was already used (rotation), logged out, or never existed: log in again. Clients must save the **new** refresh token after every refresh |
 | `401 Invalid email or password` for a user created before v002 | Placeholder hash `'!'`: their admin must set a password for that user |
 | `403 Requires the admin role` | The token belongs to a `user` (a row of `users`). Only admins can call `/api/v1/users` |
 | `404 User N not found` for a user that exists | It belongs to another admin |

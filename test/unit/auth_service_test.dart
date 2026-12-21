@@ -1,4 +1,5 @@
 import 'package:play_with_relic/src/core/exceptions/app_exception.dart';
+import 'package:play_with_relic/src/core/security/refresh_token_codec.dart';
 import 'package:play_with_relic/src/core/security/token_service.dart';
 import 'package:play_with_relic/src/dtos/auth/login_dto.dart';
 import 'package:play_with_relic/src/dtos/auth/register_dto.dart';
@@ -9,6 +10,7 @@ import 'package:test/test.dart';
 
 import '../support/fake_admin_repository.dart';
 import '../support/fake_password_hasher.dart';
+import '../support/fake_refresh_token_repository.dart';
 import '../support/fake_user_repository.dart';
 
 void main() {
@@ -16,6 +18,7 @@ void main() {
   late FakeUserRepository users;
   late FakePasswordHasher hasher;
   late JwtTokenService tokens;
+  late FakeRefreshTokenRepository refreshTokens;
   late AuthService service;
 
   setUp(() {
@@ -26,7 +29,16 @@ void main() {
       secret: 'test-secret-test-secret-test-secret!',
       ttl: const Duration(minutes: 5),
     );
-    service = AuthService(admins, users, hasher, tokens);
+    refreshTokens = FakeRefreshTokenRepository();
+    service = AuthService(
+      admins,
+      users,
+      hasher,
+      tokens,
+      refreshTokens: refreshTokens,
+      refreshCodec: SecureRefreshTokenCodec(),
+      refreshTtl: const Duration(days: 30),
+    );
   });
 
   Future<void> seedAdmin() => admins.create(
@@ -54,6 +66,10 @@ void main() {
       expect(claims.id, result.account.id);
       expect(claims.role, Role.user);
       expect(result.token.expiresIn, const Duration(minutes: 5));
+      expect(result.refresh.token, isNotEmpty);
+      expect(result.refresh.expiresIn, const Duration(days: 30));
+      final stored = refreshTokens.all.single;
+      expect((stored.role, stored.accountId), (Role.user, result.account.id));
     });
 
     test('an admin gets a token with role admin', () async {
@@ -113,6 +129,88 @@ void main() {
       expect(
         () => service.registerAdmin(dto.copyWith(email: 'ada@x.io')),
         throwsA(isA<ConflictException>()),
+      );
+    });
+  });
+
+  group('refresh', () {
+    Future<String> loginUser() async {
+      await seedUser();
+      final r = await service.login(
+        const LoginDto(email: 'ada@x.io', password: 'secret123'),
+      );
+      return r.refresh.token;
+    }
+
+    test('returns a new pair and rotates the refresh token', () async {
+      final first = await loginUser();
+      final result = await service.refresh(first);
+      expect(result.account.email, 'ada@x.io');
+      expect(tokens.verify(result.token.token).role, Role.user);
+      expect(result.refresh.token, isNot(first));
+      // The old one is single-use; the new one works.
+      expect(
+        () => service.refresh(first),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      expect((await service.refresh(result.refresh.token)).account.id, 1);
+    });
+
+    test('keeps the role: an admin refresh gives an admin token', () async {
+      await seedAdmin();
+      final login = await service.login(
+        const LoginDto(email: 'root@x.io', password: 'admin-pass'),
+      );
+      final result = await service.refresh(login.refresh.token);
+      expect(result.account, isA<AdminAccount>());
+      expect(tokens.verify(result.token.token).role, Role.admin);
+    });
+
+    test('unknown token → 401 Invalid refresh token', () {
+      expect(
+        () => service.refresh('nope'),
+        throwsA(
+          isA<UnauthorizedException>().having(
+            (e) => e.message,
+            'message',
+            'Invalid refresh token',
+          ),
+        ),
+      );
+    });
+
+    test('expired token → 401 Refresh token expired', () async {
+      final token = await loginUser();
+      refreshTokens.setExpiry(1, DateTime.now());
+      expect(
+        () => service.refresh(token),
+        throwsA(
+          isA<UnauthorizedException>().having(
+            (e) => e.message,
+            'message',
+            'Refresh token expired',
+          ),
+        ),
+      );
+    });
+
+    test('deleted account → 401', () async {
+      final token = await loginUser();
+      await users.delete(1);
+      expect(
+        () => service.refresh(token),
+        throwsA(isA<UnauthorizedException>()),
+      );
+    });
+
+    test('logout revokes the token; twice is fine', () async {
+      final token = await loginUser();
+      await service.logout(token);
+      await service.logout(token);
+      await service.logout('unknown');
+      expect(
+        () => service.refresh(token),
+        throwsA(isA<UnauthorizedException>()),
       );
     });
   });
