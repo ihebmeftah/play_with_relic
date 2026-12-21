@@ -12,10 +12,10 @@ class AppConfig {
   const AppConfig({
     this.host = '127.0.0.1',
     this.port = 8080,
-    this.apiKey = 'dev-secret',
     this.corsOrigin = '*',
     this.logRequests = true,
     this.database = const DatabaseConfig(),
+    this.auth = const AuthConfig(),
   });
 
   /// Loads config from [envFile] (default `.env`) merged with the process
@@ -33,10 +33,10 @@ class AppConfig {
   factory AppConfig._fromLookup(String? Function(String key) env) {
     const d = AppConfig();
     const db = DatabaseConfig();
+    const a = AuthConfig();
     return AppConfig(
       host: env('HOST') ?? d.host,
       port: _parseInt('PORT', env('PORT')) ?? d.port,
-      apiKey: env('API_KEY') ?? d.apiKey,
       corsOrigin: env('CORS_ORIGIN') ?? d.corsOrigin,
       logRequests:
           _parseBool('LOG_REQUESTS', env('LOG_REQUESTS')) ?? d.logRequests,
@@ -51,17 +51,41 @@ class AppConfig {
         logStatements:
             _parseBool('DB_LOG_SQL', env('DB_LOG_SQL')) ?? db.logStatements,
       ),
+      auth: AuthConfig(
+        jwtSecret: _parseSecret(env('JWT_SECRET')) ?? a.jwtSecret,
+        tokenTtl: switch (_parseInt(
+          'JWT_TTL_MINUTES',
+          env('JWT_TTL_MINUTES'),
+        )) {
+          final minutes? => Duration(minutes: minutes),
+          null => a.tokenTtl,
+        },
+        bcryptCost:
+            _parseInt('BCRYPT_COST', env('BCRYPT_COST')) ?? a.bcryptCost,
+        adminEmail: _nonEmpty(env('ADMIN_EMAIL')),
+        adminPassword: _nonEmpty(env('ADMIN_PASSWORD')),
+        adminName: _nonEmpty(env('ADMIN_NAME')) ?? a.adminName,
+      ),
     );
   }
 
   final String host;
   final int port;
 
-  /// Key expected in the `x-api-key` header for protected (write) routes.
-  final String apiKey;
   final String corsOrigin;
   final bool logRequests;
   final DatabaseConfig database;
+  final AuthConfig auth;
+
+  static String? _nonEmpty(String? v) => (v == null || v.isEmpty) ? null : v;
+
+  static String? _parseSecret(String? value) {
+    if (value == null || value.isEmpty) return null;
+    if (value.length < 32) {
+      throw const FormatException('JWT_SECRET must be at least 32 characters');
+    }
+    return value;
+  }
 
   static int? _parseInt(String key, String? value) {
     if (value == null || value.isEmpty) return null;
@@ -116,4 +140,30 @@ class DatabaseConfig {
     ssl: ssl,
     logStatements: logStatements,
   );
+}
+
+/// Authentication settings (`JWT_*`, `BCRYPT_COST`, `ADMIN_*` env vars).
+class AuthConfig {
+  const AuthConfig({
+    this.jwtSecret = 'dev-only-jwt-secret-change-me-0123456789',
+    this.tokenTtl = const Duration(minutes: 60),
+    this.bcryptCost = 10,
+    this.adminEmail,
+    this.adminPassword,
+    this.adminName = 'Admin',
+  });
+
+  /// HMAC key used to sign access tokens (HS256). At least 32 characters.
+  final String jwtSecret;
+
+  /// How long an access token stays valid.
+  final Duration tokenTtl;
+
+  /// bcrypt work factor (4–31). Each +1 doubles the hashing time.
+  final int bcryptCost;
+
+  /// First admin, created at startup if no admin exists yet. Both required.
+  final String? adminEmail;
+  final String? adminPassword;
+  final String adminName;
 }

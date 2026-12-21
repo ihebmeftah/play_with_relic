@@ -12,7 +12,7 @@ This guide uses five real examples besides auth. All the code was compiled and t
 | Rate limit (429) | `middleware/rate_limit.dart` | before, with state | one single route |
 | Locale (`req.locale`) | `middleware/locale.dart` | passes data to handlers | global |
 
-Already in the project: `request_logger.dart` (pretty access log, a complete real-world example of an after middleware), `request_id.dart`, `cors.dart`, `error_handler.dart`, `api_key_auth.dart`.
+Already in the project: `request_logger.dart` (pretty access log, a complete real-world example of an after middleware), `authenticate.dart` (Bearer JWT → `req.auth`, a context middleware), `require_role.dart` (403, a before middleware), `request_id.dart`, `cors.dart`, `error_handler.dart`.
 
 ---
 
@@ -86,7 +86,9 @@ There are three places, from widest to narrowest scope.
       ..delete('/:id', _controller.destroy);
 
     // Same path: first registered = outermost → auth runs before requireJson.
-    if (auth != null) products.use('/', auth!);
+    for (final m in middleware) {
+      products.use('/', m);
+    }
     products.use('/', requireJson());
   }
 }
@@ -109,7 +111,7 @@ Request flow with the setup in this guide:
 
 ```text
 request → requestLogger → responseTime → requestId → securityHeaders → cors → locale → errorHandler
-        → [router] → apiKeyAuth → requireJson → rateLimit (POST only) → controller
+        → [router] → authenticate → requireRole (writes) → requireJson → rateLimit (POST only) → controller
 ```
 
 ---
@@ -210,7 +212,7 @@ Middleware requireJson() {
 
 To stop a request, **throw an `AppException`** with any status: `const AppException(415, '...')`. You can also add a dedicated subclass in `core/exceptions/app_exception.dart`. `errorHandler()` turns it into `{"error": {"status": 415, "message": ...}}`.
 
-Register on the group in `product_routes.dart`, **after** auth so a missing key gives 401 before 415 (see section 2b).
+Register on the group in `product_routes.dart`, **after** the auth middleware list, so a missing token gives 401 before 415 (see section 2b).
 
 ## 6. Example 4: rate limit (before, with state, single route)
 
@@ -276,7 +278,17 @@ Register on one route only, here product creation. The route class takes it as a
       )
 ```
 
-and `api_routes.dart` passes `writeLimit: rateLimit(maxRequests: 30)`.
+and `api_routes.dart` passes it next to the auth rules:
+
+```dart
+    ..inject(
+      ProductRoutes(
+        productController,
+        middleware: [authenticated, adminWrites],
+        writeLimit: rateLimit(maxRequests: 30),
+      ),
+    );
+```
 
 ## 7. Example 5: locale (passes data to handlers)
 
@@ -472,7 +484,7 @@ Check that the middleware is really wired in the app (added to `test/integration
 ```dart
   test('POST without JSON content-type returns 415', () async {
     final req = await client.postUrl(base.resolve('/api/v1/products'));
-    req.headers.set('x-api-key', _apiKey);
+    req.headers.set('authorization', 'Bearer $adminToken');
     req.headers.contentType = ContentType.text;
     req.write('name=x');
     final res = await req.close();
@@ -480,7 +492,7 @@ Check that the middleware is really wired in the app (added to `test/integration
     expect(res.statusCode, 415);
   });
 
-  test('missing api key is checked before content-type (401)', () async {
+  test('missing token is checked before content-type (401)', () async {
     final req = await client.postUrl(base.resolve('/api/v1/products'));
     req.headers.contentType = ContentType.text;
     final res = await req.close();
@@ -489,8 +501,7 @@ Check that the middleware is really wired in the app (added to `test/integration
   });
 
   test('global middleware adds timing and security headers', () async {
-    final res = await (await client.getUrl(base.resolve('/api/v1/products')))
-        .close();
+    final res = await (await client.getUrl(base.resolve('/health'))).close();
     await res.drain<void>();
     expect(res.headers.value('x-response-time'), isNotNull);
     expect(res.headers.value('x-content-type-options'), 'nosniff');
@@ -514,7 +525,7 @@ Check that the middleware is really wired in the app (added to `test/integration
 | --- | --- |
 | Middleware doesn't run on 404 / 405 | It's registered with `group.use` / `router.use`; those only run for matched routes. Register it globally in `app.dart`. |
 | An error becomes a plain 500 or bypasses your middleware | `errorHandler()` must be the **last** global `use` (innermost). |
-| 415 returned when the API key is missing | Registration order: register auth **before** `requireJson` on the same path. |
+| 415 returned when the token is missing | Registration order: register `authenticate` **before** `requireJson` on the same path. |
 | Error when reading `req.locale` (value not set) | The middleware that sets it isn't registered for that route. |
 | Rate limit not shared between server instances | It's in memory per process; use Redis or similar for multiple instances. |
 | Headers added in "after" code are missing | You didn't return `result.copyWith(...)`, or the result wasn't a `Response`. |

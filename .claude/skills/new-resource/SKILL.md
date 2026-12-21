@@ -25,7 +25,7 @@ Run `make gen` now (ORM client with `db.xxxs` + freezed/json code).
 
 ## Wiring
 
-- `lib/src/routes/api_routes.dart`: add `required XxxController xxxController` and `.inject(XxxRoutes(xxxController, auth: apiKeyAuth(config.apiKey)))` on the `/api/v1` group.
+- `lib/src/routes/api_routes.dart`: add `required XxxController xxxController` and `..inject(XxxRoutes(xxxController, middleware: [authenticated, adminWrites]))` on the `/api/v1` group (reads: any logged-in user, writes: admins). `XxxRoutes` takes `List<Middleware> middleware` like `UserRoutes`.
 - `lib/src/app.dart`: `XxxController(XxxService(OrmXxxRepository(database)))` → pass to `buildRouter`.
 
 ## Tests

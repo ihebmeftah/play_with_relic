@@ -1,0 +1,93 @@
+# Authentication. Admin credentials come from ADMIN_EMAIL / ADMIN_PASSWORD in .env.
+# Run TOP TO BOTTOM.
+
+@adminToken = {{loginAdmin.response.body.$.data.accessToken}}
+@userToken = {{loginUser.response.body.$.data.accessToken}}
+
+### Login as admin (200) — SEND THIS FIRST, the requests below reuse its token
+# @name loginAdmin
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "admin12345"
+}
+
+### Who am I (200)
+GET http://127.0.0.1:8080/api/v1/auth/me
+Authorization: Bearer {{adminToken}}
+
+### Register a normal user — admin only (201)
+# @name registerUser
+POST http://127.0.0.1:8080/api/v1/auth/register
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Ada Lovelace",
+  "email": "ada-{{$guid}}@test.io",
+  "password": "ada-pass-123"
+}
+
+### Login as that user (200)
+# @name loginUser
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{registerUser.response.body.$.data.email}}",
+  "password": "ada-pass-123"
+}
+
+### Who am I, as the user (200, role "user")
+GET http://127.0.0.1:8080/api/v1/auth/me
+Authorization: Bearer {{userToken}}
+
+### Register as a normal user (403)
+POST http://127.0.0.1:8080/api/v1/auth/register
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "name": "Nope",
+  "email": "nope-{{$guid}}@test.io",
+  "password": "nope-pass-123"
+}
+
+### Register an admin — admin only (201)
+POST http://127.0.0.1:8080/api/v1/auth/register
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Grace Hopper",
+  "email": "grace-{{$guid}}@test.io",
+  "password": "grace-pass-123",
+  "role": "admin"
+}
+
+### Wrong password (401) "Invalid email or password"
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "wrong-password"
+}
+
+### Unknown email (401) — same message, no user enumeration
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "ghost@example.com",
+  "password": "whatever-123"
+}
+
+### Me without a token (401)
+GET http://127.0.0.1:8080/api/v1/auth/me
+
+### Me with an invalid token (401) "Invalid token"
+GET http://127.0.0.1:8080/api/v1/auth/me
+Authorization: Bearer not-a-real-token

@@ -1,0 +1,73 @@
+# Users — access rules: reads need any token, writes need an admin token.
+# Run TOP TO BOTTOM.
+
+@adminToken = {{loginAdmin.response.body.$.data.accessToken}}
+@userToken = {{loginUser.response.body.$.data.accessToken}}
+@userId = {{createUser.response.body.$.data.id}}
+
+### Login as admin (200) — SEND THIS FIRST, the requests below reuse its token
+# @name loginAdmin
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin@example.com",
+  "password": "admin12345"
+}
+
+### Admin creates a normal user (201)
+# @name createUser
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name": "Reader",
+  "email": "reader-{{$guid}}@test.io",
+  "password": "reader-pass-1"
+}
+
+### Login as that user (200)
+# @name loginUser
+POST http://127.0.0.1:8080/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{createUser.response.body.$.data.email}}",
+  "password": "reader-pass-1"
+}
+
+### List without a token (401)
+GET http://127.0.0.1:8080/api/v1/users
+
+### List as a normal user (200) — reads are allowed
+GET http://127.0.0.1:8080/api/v1/users
+Authorization: Bearer {{userToken}}
+
+### Create as a normal user (403) "Requires the admin role"
+POST http://127.0.0.1:8080/api/v1/users
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "name": "Nope",
+  "email": "nope-{{$guid}}@test.io",
+  "password": "nope-pass-123"
+}
+
+### Promote yourself as a normal user (403)
+PATCH http://127.0.0.1:8080/api/v1/users/{{userId}}
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "role": "admin"
+}
+
+### Delete as a normal user (403)
+DELETE http://127.0.0.1:8080/api/v1/users/{{userId}}
+Authorization: Bearer {{userToken}}
+
+### Clean up: admin deletes the reader (204)
+DELETE http://127.0.0.1:8080/api/v1/users/{{userId}}
+Authorization: Bearer {{adminToken}}

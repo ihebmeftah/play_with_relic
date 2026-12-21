@@ -32,6 +32,12 @@ class UnauthorizedException extends AppException {
     : super(401, message);
 }
 
+/// Authenticated, but not allowed to do this (e.g. not an admin).
+class ForbiddenException extends AppException {
+  const ForbiddenException([String message = 'Forbidden'])
+    : super(403, message);
+}
+
 class NotFoundException extends AppException {
   const NotFoundException([String message = 'Resource not found'])
     : super(404, message);

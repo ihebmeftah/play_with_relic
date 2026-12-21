@@ -17,6 +17,7 @@ Future<void> main() async {
     exit(1);
   }
   await migrateDatabase(database);
+  final adminStatus = await bootstrapAdmin(config, database);
 
   final app = buildApp(config, database: database);
   final server = await app.serve(
@@ -25,6 +26,7 @@ Future<void> main() async {
   );
   print('🚀 Server listening on http://${config.host}:${server.port}');
   print('🐘 PostgreSQL ${db.host}:${db.port}/${db.name}');
+  print('🔐 $adminStatus');
 
   ProcessSignal.sigint.watch().first.then((_) async {
     print('Shutting down...');

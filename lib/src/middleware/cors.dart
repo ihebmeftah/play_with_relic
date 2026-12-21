@@ -14,7 +14,7 @@ Middleware cors({
   ],
   List<String> allowHeaders = const [
     'content-type',
-    'x-api-key',
+    'authorization',
     'x-request-id',
   ],
 }) {
