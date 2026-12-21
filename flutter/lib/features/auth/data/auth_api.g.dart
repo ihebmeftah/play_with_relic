@@ -52,13 +52,13 @@ class _AuthApi implements AuthApi {
   }
 
   @override
-  Future<ApiResponse<User>> register(RegisterRequest body) async {
-    final _extra = <String, dynamic>{};
+  Future<ApiResponse<AuthToken>> register(RegisterRequest body) async {
+    final _extra = <String, dynamic>{'auth': false};
     final queryParameters = <String, dynamic>{};
     final _headers = <String, dynamic>{};
     final _data = <String, dynamic>{};
     _data.addAll(body.toJson());
-    final _options = _setStreamType<ApiResponse<User>>(
+    final _options = _setStreamType<ApiResponse<AuthToken>>(
       Options(method: 'POST', headers: _headers, extra: _extra)
           .compose(
             _dio.options,
@@ -69,11 +69,11 @@ class _AuthApi implements AuthApi {
           .copyWith(baseUrl: _combineBaseUrls(_dio.options.baseUrl, baseUrl)),
     );
     final _result = await _dio.fetch<Map<String, dynamic>>(_options);
-    late ApiResponse<User> _value;
+    late ApiResponse<AuthToken> _value;
     try {
-      _value = ApiResponse<User>.fromJson(
+      _value = ApiResponse<AuthToken>.fromJson(
         _result.data!,
-        (json) => User.fromJson(json as Map<String, dynamic>),
+        (json) => AuthToken.fromJson(json as Map<String, dynamic>),
       );
     } on Object catch (e, s) {
       errorLogger?.logError(e, s, _options, response: _result);

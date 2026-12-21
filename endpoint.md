@@ -11,7 +11,7 @@ Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`)
 | GET | `/openapi.json` | none | 200 (OpenAPI 3.1) | — |
 | POST | `/api/v1/auth/login` | none | 200 | 400, 401, 422 |
 | GET | `/api/v1/auth/me` | any token | 200 | 401 |
-| POST | `/api/v1/auth/register` | admin token | 201 | 400, 401, 403, 409, 422 |
+| POST | `/api/v1/auth/register` | none | 200 | 400, 409, 422 |
 | GET | `/api/v1/users` | any token | 200 | 401 |
 | GET | `/api/v1/users/:id` | any token | 200 | 400, 401, 404 |
 | POST | `/api/v1/users` | admin token | 201 | 400, 401, 403, 409, 422 |
@@ -24,7 +24,7 @@ Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`)
 - **Success envelope:** `{"data": ...}`. A `204` response has no body.
 - **Error envelope:** `{"error": {"status": <int>, "message": <string>, "details"?: <object>}}`.
 - **Auth:** send `Authorization: Bearer <accessToken>` (from `POST /api/v1/auth/login`). See [Authentication](#authentication).
-- **Roles:** `user` can log in and read users; `admin` can also create, update and delete users and register accounts. There is no public sign-up.
+- **Roles:** `user` can log in and read users; `admin` can also create, update and delete users. `POST /api/v1/auth/register` is public and creates an admin.
 - **Request ID:** every response has an `x-request-id` header. If you send `x-request-id`, the server reuses your value.
 - **CORS:** `OPTIONS` preflight returns `204`; `authorization` and `content-type` are allowed request headers. The allowed origin is `CORS_ORIGIN` (default `*`).
 - **Dates:** ISO-8601 in UTC, for example `2026-12-06T17:35:47.171741Z`.
@@ -140,18 +140,17 @@ Any valid token. Returns the caller as a [User object](#user-object).
 
 ### `POST /api/v1/auth/register`
 
-**Admin token required.** Creates an account (there is no public sign-up). It takes the same body and gives the same responses as [`POST /api/v1/users`](#post-apiv1users).
+**Public.** Creates an **admin** account and logs it in. Body: `name`, `email`, `password` (same rules as [`POST /api/v1/users`](#post-apiv1users); `role` is ignored).
 
 ```bash
 curl -X POST http://127.0.0.1:8080/api/v1/auth/register \
   -H 'Content-Type: application/json' \
-  -H "Authorization: Bearer $TOKEN" \
-  -d '{"name": "Ada", "email": "ada@x.io", "password": "ada-pass-123", "role": "user"}'
+  -d '{"name": "Ada", "email": "ada@x.io", "password": "ada-pass-123"}'
 ```
 
 #### Responses
 
-**201** with `{"data": <User>}`. **401** without a token. **403** when the caller is not an admin. **409** when the email is taken. **422** for invalid fields.
+**200** with `{"data": <AuthToken>}` (same shape as login). **409** when the email is taken. **422** for invalid fields.
 
 ---
 

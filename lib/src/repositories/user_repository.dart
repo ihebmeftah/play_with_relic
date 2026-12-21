@@ -23,6 +23,11 @@ abstract interface class UserRepository {
     required String passwordHash,
     required Role role,
   });
+  Future<User> createAdminOnly({
+    required String name,
+    required String email,
+    required String passwordHash,
+  });
 
   /// Saves name/email/role/updatedAt; also replaces the hash if given.
   Future<User> update(User user, {String? passwordHash});
@@ -73,6 +78,22 @@ class OrmUserRepository implements UserRepository {
       email: email,
       passwordHash: passwordHash,
       role: role.name,
+      createdAt: DateTime.now(),
+    );
+    return row.toEntity();
+  });
+
+  @override
+  Future<User> createAdminOnly({
+    required String name,
+    required String email,
+    required String passwordHash,
+  }) => _guardUnique(() async {
+    final row = await _db.users.create(
+      name: name,
+      email: email,
+      passwordHash: passwordHash,
+      role: Role.admin.name,
       createdAt: DateTime.now(),
     );
     return row.toEntity();

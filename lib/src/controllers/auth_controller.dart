@@ -1,21 +1,19 @@
+import 'package:play_with_relic/src/dtos/auth/register_dto.dart';
 import 'package:relic/relic.dart';
 
 import '../core/http/json_response.dart';
 import '../core/http/request_extensions.dart';
 import '../dtos/auth/auth_token_response_dto.dart';
 import '../dtos/auth/login_dto.dart';
-import '../dtos/user/create_user_dto.dart';
 import '../dtos/user/user_response_dto.dart';
 import '../middleware/authenticate.dart';
 import '../services/auth_service.dart';
-import '../services/user_service.dart';
 
 /// HTTP layer for authentication.
 class AuthController {
-  AuthController(this._auth, this._users);
+  AuthController(this._auth);
 
   final AuthService _auth;
-  final UserService _users;
 
   /// POST /api/v1/auth/login — public.
   Future<Response> login(Request req) async {
@@ -32,10 +30,14 @@ class AuthController {
 
   /// POST /api/v1/auth/register — admin only: creates an account.
   Future<Response> register(Request req) async {
-    final dto = CreateUserDto.validated(await req.readJsonObject());
-    final user = await _users.create(dto);
-    return JsonResponse.created({
-      'data': UserResponseDto.fromEntity(user).toJson(),
+    final dto = RegisterDto.validated(await req.readJsonObject());
+    final registerUser = await _auth.registerAdmin(dto);
+    return JsonResponse.ok({
+      'data': AuthTokenResponseDto(
+        accessToken: registerUser.token.token,
+        expiresIn: registerUser.token.expiresIn.inSeconds,
+        user: UserResponseDto.fromEntity(registerUser.user),
+      ).toJson(),
     });
   }
 

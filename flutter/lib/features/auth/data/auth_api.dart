@@ -19,10 +19,10 @@ abstract class AuthApi {
   @Extra({AuthInterceptor.authKey: false})
   Future<ApiResponse<AuthToken>> login(@Body() LoginRequest body);
 
-  /// The Relic API requires an **admin** token here (no public sign-up).
-  /// The interceptor attaches the current token if there is one.
+  /// Public. Creates the account and returns a token, like [login].
   @POST('/api/v1/auth/register')
-  Future<ApiResponse<User>> register(@Body() RegisterRequest body);
+  @Extra({AuthInterceptor.authKey: false})
+  Future<ApiResponse<AuthToken>> register(@Body() RegisterRequest body);
 
   /// Any valid token.
   @GET('/api/v1/auth/me')

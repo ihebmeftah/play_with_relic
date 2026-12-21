@@ -28,7 +28,7 @@ TokenStorage memoryTokenStorage([Map<String, String> initial = const {}]) {
 /// Scriptable [AuthApi]: set the `on*` handlers per test.
 class FakeAuthApi implements AuthApi {
   Future<ApiResponse<AuthToken>> Function(LoginRequest body)? onLogin;
-  Future<ApiResponse<User>> Function(RegisterRequest body)? onRegister;
+  Future<ApiResponse<AuthToken>> Function(RegisterRequest body)? onRegister;
   Future<ApiResponse<User>> Function()? onMe;
 
   int meCalls = 0;
@@ -37,7 +37,8 @@ class FakeAuthApi implements AuthApi {
   Future<ApiResponse<AuthToken>> login(LoginRequest body) => onLogin!(body);
 
   @override
-  Future<ApiResponse<User>> register(RegisterRequest body) => onRegister!(body);
+  Future<ApiResponse<AuthToken>> register(RegisterRequest body) =>
+      onRegister!(body);
 
   @override
   Future<ApiResponse<User>> me() {

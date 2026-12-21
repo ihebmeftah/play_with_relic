@@ -115,9 +115,7 @@ void main() {
     expect(auth.registerCalls, isEmpty);
   });
 
-  testWidgets('register then auto sign-in lands on the dashboard', (
-    tester,
-  ) async {
+  testWidgets('register signs in and lands on the dashboard', (tester) async {
     final auth = FakeAuthRepository();
     await pumpApp(tester, auth: auth);
     await tester.tap(find.text('Create one'));
@@ -131,7 +129,7 @@ void main() {
     await settle(tester);
 
     expect(auth.registerCalls.single.name, 'Ada Lovelace');
-    expect(auth.loginCalls.single.password, 'secret-pass');
+    expect(auth.loginCalls, isEmpty); // register returns the token
     expect(find.byType(HomeScreen), findsOneWidget);
     await drainToasts(tester);
   });

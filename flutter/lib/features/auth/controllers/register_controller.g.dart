@@ -37,7 +37,7 @@ final class RegisterControllerProvider
 }
 
 String _$registerControllerHash() =>
-    r'11b140b782b30982e30f592b558293eca14591b9';
+    r'b66ca25679e06284d52a37c74d202a872867d49c';
 
 /// Submit state of the registration form.
 

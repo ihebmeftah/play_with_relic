@@ -11,18 +11,13 @@ class RegisterController extends _$RegisterController {
   @override
   FutureOr<void> build() {}
 
-  /// Creates the account, then signs in with the same credentials so the
-  /// user lands in the app. Returns `true` on success.
+  /// Creates the account (the API returns a token, so the user is signed
+  /// in straight away). Returns `true` on success.
   Future<bool> submit(RegisterRequest request) async {
     if (state.isLoading) return false;
     state = const AsyncLoading();
     final repo = ref.read(authRepositoryProvider);
-    final result = await AsyncValue.guard(() async {
-      await repo.register(request);
-      return repo.login(
-        LoginRequest(email: request.email, password: request.password),
-      );
-    });
+    final result = await AsyncValue.guard(() => repo.register(request));
     if (!ref.mounted) return false;
 
     switch (result) {

@@ -2,6 +2,7 @@ import '../core/exceptions/app_exception.dart';
 import '../core/security/password_hasher.dart';
 import '../core/security/token_service.dart';
 import '../dtos/auth/login_dto.dart';
+import '../dtos/auth/register_dto.dart';
 import '../entities/role.dart';
 import '../entities/user.dart';
 import '../repositories/user_repository.dart';
@@ -31,6 +32,22 @@ class AuthService {
       throw _invalid;
     }
     return (user: credentials.user, token: _tokens.issue(credentials.user));
+  }
+
+  /// Register a new user (admin only). Throws 409 if the email is already taken
+  Future<({User user, IssuedToken token})> registerAdmin(
+    RegisterDto dto,
+  ) async {
+    final existing = await _repository.findByEmail(dto.email);
+    if (existing != null) {
+      throw ConflictException('Email ${dto.email} is already taken');
+    }
+    final user = await _repository.createAdminOnly(
+      name: dto.name,
+      email: dto.email,
+      passwordHash: _hasher.hash(dto.password),
+    );
+    return (user: user, token: _tokens.issue(user));
   }
 
   /// The user behind a verified token (401 if they were deleted since).

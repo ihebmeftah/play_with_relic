@@ -139,38 +139,30 @@ void main() {
       expect(noToken, 401);
     });
 
-    test('register: admin → 201, user → 403, anonymous → 401', () async {
+    test('register: public, creates an admin and returns a token', () async {
       final payload = {
         'name': 'Grace',
         'email': 'grace@test.io',
         'password': 'grace-pass-1',
-        'role': 'admin',
       };
       var (status, body, _) = await send(
         'POST',
         '/api/v1/auth/register',
         json: payload,
-        token: adminToken,
       );
-      expect(status, 201);
-      expect(body!['data']['role'], 'admin');
+      expect(status, 200);
+      final data = body!['data'] as Map<String, dynamic>;
+      expect(data['accessToken'], isNotEmpty);
+      expect(data['tokenType'], 'Bearer');
+      expect(data['user']['role'], 'admin');
       expect(await login('grace@test.io', 'grace-pass-1'), isNotEmpty);
 
-      final (_, userToken) = await createUser('ada@test.io');
       (status, _, _) = await send(
         'POST',
         '/api/v1/auth/register',
-        json: {...payload, 'email': 'x@test.io'},
-        token: userToken,
+        json: payload,
       );
-      expect(status, 403);
-
-      (status, _, _) = await send(
-        'POST',
-        '/api/v1/auth/register',
-        json: {...payload, 'email': 'y@test.io'},
-      );
-      expect(status, 401);
+      expect(status, 409);
     });
   });
 

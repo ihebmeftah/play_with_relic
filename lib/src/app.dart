@@ -38,7 +38,7 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     tokens: tokens,
     healthController: HealthController(pingDatabase: database.ping),
     docsController: DocsController(),
-    authController: AuthController(authService, userService),
+    authController: AuthController(authService),
     userController: UserController(userService),
   );
 

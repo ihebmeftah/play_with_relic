@@ -1,6 +1,7 @@
 import '../../../core/network/api_exception.dart';
 import '../../../core/storage/token_storage.dart';
 import '../models/auth_requests.dart';
+import '../models/auth_token.dart';
 import '../models/user.dart';
 import 'auth_api.dart';
 
@@ -15,8 +16,14 @@ class AuthRepository {
   final DateTime Function() _now;
 
   /// Logs in and persists the tokens.
-  Future<User> login(LoginRequest request) => _guard(() async {
-    final token = (await _api.login(request)).data;
+  Future<User> login(LoginRequest request) =>
+      _guard(() async => _persist((await _api.login(request)).data));
+
+  /// Creates an account and signs in with the returned token.
+  Future<User> register(RegisterRequest request) =>
+      _guard(() async => _persist((await _api.register(request)).data));
+
+  Future<User> _persist(AuthToken token) async {
     await _tokens.save(
       StoredTokens(
         accessToken: token.accessToken,
@@ -25,11 +32,7 @@ class AuthRepository {
       ),
     );
     return token.user;
-  });
-
-  /// Creates an account. Does not sign in.
-  Future<User> register(RegisterRequest request) =>
-      _guard(() async => (await _api.register(request)).data);
+  }
 
   Future<User> me() => _guard(() async => (await _api.me()).data);
 

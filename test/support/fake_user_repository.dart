@@ -50,6 +50,20 @@ class FakeUserRepository implements UserRepository {
   }
 
   @override
+  Future<User> createAdminOnly({
+    required String name,
+    required String email,
+    required String passwordHash,
+  }) async {
+    return await create(
+      name: name,
+      email: email,
+      passwordHash: passwordHash,
+      role: Role.admin,
+    );
+  }
+
+  @override
   Future<User> update(User user, {String? passwordHash}) async {
     if (passwordHash != null) _hashes[user.id] = passwordHash;
     return _rows[user.id] = user;

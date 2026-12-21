@@ -18,7 +18,7 @@ class AuthRoutes implements RouterInjectable {
   void injectIn(RelicRouter router) {
     router.group('/auth')
       ..post('/login', _controller.login)
-      ..post('/register', authenticated(adminOnly(_controller.register)))
+      ..post('/register', _controller.register)
       ..get('/me', authenticated(_controller.me));
   }
 }

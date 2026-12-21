@@ -154,20 +154,20 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'tags': ['Auth'],
         'operationId': 'register',
         'summary': 'Register an account',
-        'description': 'Same as `POST /api/v1/users`. $_adminOnly',
-        'security': _bearer,
+        'description':
+            'Public. Creates an **admin** account and returns a bearer '
+            'token for it, like `POST /api/v1/auth/login`.',
+        'security': <Object>[],
         'requestBody': {
           'required': true,
-          'content': _jsonContent(_ref('schemas/CreateUserRequest')),
+          'content': _jsonContent(_ref('schemas/RegisterRequest')),
         },
         'responses': {
-          '201': {
-            'description': 'The created user.',
-            'content': _jsonContent(_dataEnvelope(_ref('schemas/User'))),
+          '200': {
+            'description': 'Registered and logged in.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/AuthToken'))),
           },
           '400': _errorResponse('BadRequest'),
-          '401': _errorResponse('Unauthorized'),
-          '403': _errorResponse('Forbidden'),
           '409': _errorResponse('Conflict'),
           '422': _errorResponse('ValidationFailed'),
         },
@@ -342,6 +342,27 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'minLength': 1,
             'maxLength': 72,
           },
+        },
+      },
+      'RegisterRequest': {
+        'type': 'object',
+        'required': ['name', 'email', 'password'],
+        'description': 'Unknown keys (including `role`) are ignored.',
+        'properties': {
+          'name': {
+            'type': 'string',
+            'maxLength': 100,
+            'description': 'Not blank; surrounding whitespace is trimmed.',
+            'example': 'Ada',
+          },
+          'email': {
+            'type': 'string',
+            'format': 'email',
+            'maxLength': 254,
+            'description': 'Stored in lowercase; must be unique.',
+            'example': 'ada@x.io',
+          },
+          'password': _password,
         },
       },
       'AuthToken': {
