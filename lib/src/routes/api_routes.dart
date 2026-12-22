@@ -3,6 +3,7 @@ import 'package:relic/relic.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/session_controller.dart';
+import '../controllers/dashboard_controller.dart';
 import '../controllers/department_controller.dart';
 import '../controllers/inbox_controller.dart';
 import '../controllers/project_controller.dart';
@@ -21,6 +22,7 @@ import '../entities/permission.dart';
 import '../realtime/realtime_hub.dart';
 import 'auth_routes.dart';
 import 'avatar_routes.dart';
+import 'dashboard_routes.dart';
 import 'department_routes.dart';
 import 'project_routes.dart';
 import 'task_routes.dart';
@@ -45,6 +47,7 @@ RelicRouter buildRouter({
   required DepartmentController departmentController,
   required ProjectController projectController,
   required TaskController taskController,
+  required DashboardController dashboardController,
   required InboxController inboxController,
   required RealtimeHub realtimeHub,
 }) {
@@ -153,6 +156,8 @@ RelicRouter buildRouter({
         ],
       ),
     )
+    // Any signed-in account: an overview of what they can see.
+    ..inject(DashboardRoutes(dashboardController, authenticated: authenticated))
     // Any signed-in account: direct messages inside the workspace, plus
     // the realtime socket (authenticated by its first frame).
     ..inject(

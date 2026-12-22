@@ -7,8 +7,9 @@ import '../models/task_requests.dart';
 
 part 'tasks_api.g.dart';
 
-/// `/api/v1/tasks`: **admin-only**, scoped to the caller's tasks (another
-/// admin's → 404).
+/// `/api/v1/tasks`: scoped to the caller's workspace (another admin's →
+/// 404); writes need `tasks.*`, a member without `tasks.viewAll` gets only
+/// their assigned tasks.
 @RestApi()
 abstract class TasksApi {
   factory TasksApi(Dio dio, {String? baseUrl}) = _TasksApi;

@@ -29,6 +29,10 @@ abstract interface class ProjectRepository {
   });
   Future<Project?> findById(int id);
 
+  /// Every project of [adminId] (oldest first); with [visibleTo], only
+  /// the ones that user sees ([idsVisibleTo]).
+  Future<List<Project>> findAllByAdmin(int adminId, {int? visibleTo});
+
   /// Ids of [adminId]'s projects that user [userId] leads or has a task
   /// assigned in.
   Future<Set<int>> idsVisibleTo(int adminId, int userId);
@@ -121,6 +125,18 @@ class OrmProjectRepository implements ProjectRepository {
       parameters: [adminId, '%$escaped%'],
     );
     return [for (final row in result.rows) (row[0] as num).toInt()];
+  }
+
+  @override
+  Future<List<Project>> findAllByAdmin(int adminId, {int? visibleTo}) async {
+    final rows = await _db.projects
+        .where(adminId: eq(adminId))
+        .orderBy(id: asc)
+        .all();
+    final all = rows.map((r) => r.toEntity());
+    if (visibleTo == null) return all.toList();
+    final visible = await idsVisibleTo(adminId, visibleTo);
+    return all.where((p) => visible.contains(p.id)).toList();
   }
 
   @override

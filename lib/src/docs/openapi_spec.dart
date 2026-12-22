@@ -10,6 +10,7 @@ part 'openapi_projects.dart';
 part 'openapi_tasks.dart';
 part 'openapi_inbox.dart';
 part 'openapi_settings.dart';
+part 'openapi_dashboard.dart';
 
 const _json = 'application/json';
 
@@ -173,6 +174,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       'description':
           'CRUD on the calling admin\'s tasks, with or without a project. '
           'Status = board column.',
+    },
+    {
+      'name': 'Dashboard',
+      'description': 'Overview of the caller\'s workspace (admins and users).',
     },
     {
       'name': 'Settings',
@@ -556,6 +561,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     ..._taskPaths,
     ..._inboxPaths,
     ..._settingsPaths,
+    ..._dashboardPaths,
   },
   'components': {
     'securitySchemes': {
@@ -571,6 +577,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       ..._taskSchemas,
       ..._inboxSchemas,
       ..._settingsSchemas,
+      ..._dashboardSchemas,
       'Permission': {
         'type': 'string',
         'description':

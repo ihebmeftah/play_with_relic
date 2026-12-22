@@ -100,7 +100,7 @@ final class AccessProvider
   }
 }
 
-String _$accessHash() => r'6cfa2ec34ea2ad52aaddbf35c0f1e133dac6ec32';
+String _$accessHash() => r'36cc3fa96ab6f3a9831b9e0d1a35dbff9e8b8a27';
 
 /// The signed-in user: `AsyncData(null)` = signed out,
 /// `AsyncData(user)` = signed in, `AsyncLoading` = restoring on startup,

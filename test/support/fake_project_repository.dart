@@ -20,6 +20,17 @@ class FakeProjectRepository implements ProjectRepository {
   };
 
   @override
+  Future<List<Project>> findAllByAdmin(int adminId, {int? visibleTo}) async {
+    final visible = visibleTo == null
+        ? null
+        : await idsVisibleTo(adminId, visibleTo);
+    return [
+      for (final p in _rows.values)
+        if (p.adminId == adminId && (visible?.contains(p.id) ?? true)) p,
+    ]..sort((a, b) => a.id.compareTo(b.id));
+  }
+
+  @override
   Future<Page<Project>> findPageByAdmin(
     int adminId,
     PageRequest request,

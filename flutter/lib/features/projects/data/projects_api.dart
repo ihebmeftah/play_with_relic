@@ -8,8 +8,9 @@ import '../models/project_requests.dart';
 
 part 'projects_api.g.dart';
 
-/// `/api/v1/projects`: **admin-only**, scoped to the caller's projects
-/// (another admin's → 404).
+/// `/api/v1/projects`: scoped to the caller's workspace (another admin's →
+/// 404); writes need `projects.*`, a member without `projects.viewAll` gets
+/// only the projects they lead or work on.
 @RestApi()
 abstract class ProjectsApi {
   factory ProjectsApi(Dio dio, {String? baseUrl}) = _ProjectsApi;

@@ -9,6 +9,7 @@ import 'controllers/inbox_controller.dart';
 import 'controllers/profile_controller.dart';
 import 'controllers/session_controller.dart';
 import 'controllers/project_controller.dart';
+import 'controllers/dashboard_controller.dart';
 import 'controllers/task_controller.dart';
 import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
@@ -44,6 +45,7 @@ import 'services/presence_service.dart';
 import 'services/profile_service.dart';
 import 'services/project_service.dart';
 import 'services/session_service.dart';
+import 'services/dashboard_service.dart';
 import 'services/task_service.dart';
 import 'services/user_service.dart';
 import 'services/workspace.dart';
@@ -68,6 +70,7 @@ RelicApp buildApp(
   final users = OrmUserRepository(database);
   final departments = OrmDepartmentRepository(database);
   final projects = OrmProjectRepository(database);
+  final tasks = OrmTaskRepository(database);
   final hasher = BcryptPasswordHasher(cost: config.auth.bcryptCost);
   final tokens = JwtTokenService(
     secret: config.auth.jwtSecret,
@@ -139,8 +142,9 @@ RelicApp buildApp(
     projectController: ProjectController(
       ProjectService(projects, departments, users),
     ),
-    taskController: TaskController(
-      TaskService(OrmTaskRepository(database), projects, users),
+    taskController: TaskController(TaskService(tasks, projects, users)),
+    dashboardController: DashboardController(
+      DashboardService(tasks, projects, users, realtimeHub),
     ),
     inboxController: InboxController(
       InboxService(

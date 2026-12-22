@@ -184,7 +184,7 @@ final class InboxEnabledProvider extends $FunctionalProvider<bool, bool, bool>
   }
 }
 
-String _$inboxEnabledHash() => r'c279b1d2a99e1ff4b22ffdfe72ca1283b2d81672';
+String _$inboxEnabledHash() => r'6ceb0db053292ce578b7eecee1f0dd5949b59c83';
 
 /// Keeps the realtime socket open while someone is signed in (and closes
 /// it on sign-out or account switch). State = connection status.

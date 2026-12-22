@@ -42,7 +42,7 @@ void main() {
 
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.textContaining('Ada'), findsWidgets);
-    expect(find.text('Your board is clear'), findsOneWidget);
+    expect(find.text('Nothing urgent'), findsOneWidget);
   });
 
   testWidgets('login validates locally before calling the API', (tester) async {

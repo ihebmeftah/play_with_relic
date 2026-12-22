@@ -15,6 +15,8 @@ import '../../features/auth/data/auth_api.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/health/data/health_api.dart';
 import '../../features/health/data/health_repository.dart';
+import '../../features/home/data/dashboard_api.dart';
+import '../../features/home/data/dashboard_repository.dart';
 import '../../features/inbox/data/inbox_api.dart';
 import '../../features/inbox/data/inbox_repository.dart';
 import '../../features/inbox/data/inbox_socket.dart';
@@ -93,6 +95,7 @@ Future<void> configureDependencies({AppEnv? env}) async {
     ..registerLazySingleton<TasksApi>(() => TasksApi(getIt<Dio>()))
     ..registerLazySingleton<InboxApi>(() => InboxApi(getIt<Dio>()))
     ..registerLazySingleton<SettingsApi>(() => SettingsApi(getIt<Dio>()))
+    ..registerLazySingleton<DashboardApi>(() => DashboardApi(getIt<Dio>()))
     // Repositories
     ..registerLazySingleton<HealthRepository>(
       () => HealthRepository(getIt<HealthApi>()),
@@ -111,6 +114,9 @@ Future<void> configureDependencies({AppEnv? env}) async {
     )
     ..registerLazySingleton<SettingsRepository>(
       () => SettingsRepository(getIt<SettingsApi>()),
+    )
+    ..registerLazySingleton<DashboardRepository>(
+      () => DashboardRepository(getIt<DashboardApi>()),
     )
     ..registerLazySingleton<ImageFilePicker>(FilePickerImagePicker.new)
     // Realtime

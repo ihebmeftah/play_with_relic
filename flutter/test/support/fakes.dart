@@ -15,6 +15,9 @@ import 'package:taskflow/features/auth/models/user.dart';
 import 'package:taskflow/features/health/data/health_api.dart';
 import 'package:taskflow/features/health/data/health_repository.dart';
 import 'package:taskflow/features/health/models/health_status.dart';
+import 'package:taskflow/features/home/data/dashboard_api.dart';
+import 'package:taskflow/features/home/data/dashboard_repository.dart';
+import 'package:taskflow/features/home/models/dashboard.dart';
 import 'package:taskflow/features/inbox/data/inbox_api.dart';
 import 'package:taskflow/features/inbox/data/inbox_repository.dart';
 import 'package:taskflow/features/inbox/data/inbox_socket.dart';
@@ -1091,4 +1094,64 @@ class FakeImagePicker implements ImageFilePicker {
     calls++;
     return next;
   }
+}
+
+// ------------------------------------------------------------- dashboard
+
+/// A dashboard with [focus] / [projects]; counters default to zero.
+Dashboard dashboard({
+  List<Task> focus = const [],
+  List<DashboardProject> projects = const [],
+  Map<String, int> byStatus = const {},
+  int overdue = 0,
+  int dueToday = 0,
+  int completedThisWeek = 0,
+  bool allTasks = true,
+  DashboardTeam? team,
+}) => Dashboard(
+  scope: {'tasks': allTasks ? 'all' : 'assigned', 'projects': 'all'},
+  tasks: DashboardTaskStats(
+    total: byStatus.values.fold(0, (a, b) => a + b),
+    byStatus: byStatus,
+    overdue: overdue,
+    dueToday: dueToday,
+    dueThisWeek: 0,
+    completedThisWeek: completedThisWeek,
+  ),
+  projects: DashboardProjectStats(total: projects.length, byStatus: const {}),
+  focus: focus,
+  activeProjects: projects,
+  team: team,
+);
+
+/// [DashboardRepository] for widget tests: returns [value] (or throws
+/// [error]) and counts the loads.
+class FakeDashboardRepository extends DashboardRepository {
+  FakeDashboardRepository({Dashboard? value})
+    : value = value ?? dashboard(),
+      super(_UnusedDashboardApi());
+
+  Dashboard value;
+  Object? error;
+  var loads = 0;
+
+  @override
+  Future<Dashboard> load({DateTime? now}) async {
+    loads++;
+    if (error case final e?) throw e;
+    return value;
+  }
+}
+
+class _UnusedDashboardApi implements DashboardApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+/// Scriptable [DashboardApi] for the repository unit test.
+class FakeDashboardApi implements DashboardApi {
+  Future<ApiResponse<Dashboard>> Function(String? today)? onGet;
+
+  @override
+  Future<ApiResponse<Dashboard>> get({String? today}) => onGet!(today);
 }
