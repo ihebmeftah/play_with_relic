@@ -19,6 +19,8 @@ class AppConfig {
     this.geoIpLookup = true,
     this.database = const DatabaseConfig(),
     this.auth = const AuthConfig(),
+    this.redis = const RedisConfig(),
+    this.rateLimit = true,
   });
 
   /// Loads config from [envFile] (default `.env`) merged with the process
@@ -37,6 +39,7 @@ class AppConfig {
     const d = AppConfig();
     const db = DatabaseConfig();
     const a = AuthConfig();
+    const r = RedisConfig();
     return AppConfig(
       host: env('HOST') ?? d.host,
       port: _parseInt('PORT', env('PORT')) ?? d.port,
@@ -80,6 +83,12 @@ class AppConfig {
         adminPassword: _nonEmpty(env('ADMIN_PASSWORD')),
         adminName: _nonEmpty(env('ADMIN_NAME')) ?? a.adminName,
       ),
+      redis: RedisConfig(
+        url: RedisConfig.parseUrl(_nonEmpty(env('REDIS_URL'))),
+        keyPrefix: _nonEmpty(env('REDIS_PREFIX')) ?? r.keyPrefix,
+        testDb: _parseInt('REDIS_TEST_DB', env('REDIS_TEST_DB')) ?? r.testDb,
+      ),
+      rateLimit: _parseBool('RATE_LIMIT', env('RATE_LIMIT')) ?? d.rateLimit,
     );
   }
 
@@ -101,6 +110,13 @@ class AppConfig {
   final bool geoIpLookup;
   final DatabaseConfig database;
   final AuthConfig auth;
+
+  /// Redis (cache, rate limits, realtime between servers). Without a URL
+  /// everything stays in this process's memory.
+  final RedisConfig redis;
+
+  /// Limit sign-in attempts (per IP, and failed logins per email).
+  final bool rateLimit;
 
   static String? _nonEmpty(String? v) => (v == null || v.isEmpty) ? null : v;
 
@@ -195,4 +211,93 @@ class AuthConfig {
   final String? adminEmail;
   final String? adminPassword;
   final String adminName;
+}
+
+/// Redis settings (`REDIS_*` env vars). [url] `null` = no Redis: caches,
+/// rate limits and realtime fan-out stay in memory (one server only).
+class RedisConfig {
+  const RedisConfig({this.url, this.keyPrefix = 'pwr', this.testDb = 15});
+
+  /// `redis://[[user]:password@]host[:port][/db]`, parsed.
+  final RedisUrl? url;
+
+  /// Prepended to every key and channel (`pwr:`), so several apps can
+  /// share one Redis.
+  final String keyPrefix;
+
+  /// Database index used by integration tests (flushed by them).
+  final int testDb;
+
+  bool get enabled => url != null;
+
+  /// Same server, pointed at [testDb].
+  RedisConfig forTests() => RedisConfig(
+    url: url?.withDb(testDb),
+    keyPrefix: keyPrefix,
+    testDb: testDb,
+  );
+
+  static RedisUrl? parseUrl(String? value) {
+    if (value == null) return null;
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        (uri.scheme != 'redis' && uri.scheme != 'rediss') ||
+        uri.host.isEmpty) {
+      throw FormatException(
+        'REDIS_URL must look like redis://host:6379/0, got "$value"',
+      );
+    }
+    final (user, password) = switch (uri.userInfo.split(':')) {
+      [''] => (null, null),
+      [final p] => (null, Uri.decodeComponent(p)),
+      [final u, ...final rest] => (
+        u.isEmpty ? null : Uri.decodeComponent(u),
+        Uri.decodeComponent(rest.join(':')),
+      ),
+      _ => (null, null),
+    };
+    final path = uri.path.replaceAll('/', '');
+    return RedisUrl(
+      host: uri.host,
+      port: uri.hasPort ? uri.port : 6379,
+      db: path.isEmpty
+          ? 0
+          : int.tryParse(path) ??
+                (throw FormatException('REDIS_URL database must be a number')),
+      username: user,
+      password: password,
+      secure: uri.scheme == 'rediss',
+    );
+  }
+}
+
+/// A parsed `REDIS_URL`.
+class RedisUrl {
+  const RedisUrl({
+    required this.host,
+    this.port = 6379,
+    this.db = 0,
+    this.username,
+    this.password,
+    this.secure = false,
+  });
+
+  final String host;
+  final int port;
+  final int db;
+  final String? username;
+  final String? password;
+  final bool secure;
+
+  RedisUrl withDb(int db) => RedisUrl(
+    host: host,
+    port: port,
+    db: db,
+    username: username,
+    password: password,
+    secure: secure,
+  );
+
+  @override
+  String toString() => '${secure ? 'rediss' : 'redis'}://$host:$port/$db';
 }

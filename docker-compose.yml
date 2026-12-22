@@ -1,5 +1,5 @@
 # Local infrastructure. Values come from .env (see .env.example).
-#   make db-up     start postgres + pgadmin
+#   make db-up     start postgres + redis + pgadmin
 #   make db-down   stop (data kept in volumes)
 #   make db-reset  stop and DELETE all data
 name: play_with_relic
@@ -25,6 +25,21 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Append-only file: rate-limit counters and caches survive a restart.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   pgadmin:
     image: dpage/pgadmin4:9
     restart: unless-stopped
@@ -45,4 +60,5 @@ services:
 
 volumes:
   postgres_data:
+  redis_data:
   pgadmin_data:

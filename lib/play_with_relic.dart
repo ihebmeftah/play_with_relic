@@ -6,3 +6,5 @@ export 'src/config/app_config.dart';
 export 'src/database/connection.dart'
     show AppDatabase, AppDatabasePing, migrateDatabase, openDatabase;
 export 'src/docs/openapi_spec.dart' show buildOpenApiSpec;
+export 'src/core/redis/infrastructure.dart' show Infrastructure;
+export 'src/core/redis/redis_connection.dart' show RedisConnection;

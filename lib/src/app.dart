@@ -14,7 +14,10 @@ import 'controllers/task_controller.dart';
 import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
 import 'controllers/user_controller.dart';
+import 'core/cache/rate_limiter.dart';
+import 'core/geo/cached_geo_locator.dart';
 import 'core/geo/ip_api_geo_locator.dart';
+import 'core/redis/infrastructure.dart';
 import 'core/security/password_hasher.dart';
 import 'core/security/refresh_token_codec.dart';
 import 'core/security/token_service.dart';
@@ -27,6 +30,9 @@ import 'middleware/request_id.dart';
 import 'middleware/request_logger.dart';
 import 'core/exceptions/app_exception.dart';
 import 'repositories/admin_repository.dart';
+import 'repositories/cached/cached_account_repositories.dart';
+import 'repositories/cached/cached_session_repository.dart';
+import 'repositories/cached/versioned_work_repositories.dart';
 import 'repositories/department_repository.dart';
 import 'repositories/message_repository.dart';
 import 'repositories/project_repository.dart';
@@ -60,28 +66,47 @@ import 'services/workspace.dart';
 /// [geoLocator] and [avatarStorage] default to ip-api.com (when
 /// `GEOIP_LOOKUP` is on) and files under `UPLOADS_DIR/avatars`; tests pass
 /// their own.
+///
+/// [infra] is the shared store + message bus (Redis, see
+/// [Infrastructure.connect]); default: in memory. It holds the auth
+/// cache, rate-limit counters, dashboard cache, GeoIP cache and the
+/// realtime fan-out between servers. Close it after the app.
 RelicApp buildApp(
   AppConfig config, {
   required AppDatabase database,
   GeoLocator? geoLocator,
   AvatarStorage? avatarStorage,
+  Infrastructure? infra,
 }) {
-  final admins = OrmAdminRepository(database);
-  final users = OrmUserRepository(database);
+  final shared = infra ?? Infrastructure.inMemory();
+  final store = shared.store;
+  // Repositories. The cached ones drop their entries (and bump dashboard
+  // versions) on every write; only the auth check reads accounts from the
+  // cache (`withCachedReads`).
+  final admins = CachedAdminRepository(OrmAdminRepository(database), store);
+  final users = CachedUserRepository(OrmUserRepository(database), store);
   final departments = OrmDepartmentRepository(database);
-  final projects = OrmProjectRepository(database);
-  final tasks = OrmTaskRepository(database);
+  final projects = VersionedProjectRepository(
+    OrmProjectRepository(database),
+    store,
+  );
+  final tasks = VersionedTaskRepository(OrmTaskRepository(database), store);
+  final limiter = config.rateLimit ? RateLimiter(store) : null;
   final hasher = BcryptPasswordHasher(cost: config.auth.bcryptCost);
   final tokens = JwtTokenService(
     secret: config.auth.jwtSecret,
     ttl: config.auth.tokenTtl,
   );
   final refreshTokens = OrmRefreshTokenRepository(database);
-  final sessions = OrmSessionRepository(database);
+  final sessions = CachedSessionRepository(
+    OrmSessionRepository(database),
+    store,
+  );
   // Realtime: the hub is the publisher + presence registry of the
   // services; PresenceService decides who may connect and records
   // `lastSeenAt`.
-  final realtimeHub = RealtimeHub(tokens);
+  final realtimeHub = RealtimeHub(tokens, bus: shared.bus);
+  shared.onClose(realtimeHub.close);
   realtimeHub.presence = PresenceService(
     Workspace(admins, users),
     users,
@@ -98,8 +123,8 @@ RelicApp buildApp(
     presence: realtimeHub,
   );
   final authService = AuthService(
-    admins,
-    users,
+    admins.withCachedReads(),
+    users.withCachedReads(),
     hasher,
     tokens,
     refreshTokens: refreshTokens,
@@ -108,8 +133,11 @@ RelicApp buildApp(
     refreshTtl: config.auth.refreshTtl,
     geo:
         geoLocator ??
-        (config.geoIpLookup ? IpApiGeoLocator() : const LocalOnlyGeoLocator()),
+        (config.geoIpLookup
+            ? CachedGeoLocator(IpApiGeoLocator(), store)
+            : const LocalOnlyGeoLocator()),
     publisher: realtimeHub,
+    limiter: limiter,
   );
   // Sockets of a deactivated account or an ended session are closed too.
   realtimeHub.ensureActive = authService.ensureActive;
@@ -145,6 +173,7 @@ RelicApp buildApp(
     taskController: TaskController(TaskService(tasks, projects, users)),
     dashboardController: DashboardController(
       DashboardService(tasks, projects, users, realtimeHub),
+      cache: store,
     ),
     inboxController: InboxController(
       InboxService(
@@ -156,6 +185,8 @@ RelicApp buildApp(
       ),
     ),
     realtimeHub: realtimeHub,
+    limiter: limiter,
+    trustProxy: config.trustProxy,
   );
 
   // Order: first `use` registered on the same path is outermost.

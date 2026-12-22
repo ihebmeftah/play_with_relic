@@ -1,3 +1,4 @@
+import '../core/cache/rate_limiter.dart';
 import '../core/exceptions/app_exception.dart';
 import '../core/security/password_hasher.dart';
 import '../core/security/refresh_token_codec.dart';
@@ -48,8 +49,13 @@ class AuthService {
     required this._refreshTtl,
     this._geo = const LocalOnlyGeoLocator(),
     this._publisher = const NoopRealtimePublisher(),
+    this._limiter,
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now;
+
+  /// Failed logins allowed per email before it is locked (429) for the
+  /// rest of the window. Counted only with a [RateLimiter].
+  static const failedLogins = (limit: 5, window: Duration(minutes: 15));
 
   final AdminRepository _admins;
   final UserRepository _users;
@@ -57,6 +63,7 @@ class AuthService {
   final TokenService _tokens;
   final RefreshTokenRepository _refreshTokens;
   final SessionRepository _sessions;
+  final RateLimiter? _limiter;
   final RefreshTokenCodec _refreshCodec;
   final Duration _refreshTtl;
   final GeoLocator _geo;
@@ -86,6 +93,21 @@ class AuthService {
   /// Logs in an admin or a user (emails are unique across both tables).
   /// Returns the account and a signed access token, or throws 401.
   Future<SignedIn> login(LoginDto dto, {ClientInfo? client}) async {
+    final bucket = 'login:email:${dto.email}';
+    // Locked after too many failures, even with the right password, so
+    // guessing can't continue in the background.
+    await _limiter?.check(bucket, failedLogins);
+    try {
+      final signedIn = await _login(dto, client);
+      await _limiter?.reset(bucket);
+      return signedIn;
+    } on UnauthorizedException {
+      await _limiter?.hit(bucket, failedLogins);
+      rethrow;
+    }
+  }
+
+  Future<SignedIn> _login(LoginDto dto, ClientInfo? client) async {
     final ({Account account, String passwordHash})? credentials =
         switch (await _admins.findCredentialsByEmail(dto.email)) {
           final a? => (

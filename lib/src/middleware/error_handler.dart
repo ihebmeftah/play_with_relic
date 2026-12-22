@@ -7,7 +7,7 @@ import '../core/http/json_response.dart';
 
 /// Converts thrown exceptions into JSON error responses.
 ///
-/// - [AppException]   → its status code
+/// - [AppException]   → its status code (429 adds `Retry-After`)
 /// - [FormatException] (e.g. a typed path param like `/users/abc`) → 400
 /// - [FormException] (multipart/form parsing) → its status (400/413/415)
 /// - [MaxBodySizeExceeded] → 413
@@ -17,6 +17,15 @@ Middleware errorHandler() {
     return (Request req) async {
       try {
         return await next(req);
+      } on TooManyRequestsException catch (e) {
+        return JsonResponse.error(
+          e.statusCode,
+          e.message,
+          details: e.details,
+          headers: Headers.build(
+            (h) => h['retry-after'] = ['${e.retryAfterSeconds}'],
+          ),
+        );
       } on AppException catch (e) {
         return JsonResponse.error(e.statusCode, e.message, details: e.details);
       } on FormException catch (e) {

@@ -11,11 +11,13 @@ import '../controllers/task_controller.dart';
 import '../controllers/docs_controller.dart';
 import '../controllers/health_controller.dart';
 import '../controllers/user_controller.dart';
+import '../core/cache/rate_limiter.dart';
 import '../core/http/json_response.dart';
 import '../core/security/token_service.dart';
 import '../entities/account.dart';
 import '../entities/role.dart';
 import '../middleware/authenticate.dart';
+import '../middleware/rate_limit.dart';
 import '../middleware/require_permission.dart';
 import '../middleware/require_role.dart';
 import '../entities/permission.dart';
@@ -50,6 +52,8 @@ RelicRouter buildRouter({
   required DashboardController dashboardController,
   required InboxController inboxController,
   required RealtimeHub realtimeHub,
+  RateLimiter? limiter,
+  bool trustProxy = false,
 }) {
   // Reusable access rules.
   // 401 without a valid token, or for an account deleted/deactivated since.
@@ -94,6 +98,14 @@ RelicRouter buildRouter({
         sessionController,
         authenticated: authenticated,
         adminOnly: adminOnly,
+        limit: limiter == null
+            ? null
+            : (name, rule) => rateLimit(
+                limiter,
+                name: name,
+                rule: rule,
+                trustProxy: trustProxy,
+              ),
       ),
     )
     // Public: profile photos (random, unguessable names).

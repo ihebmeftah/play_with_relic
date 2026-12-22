@@ -52,3 +52,19 @@ class NotFoundException extends AppException {
 class ConflictException extends AppException {
   const ConflictException(String message) : super(409, message);
 }
+
+/// 429: too many attempts. Clients should wait [retryAfter] (sent as the
+/// `Retry-After` header and in `details.retryAfter`, in seconds).
+class TooManyRequestsException extends AppException {
+  TooManyRequestsException(
+    this.retryAfter, [
+    String message = 'Too many attempts, try again later',
+  ]) : super(429, message, details: {'retryAfter': _seconds(retryAfter)});
+
+  final Duration retryAfter;
+
+  int get retryAfterSeconds => _seconds(retryAfter);
+
+  static int _seconds(Duration d) =>
+      d.inMilliseconds <= 0 ? 1 : (d.inMilliseconds / 1000).ceil();
+}

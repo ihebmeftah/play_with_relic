@@ -220,7 +220,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'summary': 'Log in',
         'description':
             'Public. Works for admins and users (emails are unique across '
-            'both). Returns a bearer token for the other routes.',
+            'both). Returns a bearer token for the other routes. Rate '
+            'limited: 20 attempts per IP per 15 min, and an email is locked '
+            'for 15 min after 5 failed logins (429, even with the right '
+            'password).',
         'security': <Object>[],
         'requestBody': {
           'required': true,
@@ -232,6 +235,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'content': _jsonContent(_dataEnvelope(_ref('schemas/AuthToken'))),
           },
           '400': _errorResponse('BadRequest'),
+          '429': _tooManyRequests,
           '401': _error(
             401,
             'Wrong email or password.',
@@ -303,6 +307,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'content': _jsonContent(_dataEnvelope(_ref('schemas/AuthToken'))),
           },
           '400': _errorResponse('BadRequest'),
+          '429': _tooManyRequests,
           '409': _errorResponse('Conflict'),
           '422': _errorResponse('ValidationFailed'),
         },
@@ -330,6 +335,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'content': _jsonContent(_dataEnvelope(_ref('schemas/AuthToken'))),
           },
           '400': _errorResponse('BadRequest'),
+          '429': _tooManyRequests,
           '401': _error(
             401,
             'Unknown, already used, revoked or expired refresh token, or '
@@ -1051,6 +1057,31 @@ Map<String, Object?> _error(int status, String description, String message) => {
       'schema': _ref('schemas/Error'),
       'example': {
         'error': {'status': status, 'message': message},
+      },
+    },
+  },
+};
+
+/// 429 of the rate-limited sign-in routes.
+final _tooManyRequests = <String, Object?>{
+  'description':
+      'Too many attempts (per IP: login 20 / 15 min, register 10 / hour, '
+      'refresh 60 / min). Wait `Retry-After` seconds.',
+  'headers': {
+    'Retry-After': {
+      'description': 'Seconds until the limit resets.',
+      'schema': {'type': 'integer'},
+    },
+  },
+  'content': {
+    _json: {
+      'schema': _ref('schemas/Error'),
+      'example': {
+        'error': {
+          'status': 429,
+          'message': 'Too many attempts, try again later',
+          'details': {'retryAfter': 840},
+        },
       },
     },
   },

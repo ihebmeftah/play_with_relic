@@ -53,5 +53,11 @@ db-reset:
 db-logs:
 	docker compose logs -f postgres
 
+redis-cli:
+	docker compose exec redis redis-cli
+
+redis-logs:
+	docker compose logs -f redis
+
 db-psql:
 	docker compose exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

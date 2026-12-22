@@ -12,10 +12,14 @@ abstract final class JsonResponse {
 
   static Response noContent() => Response.noContent();
 
-  static Response error(int status, String message, {Object? details}) =>
-      _json(status, {
-        'error': {'status': status, 'message': message, 'details': ?details},
-      });
+  static Response error(
+    int status,
+    String message, {
+    Object? details,
+    Headers? headers,
+  }) => _json(status, {
+    'error': {'status': status, 'message': message, 'details': ?details},
+  }, headers: headers);
 
   static Response _json(int status, Object? data, {Headers? headers}) =>
       Response(
