@@ -47,7 +47,9 @@ class AccountRef {
   String toString() => key;
 }
 
-/// Someone the signed-in account can message.
+/// Someone the signed-in account can message, with their presence when
+/// the list was loaded ([online], [lastSeenAt] for users) and whether they
+/// can still be messaged ([isActive]).
 @JsonSerializable(createToJson: false)
 class Contact {
   const Contact({
@@ -55,6 +57,9 @@ class Contact {
     required this.id,
     required this.name,
     required this.email,
+    this.online = false,
+    this.lastSeenAt,
+    this.isActive = true,
   });
 
   factory Contact.fromJson(Map<String, dynamic> json) =>
@@ -65,6 +70,11 @@ class Contact {
   final int id;
   final String name;
   final String email;
+  @JsonKey(defaultValue: false)
+  final bool online;
+  final DateTime? lastSeenAt;
+  @JsonKey(defaultValue: true)
+  final bool isActive;
 
   AccountRef get ref => AccountRef(role: role, id: id);
 
@@ -192,6 +202,15 @@ sealed class InboxEvent {
         messageIds: {for (final id in data['messageIds'] as List) id as int},
         readAt: DateTime.parse(data['readAt'] as String),
       ),
+      'presence' when data is Map<String, dynamic> => PresenceUpdate(
+        account: AccountRef.fromJson(data['account'] as Map<String, dynamic>),
+        online: data['online'] as bool,
+        lastSeenAt: switch (data['lastSeenAt']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        },
+      ),
+      'deactivated' => const AccountDeactivated(),
       _ => null,
     };
   }
@@ -217,4 +236,30 @@ final class MessagesSeen extends InboxEvent {
   final AccountRef sender;
   final Set<int> messageIds;
   final DateTime readAt;
+}
+
+/// [account] came online or went offline ([lastSeenAt]: users only).
+final class PresenceUpdate extends InboxEvent {
+  const PresenceUpdate({
+    required this.account,
+    required this.online,
+    this.lastSeenAt,
+  });
+
+  final AccountRef account;
+  final bool online;
+  final DateTime? lastSeenAt;
+}
+
+/// The signed-in account was deactivated by its admin: sign out now.
+final class AccountDeactivated extends InboxEvent {
+  const AccountDeactivated();
+}
+
+/// Someone's presence: online now, or when last seen (`null` = unknown).
+class Presence {
+  const Presence({required this.online, this.lastSeenAt});
+
+  final bool online;
+  final DateTime? lastSeenAt;
 }

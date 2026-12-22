@@ -135,7 +135,8 @@ final _inboxPaths = <String, Object?>{
       'summary': 'Send a message',
       'description':
           'Also pushed over the WebSocket to the recipient and to the '
-          'sender\'s other tabs (`{"type": "message"}`). $_inboxScope',
+          'sender\'s other tabs (`{"type": "message"}`). A deactivated '
+          'contact can\'t be messaged (409). $_inboxScope',
       'security': _bearer,
       'requestBody': {
         'required': true,
@@ -159,6 +160,7 @@ final _inboxPaths = <String, Object?>{
         },
         ..._inboxResponses,
         '404': _errorResponse('NotFound'),
+        '409': _errorResponse('Conflict'),
         '422': _errorResponse('ValidationFailed'),
       },
     },
@@ -200,15 +202,22 @@ final _inboxPaths = <String, Object?>{
     'get': {
       'tags': ['Inbox'],
       'operationId': 'inboxSocket',
-      'summary': 'Realtime inbox (WebSocket)',
+      'summary': 'Realtime socket (WebSocket)',
       'description':
-          'WebSocket upgrade (any origin). Not usable from Swagger UI.\n\n'
+          'WebSocket upgrade (any origin). Not usable from Swagger UI. '
+          'An account is **online** while it has an open, authenticated '
+          'socket.\n\n'
           '1. Send `{"type": "auth", "token": "<accessToken>"}` within 10 s '
           '→ `{"type": "ready", "data": {role, id}}`. A missing, invalid or '
           'expired token closes the socket with code **4401**: refresh the '
-          'token and reconnect. The server re-checks the token every 30 s.\n'
-          '2. Server pushes `{"type": "message", "data": <Message>}` and '
-          '`{"type": "read", "data": {reader, sender, messageIds, readAt}}`.\n'
+          'token and reconnect. The server re-checks the token every 30 s. '
+          'A deactivated user is closed with **4403**: sign out, don\'t '
+          'reconnect.\n'
+          '2. Server pushes `{"type": "message", "data": <Message>}`, '
+          '`{"type": "read", "data": {reader, sender, messageIds, readAt}}`, '
+          '`{"type": "presence", "data": {account, online, lastSeenAt}}` (to '
+          'the workspace; `lastSeenAt` for users only) and '
+          '`{"type": "deactivated"}` followed by close 4403.\n'
           '3. `{"type": "ping"}` → `{"type": "pong"}`.',
       'responses': {
         '101': {'description': 'Switching protocols.'},
@@ -257,6 +266,16 @@ final _inboxSchemas = <String, Object?>{
           ...(_accountRefSchema['properties']! as Map<String, Object?>),
           'name': {'type': 'string', 'example': 'Ada Lovelace'},
           'email': {'type': 'string', 'format': 'email'},
+          'online': {'type': 'boolean', 'description': 'Connected right now.'},
+          'lastSeenAt': {
+            'type': ['string', 'null'],
+            'format': 'date-time',
+            'description': 'Users only: last time connected; `null` = never.',
+          },
+          'isActive': {
+            'type': 'boolean',
+            'description': '`false` = deactivated user: can\'t be messaged.',
+          },
         },
       },
       'lastMessage': {

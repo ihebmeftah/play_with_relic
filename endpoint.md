@@ -9,7 +9,7 @@ Interactive docs: <http://127.0.0.1:8080/docs> (Swagger UI over `/openapi.json`)
 | GET | `/health` | none | 200 | 503 |
 | GET | `/docs` | none | 200 (HTML, Swagger UI) | — |
 | GET | `/openapi.json` | none | 200 (OpenAPI 3.1) | — |
-| POST | `/api/v1/auth/login` | none | 200 | 400, 401, 422 |
+| POST | `/api/v1/auth/login` | none | 200 | 400, 401, 403, 422 |
 | GET | `/api/v1/auth/me` | any token | 200 | 401 |
 | POST | `/api/v1/auth/register` | none | 200 | 400, 409, 422 |
 | POST | `/api/v1/auth/refresh` | none (refresh token in body) | 200 | 400, 401, 422 |
@@ -231,6 +231,8 @@ Lists the caller's users, ordered by `id` ascending, **one page at a time**.
 
 A non-integer value returns **400**; an out-of-range one **422** (`details.page` / `details.pageSize`). A page past the end returns an empty `data`.
 
+Every user object also carries its status: `isActive` (`false` = deactivated by the admin), `lastSeenAt` (last time connected to the app over the realtime socket, saved when they connect and disconnect; `null` = never) and `online` (an open socket right now).
+
 #### 200
 
 ```json
@@ -243,7 +245,10 @@ A non-integer value returns **400**; an out-of-range one **422** (`details.page`
       "adminId": 1,
       "departmentId": 2,
       "createdAt": "2026-12-06T18:43:41.951Z",
-      "updatedAt": null
+      "updatedAt": null,
+      "isActive": true,
+      "lastSeenAt": "2026-12-22T09:12:04.000Z",
+      "online": false
     }
   ],
   "meta": { "page": 1, "pageSize": 20, "total": 1, "totalPages": 1 }
@@ -317,7 +322,9 @@ curl -X POST http://127.0.0.1:8080/api/v1/users \
 
 Partial update; both methods behave the same. The owner can't be changed.
 
-**Body:** any subset of `name`, `email`, `password`, `departmentId` (same rules as create), with at least one of them. Sending `password` replaces the user's password; `"departmentId": null` removes the user from their department (an absent key leaves it unchanged).
+**Body:** any subset of `name`, `email`, `password`, `departmentId` (same rules as create) and `isActive` (boolean), with at least one of them. Sending `password` replaces the user's password; `"departmentId": null` removes the user from their department (an absent key leaves it unchanged).
+
+`"isActive": false` **deactivates** the user: their refresh tokens are revoked, their access token is rejected (401) from the next request, every open app gets `{"type": "deactivated"}` on the socket and is closed with **4403**, login answers **403**, and nobody can message them (409). `"isActive": true` lets them sign in again. Their data is kept.
 
 ```bash
 curl -X PATCH http://127.0.0.1:8080/api/v1/users/2 \
@@ -329,7 +336,7 @@ curl -X PATCH http://127.0.0.1:8080/api/v1/users/2 \
 #### Responses (update)
 
 - **200** with `{"data": <User>}`.
-- **422** for an empty body `{}` (`details.body`: `Provide at least one of: name, email, password, departmentId`).
+- **422** for an empty body `{}` (`details.body`), or a non-boolean `isActive`.
 - **404** when the user does not exist or belongs to another admin.
 - **409** when the new email is used by another admin or user.
 
@@ -492,7 +499,7 @@ Direct messages between the accounts of one **workspace**: an admin and all of t
 
 ### `GET /api/v1/inbox/conversations`
 
-`{"data": [{"contact": {role, id, name, email}, "lastMessage": <Message> | null, "unreadCount": 2}]}`: every contact, most recent conversation first, then contacts never messaged, by name.
+`{"data": [{"contact": {role, id, name, email, online, lastSeenAt, isActive}, "lastMessage": <Message> | null, "unreadCount": 2}]}`: every contact, most recent conversation first, then contacts never messaged, by name. `online` = connected right now; `lastSeenAt` is set for users only (admins: `null`); `isActive: false` = deactivated user (read-only conversation).
 
 ### `GET /api/v1/inbox/unread-count`
 
@@ -504,7 +511,7 @@ Oldest first: `{"data": [<Message>], "meta": {"hasMore": true}}`. Query: `limit`
 
 ### `POST /api/v1/inbox/conversations/:role/:contactId/messages`
 
-Body `{"body": "..."}`. **201** `{"data": <Message>}`, also pushed over the WebSocket. **422** for a blank or too long body, **404** as above.
+Body `{"body": "..."}`. **201** `{"data": <Message>}`, also pushed over the WebSocket. **422** for a blank or too long body, **404** as above, **409** when the contact is deactivated.
 
 ### `POST /api/v1/inbox/conversations/:role/:contactId/read`
 
@@ -515,9 +522,11 @@ No body. Marks every unseen message the contact sent to the caller as seen. **20
 Any origin. Browsers can't set headers on a WebSocket and a token in the URL would end up in logs, so the client authenticates with its **first frame**:
 
 1. Client → `{"type": "auth", "token": "<accessToken>"}` within 10 s; server → `{"type": "ready", "data": {"role": "admin", "id": 1}}`.
-2. A missing, invalid or expired token closes the socket with code **4401**. The server re-checks the token every 30 s, so an access token expiring mid-session also closes with 4401: refresh it and reconnect.
+2. A missing, invalid or expired token closes the socket with code **4401**. The server re-checks the token every 30 s, so an access token expiring mid-session also closes with 4401: refresh it and reconnect. A deactivated user is closed with **4403**: sign out, don't reconnect.
 3. Server → `{"type": "message", "data": <Message>}` to the recipient **and** the sender (their other tabs).
 4. Server → `{"type": "read", "data": {"reader": {role, id}, "sender": {role, id}, "messageIds": [..], "readAt": "..."}}` to both: the sender's "seen" receipts, and the reader's other tabs clear their badges.
-5. Client → `{"type": "ping"}`; server → `{"type": "pong"}`.
+5. Server → `{"type": "presence", "data": {"account": {role, id}, "online": false, "lastSeenAt": "..."}}` to the rest of the workspace when an account opens its first socket (online) or closes its last one (offline). `lastSeenAt` is for users only.
+6. Server → `{"type": "deactivated"}` then close **4403** when the admin deactivates the user.
+7. Client → `{"type": "ping"}`; server → `{"type": "pong"}`.
 
-Connections are kept in memory: run the API in a single isolate (the default).
+An account is **online** while it has at least one authenticated socket. Connections are kept in memory: run the API in a single isolate (the default).

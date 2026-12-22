@@ -8,6 +8,7 @@ import '../../../../app/router/routes.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
+import '../../../../core/widgets/presence.dart';
 import '../../../../core/widgets/state_views.dart';
 import '../../../auth/models/user.dart';
 import '../../controllers/inbox_controllers.dart';
@@ -39,11 +40,25 @@ class ThreadView extends ConsumerWidget {
         ?.where((c) => c.contact.ref == contact)
         .firstOrNull
         ?.contact;
+    final presence = info == null
+        ? null
+        : presenceOf(
+            ref.watch(inboxPresenceProvider),
+            contact,
+            online: info.online,
+            lastSeenAt: info.lastSeenAt,
+          );
+    final active = info?.isActive ?? true;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Header(contact: contact, info: info, showBack: showBack),
+        _Header(
+          contact: contact,
+          info: info,
+          presence: presence,
+          showBack: showBack,
+        ),
         const ShadSeparator.horizontal(margin: EdgeInsets.zero),
         Expanded(
           child: switch (thread) {
@@ -71,17 +86,24 @@ class ThreadView extends ConsumerWidget {
             _ => const LoadingView(message: 'Loading messages…'),
           },
         ),
-        if (thread.hasValue) _Composer(contact: contact),
+        if (thread.hasValue)
+          if (active) _Composer(contact: contact) else const _Deactivated(),
       ],
     );
   }
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.contact, this.info, required this.showBack});
+  const _Header({
+    required this.contact,
+    this.info,
+    this.presence,
+    required this.showBack,
+  });
 
   final AccountRef contact;
   final Contact? info;
+  final Presence? presence;
   final bool showBack;
 
   @override
@@ -104,6 +126,7 @@ class _Header extends StatelessWidget {
           ContactAvatar(
             initials: c?.initials ?? '?',
             admin: contact.role == UserRole.admin,
+            online: (c?.isActive ?? false) && (presence?.online ?? false),
           ),
           Gap.md,
           Expanded(
@@ -116,10 +139,25 @@ class _Header extends StatelessWidget {
                   style: context.text.p.copyWith(fontWeight: FontWeight.w600),
                 ),
                 if (c != null)
-                  Text(
-                    c.role == UserRole.admin ? '${c.email} · Admin' : c.email,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.text.muted.copyWith(fontSize: 12),
+                  Row(
+                    children: [
+                      PresenceText(
+                        key: const ValueKey('thread-presence'),
+                        online: presence?.online ?? false,
+                        lastSeenAt: presence?.lastSeenAt,
+                        active: c.isActive,
+                        tracksLastSeen: c.role == UserRole.user,
+                      ),
+                      Flexible(
+                        child: Text(
+                          c.role == UserRole.admin
+                              ? ' · ${c.email} · Admin'
+                              : ' · ${c.email}',
+                          overflow: TextOverflow.ellipsis,
+                          style: context.text.muted.copyWith(fontSize: 12),
+                        ),
+                      ),
+                    ],
                   ),
               ],
             ),
@@ -293,6 +331,27 @@ class MessageBubble extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// In place of the composer: the contact can't receive messages.
+class _Deactivated extends StatelessWidget {
+  const _Deactivated();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: context.colors.border)),
+      ),
+      child: Text(
+        'This account is deactivated. You can read the conversation but '
+        'not reply.',
+        textAlign: TextAlign.center,
+        style: context.text.muted,
+      ),
     );
   }
 }

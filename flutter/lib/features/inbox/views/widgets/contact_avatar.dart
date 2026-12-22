@@ -1,23 +1,31 @@
 import 'package:flutter/widgets.dart';
+import 'package:shadcn_ui/shadcn_ui.dart' show ShadColorScheme;
 
 import '../../../../core/theme/theme_extensions.dart';
+import '../../../../core/widgets/presence.dart';
 
-/// Initials in a circle; admins get the primary tint.
+/// Initials in a circle; admins get the primary tint, online people a dot.
 class ContactAvatar extends StatelessWidget {
   const ContactAvatar({
     super.key,
     required this.initials,
     this.admin = false,
+    this.online = false,
     this.size = 36,
   });
 
   final String initials;
   final bool admin;
+  final bool online;
   final double size;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    return OnlineBadge(online: online, child: _circle(context, colors));
+  }
+
+  Widget _circle(BuildContext context, ShadColorScheme colors) {
     return Container(
       width: size,
       height: size,

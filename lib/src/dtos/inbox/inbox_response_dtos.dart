@@ -48,7 +48,9 @@ abstract class MessageResponseDto with _$MessageResponseDto {
   );
 }
 
-/// Someone the caller can message.
+/// Someone the caller can message, with their presence. `lastSeenAt` is
+/// only recorded for users; `isActive` is `false` for a deactivated user
+/// (can't be messaged).
 @freezed
 abstract class ContactDto with _$ContactDto {
   const factory ContactDto({
@@ -56,13 +58,30 @@ abstract class ContactDto with _$ContactDto {
     required int id,
     required String name,
     required String email,
+    @Default(false) bool online,
+    DateTime? lastSeenAt,
+    @Default(true) bool isActive,
   }) = _ContactDto;
 
   factory ContactDto.fromJson(Map<String, dynamic> json) =>
       _$ContactDtoFromJson(json);
 
-  factory ContactDto.fromAccount(Account a) =>
-      ContactDto(role: a.role, id: a.id, name: a.name, email: a.email);
+  factory ContactDto.fromAccount(Account a, {bool online = false}) =>
+      ContactDto(
+        role: a.role,
+        id: a.id,
+        name: a.name,
+        email: a.email,
+        online: online,
+        lastSeenAt: switch (a) {
+          UserAccount(:final user) => user.lastSeenAt?.toUtc(),
+          AdminAccount() => null,
+        },
+        isActive: switch (a) {
+          UserAccount(:final user) => user.isActive,
+          AdminAccount() => true,
+        },
+      );
 }
 
 /// One row of the inbox: a contact, the last message exchanged (if any)

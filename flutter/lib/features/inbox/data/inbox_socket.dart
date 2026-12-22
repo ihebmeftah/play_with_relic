@@ -34,6 +34,9 @@ class InboxSocket {
 
   static const unauthorizedCode = 4401;
 
+  /// The account was deactivated: emit [AccountDeactivated], stop.
+  static const deactivatedCode = 4403;
+
   final Uri _uri;
   final TokenStorage _tokens;
   final TokenRefresher _refresher;
@@ -125,12 +128,20 @@ class InboxSocket {
       });
       return;
     }
-    if (InboxEvent.tryParse(frame) case final event?) _events.add(event);
+    if (InboxEvent.tryParse(frame) case final event?) {
+      // The close (4403) that follows `deactivated` reports it once.
+      if (event is! AccountDeactivated) _events.add(event);
+    }
   }
 
   Future<void> _onClosed(int? code) async {
     await _teardown();
     if (!_running) return;
+    if (code == deactivatedCode) {
+      _events.add(const AccountDeactivated());
+      await stop();
+      return;
+    }
     _setStatus(InboxSocketStatus.connecting);
     if (code == unauthorizedCode) {
       try {

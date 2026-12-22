@@ -29,8 +29,19 @@ final createUserSchema = object({
 }).optionals(['departmentId']);
 
 /// PATCH semantics: every field optional, but at least one required.
-final updateUserSchema = createUserSchema.partial().refine(
-  onCheck: (m) => m.isNotEmpty,
-  error: 'Provide at least one of: name, email, password, departmentId',
-  name: 'notEmpty',
-);
+/// `isActive: false` deactivates the user (signs them out everywhere),
+/// `true` reactivates them.
+final updateUserSchema =
+    object({
+      'name': userNameSchema,
+      'email': userEmailSchema,
+      'password': userPasswordSchema,
+      'departmentId': userDepartmentIdSchema,
+      'isActive': boolean(),
+    }).partial().refine(
+      onCheck: (m) => m.isNotEmpty,
+      error:
+          'Provide at least one of: name, email, password, departmentId, '
+          'isActive',
+      name: 'notEmpty',
+    );

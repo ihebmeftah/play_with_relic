@@ -26,14 +26,16 @@ import 'repositories/project_repository.dart';
 import 'repositories/refresh_token_repository.dart';
 import 'repositories/task_repository.dart';
 import 'repositories/user_repository.dart';
-import 'realtime/inbox_hub.dart';
+import 'realtime/realtime_hub.dart';
 import 'routes/api_routes.dart';
 import 'services/auth_service.dart';
 import 'services/department_service.dart';
 import 'services/inbox_service.dart';
+import 'services/presence_service.dart';
 import 'services/project_service.dart';
 import 'services/task_service.dart';
 import 'services/user_service.dart';
+import 'services/workspace.dart';
 
 /// Composition root: wires database → repositories → services → controllers
 /// → routes, and wraps everything in global middleware.
@@ -51,21 +53,39 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     secret: config.auth.jwtSecret,
     ttl: config.auth.tokenTtl,
   );
-  final userService = UserService(users, admins, departments, hasher);
+  final refreshTokens = OrmRefreshTokenRepository(database);
+  // Realtime: the hub is the publisher + presence registry of the
+  // services; PresenceService decides who may connect and records
+  // `lastSeenAt`.
+  final realtimeHub = RealtimeHub(tokens);
+  realtimeHub.presence = PresenceService(
+    Workspace(admins, users),
+    users,
+    publisher: realtimeHub,
+  );
+
+  final userService = UserService(
+    users,
+    admins,
+    departments,
+    hasher,
+    refreshTokens: refreshTokens,
+    publisher: realtimeHub,
+    presence: realtimeHub,
+  );
   final authService = AuthService(
     admins,
     users,
     hasher,
     tokens,
-    refreshTokens: OrmRefreshTokenRepository(database),
+    refreshTokens: refreshTokens,
     refreshCodec: SecureRefreshTokenCodec(),
     refreshTtl: config.auth.refreshTtl,
   );
 
-  final inboxHub = InboxHub(tokens);
-
   final router = buildRouter(
     tokens: tokens,
+    ensureActive: authService.ensureActive,
     healthController: HealthController(pingDatabase: database.ping),
     docsController: DocsController(),
     authController: AuthController(authService),
@@ -82,10 +102,11 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
         OrmMessageRepository(database),
         admins,
         users,
-        publisher: inboxHub,
+        publisher: realtimeHub,
+        presence: realtimeHub,
       ),
     ),
-    inboxHub: inboxHub,
+    realtimeHub: realtimeHub,
   );
 
   // Order: first `use` registered on the same path is outermost.

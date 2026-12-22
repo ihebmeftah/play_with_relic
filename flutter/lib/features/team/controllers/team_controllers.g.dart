@@ -346,3 +346,58 @@ abstract class _$TeamDeleteController extends $AsyncNotifier<void> {
     return element.handleCreate(ref, build);
   }
 }
+
+/// Activates or deactivates a member. Returns `null` on success, or the
+/// error for the view to toast.
+
+@ProviderFor(MemberStatusController)
+final memberStatusControllerProvider = MemberStatusControllerProvider._();
+
+/// Activates or deactivates a member. Returns `null` on success, or the
+/// error for the view to toast.
+final class MemberStatusControllerProvider
+    extends $AsyncNotifierProvider<MemberStatusController, void> {
+  /// Activates or deactivates a member. Returns `null` on success, or the
+  /// error for the view to toast.
+  MemberStatusControllerProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'memberStatusControllerProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$memberStatusControllerHash();
+
+  @$internal
+  @override
+  MemberStatusController create() => MemberStatusController();
+}
+
+String _$memberStatusControllerHash() =>
+    r'abfe208e0fa5e12b8061ac147dc333ef81483bfe';
+
+/// Activates or deactivates a member. Returns `null` on success, or the
+/// error for the view to toast.
+
+abstract class _$MemberStatusController extends $AsyncNotifier<void> {
+  FutureOr<void> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AsyncValue<void>, void>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AsyncValue<void>, void>,
+              AsyncValue<void>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}

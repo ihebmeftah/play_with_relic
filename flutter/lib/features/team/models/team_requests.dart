@@ -75,6 +75,16 @@ class UpdateMemberRequest {
   };
 }
 
+/// Body of `PATCH /api/v1/users/:id` that only (de)activates the user.
+/// Deactivating ends all their sessions and logs out their open apps.
+class MemberStatusRequest {
+  const MemberStatusRequest({required this.isActive});
+
+  final bool isActive;
+
+  Map<String, dynamic> toJson() => {'isActive': isActive};
+}
+
 /// Body of `POST` and `PATCH /api/v1/departments[/:id]`. A blank
 /// description is sent as `null` (clears it).
 class DepartmentRequest {

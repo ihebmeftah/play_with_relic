@@ -37,6 +37,13 @@ abstract class TeamApi {
     @Body() UpdateMemberRequest body,
   );
 
+  /// `{isActive}` only. Deactivating logs the user out everywhere.
+  @PATCH('/api/v1/users/{id}')
+  Future<ApiResponse<TeamMember>> setMemberStatus(
+    @Path('id') int id,
+    @Body() MemberStatusRequest body,
+  );
+
   @DELETE('/api/v1/users/{id}')
   Future<void> deleteMember(@Path('id') int id);
 

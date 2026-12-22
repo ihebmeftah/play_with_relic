@@ -35,6 +35,13 @@ class TeamRepository {
   Future<TeamMember> updateMember(int id, UpdateMemberRequest request) =>
       _guard(() async => (await _api.updateMember(id, request)).data);
 
+  Future<TeamMember> setMemberActive(int id, {required bool active}) => _guard(
+    () async => (await _api.setMemberStatus(
+      id,
+      MemberStatusRequest(isActive: active),
+    )).data,
+  );
+
   Future<void> deleteMember(int id) => _guard(() => _api.deleteMember(id));
 
   Future<List<Department>> departments() =>

@@ -97,6 +97,12 @@ class FakeUserRepository implements UserRepository {
   }
 
   @override
+  Future<void> touchLastSeen(int id, DateTime at) async {
+    final user = _rows[id];
+    if (user != null) _rows[id] = user.copyWith(lastSeenAt: at);
+  }
+
+  @override
   Future<bool> delete(int id) async {
     _hashes.remove(id);
     return _rows.remove(id) != null;

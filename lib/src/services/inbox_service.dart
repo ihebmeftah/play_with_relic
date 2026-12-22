@@ -1,37 +1,44 @@
 import '../core/exceptions/app_exception.dart';
 import '../entities/account.dart';
 import '../entities/account_ref.dart';
-import '../entities/inbox_event.dart';
+import '../entities/realtime_event.dart';
 import '../entities/message.dart';
-import '../entities/role.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/message_repository.dart';
 import '../repositories/user_repository.dart';
-import 'inbox_publisher.dart';
+import 'realtime.dart';
+import 'workspace.dart';
 
-/// One inbox row: a contact, the last message exchanged and how many of
-/// their messages the caller hasn't seen.
-typedef Conversation = ({Account contact, Message? lastMessage, int unread});
+/// One inbox row: a contact (and whether they are online), the last
+/// message exchanged and how many of their messages the caller hasn't seen.
+typedef Conversation = ({
+  Account contact,
+  bool online,
+  Message? lastMessage,
+  int unread,
+});
 
 /// One page of a conversation, oldest first.
 typedef MessagePage = ({List<Message> messages, bool hasMore});
 
 /// Direct messages inside a workspace: an admin and all of their users can
 /// message each other (both roles). Anyone outside the caller's workspace,
-/// or the caller themselves, is "not found". Every change is pushed through
-/// [InboxPublisher]. Knows nothing about HTTP.
+/// or the caller themselves, is "not found". A deactivated user stays in
+/// the list (history) but can't be messaged (409). Every change is pushed
+/// through [RealtimePublisher]. Knows nothing about HTTP.
 class InboxService {
   InboxService(
     this._messages,
-    this._admins,
-    this._users, {
-    this._publisher = const NoopInboxPublisher(),
-  });
+    AdminRepository admins,
+    UserRepository users, {
+    this._publisher = const NoopRealtimePublisher(),
+    this._presence = const NoPresence(),
+  }) : _workspace = Workspace(admins, users);
 
   final MessageRepository _messages;
-  final AdminRepository _admins;
-  final UserRepository _users;
-  final InboxPublisher _publisher;
+  final Workspace _workspace;
+  final RealtimePublisher _publisher;
+  final PresenceRegistry _presence;
 
   static const defaultPageSize = 50;
   static const maxPageSize = 100;
@@ -53,6 +60,7 @@ class InboxService {
       for (final c in contacts)
         (
           contact: c,
+          online: _presence.isOnline(_ref(c)),
           lastMessage: last[AccountRef.conversationKey(me, _ref(c))],
           unread: unread[_ref(c).key] ?? 0,
         ),
@@ -105,7 +113,9 @@ class InboxService {
 
   /// Sends [body] (already validated) from [me] to [contact].
   Future<Message> send(AccountRef me, AccountRef contact, String body) async {
-    await _contact(me, contact);
+    if (!isActiveAccount(await _contact(me, contact))) {
+      throw const ConflictException('This account is deactivated');
+    }
     final message = await _messages.create(
       Message(
         id: 0,
@@ -146,52 +156,30 @@ class InboxService {
     return (messageIds: ids, readAt: readAt);
   }
 
-  /// The admin who owns [me]'s workspace. A deleted account is 401.
-  Future<int> _orgOf(AccountRef me) async {
-    switch (me.role) {
-      case Role.admin:
-        if (await _admins.findById(me.id) == null) throw _gone;
-        return me.id;
-      case Role.user:
-        final user = await _users.findById(me.id);
-        if (user == null) throw _gone;
-        return user.adminId;
-    }
-  }
+  Future<int> _orgOf(AccountRef me) => _workspace.orgOf(me);
 
   /// Everyone in [me]'s workspace but [me]: its admin and its users.
-  Future<List<Account>> _contacts(AccountRef me) async {
-    final org = await _orgOf(me);
-    final admin = await _admins.findById(org);
-    return [
-      if (admin != null && me != AccountRef(role: Role.admin, id: org))
-        AdminAccount(admin),
-      for (final u in await _users.findAllByAdmin(org))
-        if (me != AccountRef(role: Role.user, id: u.id)) UserAccount(u),
-    ];
-  }
+  Future<List<Account>> _contacts(AccountRef me) async => [
+    for (final m in await _workspace.members(await _orgOf(me)))
+      if (_ref(m) != me) m,
+  ];
 
   /// [contact] if they are in [me]'s workspace and not [me]; else 404.
   Future<Account> _contact(AccountRef me, AccountRef contact) async {
     if (contact != me) {
       final org = await _orgOf(me);
-      switch (contact.role) {
-        case Role.admin:
-          if (contact.id == org) {
-            final admin = await _admins.findById(org);
-            if (admin != null) return AdminAccount(admin);
-          }
-        case Role.user:
-          final user = await _users.findById(contact.id);
-          if (user != null && user.adminId == org) return UserAccount(user);
-      }
+      final found = await _workspace.find(contact);
+      final inOrg = switch (found) {
+        AdminAccount(:final admin) => admin.id == org,
+        UserAccount(:final user) => user.adminId == org,
+        null => false,
+      };
+      if (inOrg) return found!;
     }
     throw NotFoundException(
       'Contact ${contact.role.name} ${contact.id} not found',
     );
   }
 
-  static AccountRef _ref(Account a) => AccountRef(role: a.role, id: a.id);
-
-  static const _gone = UnauthorizedException('Account no longer exists');
+  static AccountRef _ref(Account a) => refOf(a);
 }

@@ -610,7 +610,7 @@ $AccountRefDtoCopyWith<$Res> get recipient {
 /// @nodoc
 mixin _$ContactDto {
 
- Role get role; int get id; String get name; String get email;
+ Role get role; int get id; String get name; String get email; bool get online; DateTime? get lastSeenAt; bool get isActive;
 /// Create a copy of ContactDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -624,20 +624,20 @@ $ContactDtoCopyWith<ContactDto> get copyWith => _$ContactDtoCopyWithImpl<Contact
 @override
 bool operator ==(Object other) {
   final _this = this as ContactDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ContactDto&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ContactDto&&(identical(other.role, _this.role) || other.role == _this.role)&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.online, _this.online) || other.online == _this.online)&&(identical(other.lastSeenAt, _this.lastSeenAt) || other.lastSeenAt == _this.lastSeenAt)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as ContactDto;
-  return Object.hash(runtimeType,_this.role,_this.id,_this.name,_this.email);
+  return Object.hash(runtimeType,_this.role,_this.id,_this.name,_this.email,_this.online,_this.lastSeenAt,_this.isActive);
 }
 
 @override
 String toString() {
   final _this = this as ContactDto;
-  return 'ContactDto(role: ${_this.role}, id: ${_this.id}, name: ${_this.name}, email: ${_this.email})';
+  return 'ContactDto(role: ${_this.role}, id: ${_this.id}, name: ${_this.name}, email: ${_this.email}, online: ${_this.online}, lastSeenAt: ${_this.lastSeenAt}, isActive: ${_this.isActive})';
 }
 
 
@@ -648,7 +648,7 @@ abstract mixin class $ContactDtoCopyWith<$Res>  {
   factory $ContactDtoCopyWith(ContactDto value, $Res Function(ContactDto) _then) = _$ContactDtoCopyWithImpl;
 @useResult
 $Res call({
- Role role, int id, String name, String email
+ Role role, int id, String name, String email, bool online, DateTime? lastSeenAt, bool isActive
 });
 
 
@@ -665,13 +665,16 @@ class _$ContactDtoCopyWithImpl<$Res>
 
 /// Create a copy of ContactDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? role = null,Object? id = null,Object? name = null,Object? email = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? role = null,Object? id = null,Object? name = null,Object? email = null,Object? online = null,Object? lastSeenAt = freezed,Object? isActive = null,}) {
   return _then(ContactDto(
 role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as Role,id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
-as String,
+as String,online: null == online ? _self.online : online // ignore: cast_nullable_to_non_nullable
+as bool,lastSeenAt: freezed == lastSeenAt ? _self.lastSeenAt : lastSeenAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -756,10 +759,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Role role,  int id,  String name,  String email)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( Role role,  int id,  String name,  String email,  bool online,  DateTime? lastSeenAt,  bool isActive)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ContactDto() when $default != null:
-return $default(_that.role,_that.id,_that.name,_that.email);case _:
+return $default(_that.role,_that.id,_that.name,_that.email,_that.online,_that.lastSeenAt,_that.isActive);case _:
   return orElse();
 
 }
@@ -777,10 +780,10 @@ return $default(_that.role,_that.id,_that.name,_that.email);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Role role,  int id,  String name,  String email)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( Role role,  int id,  String name,  String email,  bool online,  DateTime? lastSeenAt,  bool isActive)  $default,) {final _that = this;
 switch (_that) {
 case _ContactDto():
-return $default(_that.role,_that.id,_that.name,_that.email);case _:
+return $default(_that.role,_that.id,_that.name,_that.email,_that.online,_that.lastSeenAt,_that.isActive);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -797,10 +800,10 @@ return $default(_that.role,_that.id,_that.name,_that.email);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Role role,  int id,  String name,  String email)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( Role role,  int id,  String name,  String email,  bool online,  DateTime? lastSeenAt,  bool isActive)?  $default,) {final _that = this;
 switch (_that) {
 case _ContactDto() when $default != null:
-return $default(_that.role,_that.id,_that.name,_that.email);case _:
+return $default(_that.role,_that.id,_that.name,_that.email,_that.online,_that.lastSeenAt,_that.isActive);case _:
   return null;
 
 }
@@ -812,13 +815,16 @@ return $default(_that.role,_that.id,_that.name,_that.email);case _:
 @JsonSerializable()
 
 class _ContactDto implements ContactDto {
-  const _ContactDto({required this.role, required this.id, required this.name, required this.email});
+  const _ContactDto({required this.role, required this.id, required this.name, required this.email, this.online = false, this.lastSeenAt, this.isActive = true});
   factory _ContactDto.fromJson(Map<String, dynamic> json) => _$ContactDtoFromJson(json);
 
 @override final  Role role;
 @override final  int id;
 @override final  String name;
 @override final  String email;
+@override@JsonKey() final  bool online;
+@override final  DateTime? lastSeenAt;
+@override@JsonKey() final  bool isActive;
 
 /// Create a copy of ContactDto
 /// with the given fields replaced by the non-null parameter values.
@@ -833,18 +839,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ContactDto&&(identical(other.role, role) || other.role == role)&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _ContactDto&&(identical(other.role, role) || other.role == role)&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.online, online) || other.online == online)&&(identical(other.lastSeenAt, lastSeenAt) || other.lastSeenAt == lastSeenAt)&&(identical(other.isActive, isActive) || other.isActive == isActive));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,role,id,name,email);
+    return Object.hash(runtimeType,role,id,name,email,online,lastSeenAt,isActive);
 }
 
 @override
 String toString() {
-    return 'ContactDto(role: $role, id: $id, name: $name, email: $email)';
+    return 'ContactDto(role: $role, id: $id, name: $name, email: $email, online: $online, lastSeenAt: $lastSeenAt, isActive: $isActive)';
 }
 
 
@@ -855,7 +861,7 @@ abstract mixin class _$ContactDtoCopyWith<$Res> implements $ContactDtoCopyWith<$
   factory _$ContactDtoCopyWith(_ContactDto value, $Res Function(_ContactDto) _then) = __$ContactDtoCopyWithImpl;
 @override @useResult
 $Res call({
- Role role, int id, String name, String email
+ Role role, int id, String name, String email, bool online, DateTime? lastSeenAt, bool isActive
 });
 
 
@@ -872,13 +878,16 @@ class __$ContactDtoCopyWithImpl<$Res>
 
 /// Create a copy of ContactDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? role = null,Object? id = null,Object? name = null,Object? email = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? role = null,Object? id = null,Object? name = null,Object? email = null,Object? online = null,Object? lastSeenAt = freezed,Object? isActive = null,}) {
   return _then(_ContactDto(
 role: null == role ? _self.role : role // ignore: cast_nullable_to_non_nullable
 as Role,id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,email: null == email ? _self.email : email // ignore: cast_nullable_to_non_nullable
-as String,
+as String,online: null == online ? _self.online : online // ignore: cast_nullable_to_non_nullable
+as bool,lastSeenAt: freezed == lastSeenAt ? _self.lastSeenAt : lastSeenAt // ignore: cast_nullable_to_non_nullable
+as DateTime?,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

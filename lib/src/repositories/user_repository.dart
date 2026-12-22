@@ -40,7 +40,12 @@ abstract interface class UserRepository {
   /// Saves name/email/departmentId/updatedAt; also replaces the hash if
   /// given.
   /// The owner ([User.adminId]) never changes.
+  /// Saves name, email, department, `isActive` and `updatedAt` (and the
+  /// hash when given).
   Future<User> update(User user, {String? passwordHash});
+
+  /// Records that the user was connected at [at].
+  Future<void> touchLastSeen(int id, DateTime at);
   Future<bool> delete(int id);
 }
 
@@ -135,6 +140,7 @@ class OrmUserRepository implements UserRepository {
             name: user.name,
             email: user.email,
             departmentId: user.departmentId,
+            isActive: user.isActive,
             updatedAt: updatedAt,
           )
         : await _db.users.update(
@@ -142,12 +148,18 @@ class OrmUserRepository implements UserRepository {
             name: user.name,
             email: user.email,
             departmentId: user.departmentId,
+            isActive: user.isActive,
             updatedAt: updatedAt,
             passwordHash: passwordHash,
           );
     if (row == null) throw NotFoundException('User ${user.id} not found');
     return row.toEntity();
   });
+
+  @override
+  Future<void> touchLastSeen(int id, DateTime at) async {
+    await _db.users.update(id, lastSeenAt: at);
+  }
 
   @override
   Future<bool> delete(int id) async => await _db.users.delete(id) > 0;
@@ -181,5 +193,7 @@ extension on UserRow {
     departmentId: departmentId,
     createdAt: createdAt,
     updatedAt: updatedAt,
+    isActive: isActive,
+    lastSeenAt: lastSeenAt,
   );
 }

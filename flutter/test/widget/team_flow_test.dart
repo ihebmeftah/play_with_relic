@@ -6,6 +6,7 @@ import 'package:taskflow/app/router/app_router.dart';
 import 'package:taskflow/core/network/api_exception.dart';
 import 'package:taskflow/features/auth/models/user.dart';
 import 'package:taskflow/features/home/views/home_screen.dart';
+import 'package:taskflow/features/inbox/models/inbox.dart';
 import 'package:taskflow/features/team/views/team_screen.dart';
 
 import '../support/fakes.dart';
@@ -214,5 +215,91 @@ void main() {
     await settle(tester);
     expect(find.text('Ada Lovelace'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('presence: online dot, last seen, never signed in; live update', (
+    tester,
+  ) async {
+    final socket = FakeInboxSocket();
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(restored: testUser),
+      socket: socket,
+      team: FakeTeamRepository(
+        members: [
+          member(1, name: 'Ada', online: true),
+          member(
+            2,
+            name: 'Bob',
+            lastSeenAt: DateTime.now().subtract(const Duration(hours: 3)),
+          ),
+          member(3, name: 'Cy'),
+          member(4, name: 'Dee', isActive: false),
+        ],
+      ),
+    );
+    await openTeam(tester);
+
+    expect(find.byKey(const ValueKey('online-dot')), findsOneWidget);
+    expect(find.text('Online'), findsOneWidget);
+    expect(find.text('Last seen 3 h ago'), findsOneWidget);
+    expect(find.text('Never signed in'), findsOneWidget);
+    expect(find.text('Deactivated'), findsOneWidget);
+
+    // Ada leaves, Cy arrives.
+    socket
+      ..emit(
+        PresenceUpdate(
+          account: const AccountRef(role: UserRole.user, id: 1),
+          online: false,
+          lastSeenAt: DateTime.now(),
+        ),
+      )
+      ..emit(
+        const PresenceUpdate(
+          account: AccountRef(role: UserRole.user, id: 3),
+          online: true,
+        ),
+      );
+    await settle(tester);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('presence-1')),
+        matching: find.text('Last seen just now'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('presence-3')),
+        matching: find.text('Online'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('deactivate asks first; activate does not', (tester) async {
+    final team = FakeTeamRepository(members: [member(1, name: 'Ada')]);
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(restored: testUser),
+      team: team,
+    );
+    await openTeam(tester);
+
+    await tester.tap(find.byKey(const ValueKey('toggle-active-1')));
+    await settle(tester);
+    expect(find.text('Deactivate Ada?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(ShadButton, 'Deactivate'));
+    await settle(tester);
+    expect(team.statusChanges, [(1, false)]);
+    expect(find.text('Deactivated'), findsOneWidget);
+    expect(find.text('Ada deactivated'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('toggle-active-1')));
+    await settle(tester);
+    expect(team.statusChanges, [(1, false), (1, true)]);
+    expect(find.text('Deactivated'), findsNothing);
+    await drainToasts(tester);
   });
 }

@@ -177,7 +177,7 @@ final class InboxConnectionProvider
   }
 }
 
-String _$inboxConnectionHash() => r'2b111bd2de71376aee6b3f95d6f44a5af0688c88';
+String _$inboxConnectionHash() => r'5bb4a7589d94b37b30a2c86a558d98be87ed8f3e';
 
 /// Keeps the realtime socket open while someone is signed in (and closes
 /// it on sign-out or account switch). State = connection status.
@@ -193,6 +193,69 @@ abstract class _$InboxConnection extends $Notifier<InboxSocketStatus> {
             as $ClassProviderElement<
               AnyNotifier<InboxSocketStatus, InboxSocketStatus>,
               InboxSocketStatus,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+/// Live presence changes since the lists were loaded, keyed by account.
+/// Views combine it with the loaded value via [presenceOf].
+
+@ProviderFor(InboxPresence)
+final inboxPresenceProvider = InboxPresenceProvider._();
+
+/// Live presence changes since the lists were loaded, keyed by account.
+/// Views combine it with the loaded value via [presenceOf].
+final class InboxPresenceProvider
+    extends $NotifierProvider<InboxPresence, Map<AccountRef, Presence>> {
+  /// Live presence changes since the lists were loaded, keyed by account.
+  /// Views combine it with the loaded value via [presenceOf].
+  InboxPresenceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'inboxPresenceProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$inboxPresenceHash();
+
+  @$internal
+  @override
+  InboxPresence create() => InboxPresence();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(Map<AccountRef, Presence> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<Map<AccountRef, Presence>>(value),
+    );
+  }
+}
+
+String _$inboxPresenceHash() => r'60967ff9ccd6846beea76a608d39f114a574d817';
+
+/// Live presence changes since the lists were loaded, keyed by account.
+/// Views combine it with the loaded value via [presenceOf].
+
+abstract class _$InboxPresence extends $Notifier<Map<AccountRef, Presence>> {
+  Map<AccountRef, Presence> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref as $Ref<Map<AccountRef, Presence>, Map<AccountRef, Presence>>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<Map<AccountRef, Presence>, Map<AccountRef, Presence>>,
+              Map<AccountRef, Presence>,
               Object?,
               Object?
             >;

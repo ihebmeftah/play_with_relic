@@ -43,6 +43,7 @@ class _ConversationListState extends ConsumerState<ConversationList> {
   Widget build(BuildContext context) {
     final conversations = ref.watch(inboxConversationsProvider);
     final me = ref.watch(inboxMeProvider);
+    final live = ref.watch(inboxPresenceProvider);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,6 +117,13 @@ class _ConversationListState extends ConsumerState<ConversationList> {
                   itemBuilder: (context, i) => _Tile(
                     conversation: rows[i],
                     me: me,
+                    online:
+                        rows[i].contact.isActive &&
+                        presenceOf(
+                          live,
+                          rows[i].contact.ref,
+                          online: rows[i].contact.online,
+                        ).online,
                     selected: rows[i].contact.ref == widget.selected,
                   ),
                 );
@@ -133,11 +141,13 @@ class _Tile extends StatelessWidget {
   const _Tile({
     required this.conversation,
     required this.me,
+    required this.online,
     required this.selected,
   });
 
   final Conversation conversation;
   final AccountRef? me;
+  final bool online;
   final bool selected;
 
   @override
@@ -162,6 +172,7 @@ class _Tile extends StatelessWidget {
         leading: ContactAvatar(
           initials: c.initials,
           admin: c.role == UserRole.admin,
+          online: online,
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

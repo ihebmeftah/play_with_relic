@@ -267,4 +267,46 @@ void main() {
       );
     });
   });
+
+  group('deactivated users', () {
+    Future<void> deactivate() async {
+      final user = (await users.findByEmail('ada@x.io'))!;
+      await users.update(user.copyWith(isActive: false));
+    }
+
+    test('login is 403 (only with the right password)', () async {
+      await seedUser();
+      await deactivate();
+      expect(
+        () => service.login(
+          const LoginDto(email: 'ada@x.io', password: 'wrong-pass'),
+        ),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      expect(
+        () => service.login(
+          const LoginDto(email: 'ada@x.io', password: 'secret123'),
+        ),
+        throwsA(isA<ForbiddenException>()),
+      );
+    });
+
+    test('refresh, me and ensureActive are 401', () async {
+      await seedUser();
+      final signedIn = await service.login(
+        const LoginDto(email: 'ada@x.io', password: 'secret123'),
+      );
+      final claims = tokens.verify(signedIn.token.token);
+      await deactivate();
+      expect(
+        () => service.refresh(signedIn.refresh.token),
+        throwsA(isA<UnauthorizedException>()),
+      );
+      expect(() => service.me(claims), throwsA(isA<UnauthorizedException>()));
+      expect(
+        () => service.ensureActive(claims),
+        throwsA(isA<UnauthorizedException>()),
+      );
+    });
+  });
 }

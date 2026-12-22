@@ -46,6 +46,11 @@ _ContactDto _$ContactDtoFromJson(Map<String, dynamic> json) => _ContactDto(
   id: (json['id'] as num).toInt(),
   name: json['name'] as String,
   email: json['email'] as String,
+  online: json['online'] as bool? ?? false,
+  lastSeenAt: json['lastSeenAt'] == null
+      ? null
+      : DateTime.parse(json['lastSeenAt'] as String),
+  isActive: json['isActive'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$ContactDtoToJson(_ContactDto instance) =>
@@ -54,6 +59,9 @@ Map<String, dynamic> _$ContactDtoToJson(_ContactDto instance) =>
       'id': instance.id,
       'name': instance.name,
       'email': instance.email,
+      'online': instance.online,
+      'lastSeenAt': instance.lastSeenAt?.toIso8601String(),
+      'isActive': instance.isActive,
     };
 
 _ConversationResponseDto _$ConversationResponseDtoFromJson(

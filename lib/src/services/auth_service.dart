@@ -51,6 +51,10 @@ class AuthService {
 
   static const _invalid = UnauthorizedException('Invalid email or password');
 
+  static const _deactivated = ForbiddenException(
+    'This account has been deactivated. Contact your admin.',
+  );
+
   /// Logs in an admin or a user (emails are unique across both tables).
   /// Returns the account and a signed access token, or throws 401.
   Future<SignedIn> login(LoginDto dto) async {
@@ -74,6 +78,10 @@ class AuthService {
     }
     if (!_hasher.verify(dto.password, credentials.passwordHash)) {
       throw _invalid;
+    }
+    // Only after the password matched, so it reveals nothing to a guesser.
+    if (credentials.account case UserAccount(:final user) when !user.isActive) {
+      throw _deactivated;
     }
     return _signIn(credentials.account);
   }
@@ -115,8 +123,16 @@ class AuthService {
     if (stored != null) await _refreshTokens.revoke(stored.id);
   }
 
-  /// The account behind a verified token (401 if it was deleted since).
+  /// The account behind a verified token (401 if it was deleted or
+  /// deactivated since).
   Future<Account> me(AuthClaims claims) => _account(claims.role, claims.id);
+
+  /// Per-request check behind `authenticate`: a token stays valid until it
+  /// expires, so this ends access at once for an account that was deleted
+  /// or deactivated since it was issued (401).
+  Future<void> ensureActive(AuthClaims claims) async {
+    await _account(claims.role, claims.id);
+  }
 
   Future<Account> _account(Role role, int id) async {
     final Account? account = switch (role) {
@@ -129,8 +145,13 @@ class AuthService {
         null => null,
       },
     };
-    return account ??
-        (throw const UnauthorizedException('Account no longer exists'));
+    if (account == null) {
+      throw const UnauthorizedException('Account no longer exists');
+    }
+    if (account case UserAccount(:final user) when !user.isActive) {
+      throw const UnauthorizedException('Account deactivated');
+    }
+    return account;
   }
 
   /// Creates the first admin if there is none yet. Returns it, or `null`

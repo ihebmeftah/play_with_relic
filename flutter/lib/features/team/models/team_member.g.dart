@@ -16,4 +16,9 @@ TeamMember _$TeamMemberFromJson(Map<String, dynamic> json) => TeamMember(
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
+  isActive: json['isActive'] as bool? ?? true,
+  lastSeenAt: json['lastSeenAt'] == null
+      ? null
+      : DateTime.parse(json['lastSeenAt'] as String),
+  online: json['online'] as bool? ?? false,
 );

@@ -138,6 +138,25 @@ const frozenSchema = SchemaSnapshot(
         unique: false,
         references: ForeignKey("departments", "id", onDelete: "set null"),
       ),
+      ColumnDefinition(
+        name: "is_active",
+        field: "isActive",
+        type: ScalarType.boolean,
+        nullable: false,
+        primaryKey: false,
+        identity: false,
+        unique: false,
+        defaultValue: true,
+      ),
+      ColumnDefinition(
+        name: "last_seen_at",
+        field: "lastSeenAt",
+        type: ScalarType.dateTime,
+        nullable: true,
+        primaryKey: false,
+        identity: false,
+        unique: false,
+      ),
     ]),
     TableDefinition("refresh_tokens", [
       ColumnDefinition(

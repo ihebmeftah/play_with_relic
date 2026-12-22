@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/di/injection.dart';
 import '../../../core/network/paged_response.dart';
+import '../../inbox/controllers/inbox_controllers.dart';
 import '../data/team_repository.dart';
 import '../models/department.dart';
 import '../models/team_member.dart';
@@ -117,6 +118,29 @@ class TeamDeleteController extends _$TeamDeleteController {
     ref
       ..invalidate(membersProvider)
       ..invalidate(departmentsProvider);
+    return null;
+  }
+}
+
+/// Activates or deactivates a member. Returns `null` on success, or the
+/// error for the view to toast.
+@riverpod
+class MemberStatusController extends _$MemberStatusController {
+  @override
+  FutureOr<void> build() {}
+
+  Future<Object?> setActive(int id, {required bool active}) async {
+    state = const AsyncLoading();
+    final result = await AsyncValue.guard(
+      () =>
+          ref.read(teamRepositoryProvider).setMemberActive(id, active: active),
+    );
+    if (!ref.mounted) return result.error;
+    state = result;
+    if (result.hasError) return result.error;
+    ref
+      ..invalidate(membersProvider)
+      ..invalidate(inboxConversationsProvider); // contact.isActive changed
     return null;
   }
 }

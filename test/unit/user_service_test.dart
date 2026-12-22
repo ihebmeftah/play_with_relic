@@ -1,12 +1,17 @@
 import 'package:play_with_relic/src/core/exceptions/app_exception.dart';
 import 'package:play_with_relic/src/dtos/user/create_user_dto.dart';
 import 'package:play_with_relic/src/dtos/user/update_user_dto.dart';
+import 'package:play_with_relic/src/entities/account_ref.dart';
+import 'package:play_with_relic/src/entities/realtime_event.dart';
+import 'package:play_with_relic/src/entities/role.dart';
+import 'package:play_with_relic/src/services/realtime.dart';
 import 'package:play_with_relic/src/services/user_service.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_admin_repository.dart';
 import '../support/fake_department_repository.dart';
 import '../support/fake_password_hasher.dart';
+import '../support/fake_refresh_token_repository.dart';
 import '../support/fake_user_repository.dart';
 
 void main() {
@@ -14,6 +19,8 @@ void main() {
   late FakeAdminRepository admins;
   late FakeDepartmentRepository departments;
   late UserService service;
+  late FakeRefreshTokenRepository refreshTokens;
+  late _Recorder realtime;
   const me = 1; // the calling admin
   const other = 2; // another admin
 
@@ -21,7 +28,17 @@ void main() {
     users = FakeUserRepository();
     admins = FakeAdminRepository();
     departments = FakeDepartmentRepository(users);
-    service = UserService(users, admins, departments, FakePasswordHasher());
+    refreshTokens = FakeRefreshTokenRepository();
+    realtime = _Recorder();
+    service = UserService(
+      users,
+      admins,
+      departments,
+      FakePasswordHasher(),
+      refreshTokens: refreshTokens,
+      publisher: realtime,
+      presence: realtime,
+    );
     await admins.create(name: 'Me', email: 'me@x.io', passwordHash: 'h');
     await admins.create(name: 'Other', email: 'other@x.io', passwordHash: 'h');
   });
@@ -234,4 +251,62 @@ void main() {
       );
     });
   });
+
+  test('deactivating revokes sessions and kicks sockets; once', () async {
+    final user = await service.create(me, ada);
+    await refreshTokens.create(
+      tokenHash: 'h1',
+      role: Role.user,
+      accountId: user.id,
+      expiresAt: DateTime.now().add(const Duration(days: 1)),
+    );
+
+    final off = await service.update(
+      me,
+      user.id,
+      const UpdateUserDto(isActive: false),
+    );
+    expect(off.isActive, isFalse);
+    expect(refreshTokens.all.single.revokedAt, isNotNull);
+    expect(
+      (realtime.events.single as AccountDeactivated).account,
+      AccountRef(role: Role.user, id: user.id),
+    );
+
+    // Already inactive, or reactivating: nothing more to kick.
+    await service.update(me, user.id, const UpdateUserDto(name: 'Ada L'));
+    final on = await service.update(
+      me,
+      user.id,
+      const UpdateUserDto(isActive: true),
+    );
+    expect(on.isActive, isTrue);
+    expect(realtime.events, hasLength(1));
+  });
+
+  test('isOnline asks the presence registry', () async {
+    final user = await service.create(me, ada);
+    expect(service.isOnline(user.id), isFalse);
+    realtime.online.add(AccountRef(role: Role.user, id: user.id));
+    expect(service.isOnline(user.id), isTrue);
+  });
+
+  test('isActive must be a boolean', () {
+    expect(
+      () => UpdateUserDto.validated({'isActive': 'no'}),
+      throwsA(isA<ValidationException>()),
+    );
+    expect(UpdateUserDto.validated({'isActive': false}).isActive, isFalse);
+  });
+}
+
+class _Recorder implements RealtimePublisher, PresenceRegistry {
+  final events = <RealtimeEvent>[];
+  final online = <AccountRef>{};
+
+  @override
+  void publish(RealtimeEvent event) => events.add(event);
+
+  @override
+  bool isOnline(AccountRef account) => online.contains(account);
 }

@@ -14,6 +14,9 @@ class TeamMember {
     this.departmentId,
     required this.createdAt,
     this.updatedAt,
+    this.isActive = true,
+    this.lastSeenAt,
+    this.online = false,
   });
 
   factory TeamMember.fromJson(Map<String, dynamic> json) =>
@@ -26,6 +29,17 @@ class TeamMember {
   final int? departmentId;
   final DateTime createdAt;
   final DateTime? updatedAt;
+
+  /// `false` = deactivated by the admin: can't sign in.
+  @JsonKey(defaultValue: true)
+  final bool isActive;
+
+  /// Last time connected to the app; `null` = never.
+  final DateTime? lastSeenAt;
+
+  /// Connected right now (when the page was loaded).
+  @JsonKey(defaultValue: false)
+  final bool online;
 
   /// Up to two initials for avatars.
   String get initials {

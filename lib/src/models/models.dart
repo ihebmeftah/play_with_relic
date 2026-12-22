@@ -42,6 +42,13 @@ final class const UserRow({
   @Column(name: 'department_id')
   @References('departments', onDelete: 'set null')
   final int? departmentId,
+
+  /// `false` = deactivated by their admin: can't sign in, sessions ended.
+  @Column(name: 'is_active', defaultValue: true) required final bool isActive,
+
+  /// Last time the user was connected to the app (realtime socket opened
+  /// or closed). `null` = never.
+  @Column(name: 'last_seen_at') final DateTime? lastSeenAt,
 });
 
 /// `refresh_tokens` table: long-lived, single-use tokens that buy a new

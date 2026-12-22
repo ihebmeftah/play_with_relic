@@ -8,7 +8,11 @@ import '../../../../core/network/paged_response.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/pager.dart';
+import '../../../../core/widgets/presence.dart';
 import '../../../../core/widgets/state_views.dart';
+import '../../../auth/models/user.dart';
+import '../../../inbox/controllers/inbox_controllers.dart';
+import '../../../inbox/models/inbox.dart';
 import '../../controllers/team_controllers.dart';
 import '../../models/department.dart';
 import '../../models/team_member.dart';
@@ -50,10 +54,39 @@ class _MembersTabState extends ConsumerState<MembersTab> {
     }
   }
 
+  /// Deactivating asks first: it logs the user out of every open app.
+  Future<void> _toggleActive(TeamMember member) async {
+    final activate = !member.isActive;
+    if (!activate) {
+      final ok = await confirmDelete(
+        context,
+        title: 'Deactivate ${member.name}?',
+        message:
+            'They are signed out right away, everywhere, and can\'t sign in '
+            'until you activate them again. Their data is kept.',
+        confirmLabel: 'Deactivate',
+      );
+      if (!ok || !mounted) return;
+    }
+    final toaster = ref.read(toasterProvider);
+    final error = await ref
+        .read(memberStatusControllerProvider.notifier)
+        .setActive(member.id, active: activate);
+    if (error != null) {
+      toaster.apiError(error);
+    } else {
+      toaster.success(
+        activate ? '${member.name} activated' : '${member.name} deactivated',
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    // Watched so the (auto-dispose) controller lives through a delete.
+    // Watched so the (auto-dispose) controllers live through their calls.
     final deleting = ref.watch(teamDeleteControllerProvider).isLoading;
+    final toggling = ref.watch(memberStatusControllerProvider).isLoading;
+    final live = ref.watch(inboxPresenceProvider);
     final departments =
         ref.watch(departmentsProvider).value ?? const <Department>[];
     final pageProvider = membersProvider(
@@ -125,7 +158,14 @@ class _MembersTabState extends ConsumerState<MembersTab> {
           AsyncData(:final value) => _MembersList(
             page: value,
             departments: departments,
+            presence: (m) => presenceOf(
+              live,
+              AccountRef(role: UserRole.user, id: m.id),
+              online: m.online,
+              lastSeenAt: m.lastSeenAt,
+            ),
             onEdit: (m) => showMemberDialog(context, member: m),
+            onToggleActive: toggling ? null : _toggleActive,
             onDelete: deleting ? null : _delete,
             onPage: (p) => setState(() => _page = p),
           ),
@@ -147,14 +187,18 @@ class _MembersList extends StatelessWidget {
   const _MembersList({
     required this.page,
     required this.departments,
+    required this.presence,
     required this.onEdit,
+    required this.onToggleActive,
     required this.onDelete,
     required this.onPage,
   });
 
   final PagedResponse<TeamMember> page;
   final List<Department> departments;
+  final Presence Function(TeamMember) presence;
   final ValueChanged<TeamMember> onEdit;
+  final ValueChanged<TeamMember>? onToggleActive;
   final ValueChanged<TeamMember>? onDelete;
   final ValueChanged<int> onPage;
 
@@ -178,7 +222,11 @@ class _MembersList extends StatelessWidget {
                   member: m,
                   department: names[m.departmentId],
                   compact: compact,
+                  presence: presence(m),
                   onEdit: () => onEdit(m),
+                  onToggleActive: onToggleActive == null
+                      ? null
+                      : () => onToggleActive!(m),
                   onDelete: onDelete == null ? null : () => onDelete!(m),
                 ),
               ],
@@ -209,14 +257,18 @@ class _MemberRow extends StatelessWidget {
     required this.member,
     required this.department,
     required this.compact,
+    required this.presence,
     required this.onEdit,
+    required this.onToggleActive,
     required this.onDelete,
   });
 
   final TeamMember member;
   final String? department;
   final bool compact;
+  final Presence presence;
   final VoidCallback onEdit;
+  final VoidCallback? onToggleActive;
   final VoidCallback? onDelete;
 
   @override
@@ -224,6 +276,8 @@ class _MemberRow extends StatelessWidget {
     final badge = department == null
         ? Text('No department', style: context.text.muted)
         : ShadBadge.secondary(child: Text(department!));
+    final active = member.isActive;
+    final online = active && presence.online;
 
     return Padding(
       padding: const EdgeInsets.symmetric(
@@ -232,31 +286,52 @@ class _MemberRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: context.colors.muted,
-              shape: BoxShape.circle,
+          OnlineBadge(
+            online: online,
+            child: Container(
+              width: 36,
+              height: 36,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: context.colors.muted,
+                shape: BoxShape.circle,
+              ),
+              child: Text(member.initials, style: context.text.small),
             ),
-            child: Text(member.initials, style: context.text.small),
           ),
           Gap.md,
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  member.name,
-                  style: context.text.large,
-                  overflow: TextOverflow.ellipsis,
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        member.name,
+                        style: context.text.large.copyWith(
+                          color: active ? null : context.colors.mutedForeground,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (!active) ...[
+                      Gap.sm,
+                      const ShadBadge.destructive(child: Text('Deactivated')),
+                    ],
+                  ],
                 ),
                 Text(
                   member.email,
                   style: context.text.muted,
                   overflow: TextOverflow.ellipsis,
                 ),
+                if (active)
+                  PresenceText(
+                    key: ValueKey('presence-${member.id}'),
+                    online: online,
+                    lastSeenAt: presence.lastSeenAt,
+                  ),
                 if (compact) ...[Gap.xs, badge],
               ],
             ),
@@ -273,6 +348,17 @@ class _MemberRow extends StatelessWidget {
             child: ShadIconButton.ghost(
               icon: const Icon(LucideIcons.pencil, size: 16),
               onPressed: onEdit,
+            ),
+          ),
+          ShadTooltip(
+            builder: (_) => Text(active ? 'Deactivate' : 'Activate'),
+            child: ShadIconButton.ghost(
+              key: ValueKey('toggle-active-${member.id}'),
+              icon: Icon(
+                active ? LucideIcons.userX : LucideIcons.userCheck,
+                size: 16,
+              ),
+              onPressed: onToggleActive,
             ),
           ),
           ShadTooltip(

@@ -13,7 +13,7 @@ import '../core/security/token_service.dart';
 import '../entities/role.dart';
 import '../middleware/authenticate.dart';
 import '../middleware/require_role.dart';
-import '../realtime/inbox_hub.dart';
+import '../realtime/realtime_hub.dart';
 import 'auth_routes.dart';
 import 'department_routes.dart';
 import 'project_routes.dart';
@@ -29,6 +29,7 @@ import 'user_routes.dart';
 /// into the `/api/v1` group below.
 RelicRouter buildRouter({
   required TokenService tokens,
+  Future<void> Function(AuthClaims claims)? ensureActive,
   required HealthController healthController,
   required DocsController docsController,
   required AuthController authController,
@@ -37,10 +38,11 @@ RelicRouter buildRouter({
   required ProjectController projectController,
   required TaskController taskController,
   required InboxController inboxController,
-  required InboxHub inboxHub,
+  required RealtimeHub realtimeHub,
 }) {
   // Reusable access rules.
-  final authenticated = authenticate(tokens); // 401 without a valid token
+  // 401 without a valid token, or for an account deleted/deactivated since.
+  final authenticated = authenticate(tokens, ensureActive: ensureActive);
   final adminOnly = requireRole(Role.admin); // 403 unless admin
 
   // Health and API docs are public (outside /api/v1).
@@ -75,7 +77,7 @@ RelicRouter buildRouter({
     // Any signed-in account: direct messages inside the workspace, plus
     // the realtime socket (authenticated by its first frame).
     ..inject(
-      InboxRoutes(inboxController, inboxHub, authenticated: authenticated),
+      InboxRoutes(inboxController, realtimeHub, authenticated: authenticated),
     );
 
   router.fallback = respondWith(

@@ -118,6 +118,17 @@ void main() {
     return (ws, frames);
   }
 
+  /// The next frame of [type], skipping others (e.g. presence).
+  Future<Map<String, dynamic>> nextOf(
+    StreamQueue<Map<String, dynamic>> frames,
+    String type,
+  ) async {
+    while (true) {
+      final frame = await frames.next.timeout(const Duration(seconds: 5));
+      if (frame['type'] == type) return frame;
+    }
+  }
+
   Future<Map<String, dynamic>> sendMessage(
     String token,
     String to,
@@ -260,24 +271,128 @@ void main() {
       });
 
       final sent = await sendMessage(adaToken, 'admin/1', 'Ping!');
-      final pushed = await adminFrames.next.timeout(const Duration(seconds: 5));
+      final pushed = await nextOf(adminFrames, 'message');
       expect(pushed['type'], 'message');
       expect(pushed['data']['id'], sent['id']);
       // The sender's own tabs hear it too.
-      expect((await adaFrames.next)['type'], 'message');
+      expect((await nextOf(adaFrames, 'message'))['type'], 'message');
 
       await send(
         'POST',
         '/api/v1/inbox/conversations/user/$adaId/read',
         token: adminToken,
       );
-      final receipt = await adaFrames.next.timeout(const Duration(seconds: 5));
+      final receipt = await nextOf(adaFrames, 'read');
       expect(receipt['type'], 'read');
       expect(receipt['data']['reader'], {'role': 'admin', 'id': 1});
       expect(receipt['data']['messageIds'], [sent['id']]);
 
       adaWs.add(jsonEncode({'type': 'ping'}));
-      expect((await adaFrames.next)['type'], 'pong');
+      expect((await nextOf(adaFrames, 'pong'))['type'], 'pong');
+    });
+
+    test('presence: online while connected, lastSeenAt when gone', () async {
+      final (adaId, adaToken) = await createUser('ada@test.io');
+      final (adminWs, adminFrames) = await connect(adminToken);
+      addTearDown(adminWs.close);
+
+      final (adaWs, _) = await connect(adaToken);
+      final online = await nextOf(adminFrames, 'presence');
+      expect(online['data']['account'], {'role': 'user', 'id': adaId});
+      expect(online['data']['online'], isTrue);
+
+      // REST shows it too: team list and inbox contacts.
+      var (_, users, _) = await send('GET', '/api/v1/users', token: adminToken);
+      var ada = (users!['data'] as List).single as Map;
+      expect(ada['online'], isTrue);
+      expect(ada['isActive'], isTrue);
+      expect(ada['lastSeenAt'], isNotNull);
+      final (_, inbox, _) = await send(
+        'GET',
+        '/api/v1/inbox/conversations',
+        token: adminToken,
+      );
+      expect((inbox!['data'] as List).single['contact']['online'], isTrue);
+
+      await adaWs.close();
+      final offline = await nextOf(adminFrames, 'presence');
+      expect(offline['data']['online'], isFalse);
+      expect(offline['data']['lastSeenAt'], isNotNull);
+
+      (_, users, _) = await send('GET', '/api/v1/users', token: adminToken);
+      ada = (users!['data'] as List).single as Map;
+      expect(ada['online'], isFalse);
+      expect(
+        DateTime.parse(ada['lastSeenAt'] as String),
+        DateTime.parse(offline['data']['lastSeenAt'] as String),
+      );
+    });
+
+    test('deactivate: socket kicked, tokens dead, login refused', () async {
+      final (adaId, adaToken) = await createUser('ada@test.io');
+      final (_, loginBody, _) = await send(
+        'POST',
+        '/api/v1/auth/login',
+        json: {'email': 'ada@test.io', 'password': 'user-pass-1'},
+      );
+      final refreshToken = loginBody!['data']['refreshToken'] as String;
+      final (adaWs, adaFrames) = await connect(adaToken);
+
+      var (status, body, _) = await send(
+        'PATCH',
+        '/api/v1/users/$adaId',
+        json: {'isActive': false},
+        token: adminToken,
+      );
+      expect(status, 200);
+      expect(body!['data']['isActive'], isFalse);
+
+      expect((await nextOf(adaFrames, 'deactivated'))['type'], 'deactivated');
+      await adaFrames.rest.drain<void>().timeout(const Duration(seconds: 5));
+      expect(adaWs.closeCode, 4403);
+
+      // The still-unexpired access token no longer works…
+      (status, _, _) = await send('GET', '/api/v1/auth/me', token: adaToken);
+      expect(status, 401);
+      // …nor the refresh token, nor a new login, nor a new socket.
+      (status, _, _) = await send(
+        'POST',
+        '/api/v1/auth/refresh',
+        json: {'refreshToken': refreshToken},
+      );
+      expect(status, 401);
+      (status, body, _) = await send(
+        'POST',
+        '/api/v1/auth/login',
+        json: {'email': 'ada@test.io', 'password': 'user-pass-1'},
+      );
+      expect(status, 403);
+      expect(body!['error']['message'], contains('deactivated'));
+      final ws = await WebSocket.connect(
+        'ws://127.0.0.1:${base.port}/api/v1/inbox/ws',
+      );
+      ws.add(jsonEncode({'type': 'auth', 'token': adaToken}));
+      await ws.drain<void>().timeout(const Duration(seconds: 5));
+      expect(ws.closeCode, 4403);
+
+      // Can't be messaged; shows as inactive in the inbox.
+      (status, _, _) = await send(
+        'POST',
+        '/api/v1/inbox/conversations/user/$adaId/messages',
+        json: {'body': 'hello?'},
+        token: adminToken,
+      );
+      expect(status, 409);
+
+      // Reactivated: can sign in again.
+      (status, _, _) = await send(
+        'PATCH',
+        '/api/v1/users/$adaId',
+        json: {'isActive': true},
+        token: adminToken,
+      );
+      expect(status, 200);
+      expect(await login('ada@test.io', 'user-pass-1'), isNotEmpty);
     });
 
     test('socket: a bad token is closed with 4401', () async {

@@ -217,6 +217,11 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'Wrong email or password.',
             'Invalid email or password',
           ),
+          '403': _error(
+            403,
+            'Right password, but the user was deactivated by their admin.',
+            'This account has been deactivated. Contact your admin.',
+          ),
           '422': _errorResponse('ValidationFailed'),
         },
       },
@@ -539,6 +544,9 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           'departmentId',
           'createdAt',
           'updatedAt',
+          'isActive',
+          'lastSeenAt',
+          'online',
         ],
         'properties': {
           'id': {'type': 'integer', 'format': 'int64', 'example': 1},
@@ -565,6 +573,21 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'type': ['string', 'null'],
             'format': 'date-time',
             'example': null,
+          },
+          'isActive': {
+            'type': 'boolean',
+            'description':
+                '`false` = deactivated: can\'t sign in, all sessions ended.',
+          },
+          'lastSeenAt': {
+            'type': ['string', 'null'],
+            'format': 'date-time',
+            'description':
+                'Last time the user was connected to the app; `null` = never.',
+          },
+          'online': {
+            'type': 'boolean',
+            'description': 'Connected right now (open realtime socket).',
           },
         },
       },
@@ -623,6 +646,11 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
                 'Optional. One of the caller\'s departments; `null` = none.',
             'example': 2,
           },
+          'isActive': {
+            'type': 'boolean',
+            'description': '`false` deactivates, `true` reactivates.',
+            'example': false,
+          },
         },
       },
       'UpdateUserRequest': {
@@ -630,7 +658,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'minProperties': 1,
         'description':
             'At least one field. Unknown keys are ignored. '
-            'Sending `password` replaces it.',
+            'Sending `password` replaces it. `isActive: false` deactivates '
+            'the user: their refresh tokens are revoked, their access token '
+            'stops working, and every open app logs out at once (socket '
+            '`deactivated`, close 4403).',
         'properties': {
           'name': {'type': 'string', 'maxLength': 100, 'example': 'Ada L.'},
           'email': {

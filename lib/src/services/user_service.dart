@@ -2,25 +2,46 @@ import '../core/exceptions/app_exception.dart';
 import '../core/security/password_hasher.dart';
 import '../dtos/user/create_user_dto.dart';
 import '../dtos/user/update_user_dto.dart';
+import '../entities/account_ref.dart';
 import '../entities/page.dart';
+import '../entities/realtime_event.dart';
+import '../entities/role.dart';
 import '../entities/user.dart';
 import '../repositories/admin_repository.dart';
 import '../repositories/department_repository.dart';
+import '../repositories/refresh_token_repository.dart';
 import '../repositories/user_repository.dart';
 import 'email_rules.dart';
+import 'realtime.dart';
 
 /// Business logic for users. Every operation is scoped to the calling
 /// admin ([adminId]): an admin only sees and manages their own users, and
 /// another admin's user is reported as 404. A user's department must be
-/// one of the same admin's departments (422 otherwise). Knows nothing
-/// about HTTP.
+/// one of the same admin's departments (422 otherwise). Deactivating a
+/// user revokes their refresh tokens and closes their realtime sockets, so
+/// every app they are signed into logs out. Knows nothing about HTTP.
 class UserService {
-  UserService(this._users, this._admins, this._departments, this._hasher);
+  UserService(
+    this._users,
+    this._admins,
+    this._departments,
+    this._hasher, {
+    this._refreshTokens,
+    this._publisher = const NoopRealtimePublisher(),
+    this._presence = const NoPresence(),
+  });
 
   final UserRepository _users;
   final AdminRepository _admins;
   final DepartmentRepository _departments;
   final PasswordHasher _hasher;
+  final RefreshTokenRepository? _refreshTokens;
+  final RealtimePublisher _publisher;
+  final PresenceRegistry _presence;
+
+  /// Whether user [id] is connected right now.
+  bool isOnline(int id) =>
+      _presence.isOnline(AccountRef(role: Role.user, id: id));
 
   /// One page of the caller's users, optionally only one department.
   Future<Page<User>> list(
@@ -57,17 +78,25 @@ class UserService {
     if (dto.departmentIdProvided) {
       await _ensureDepartment(adminId, dto.departmentId);
     }
-    return _users.update(
+    final updated = await _users.update(
       existing.copyWith(
         name: dto.name ?? existing.name,
         email: dto.email ?? existing.email,
         departmentId: dto.departmentIdProvided
             ? dto.departmentId
             : existing.departmentId,
+        isActive: dto.isActive ?? existing.isActive,
         updatedAt: DateTime.now(),
       ),
       passwordHash: dto.password == null ? null : _hasher.hash(dto.password!),
     );
+    if (existing.isActive && !updated.isActive) {
+      await _refreshTokens?.revokeAllForUser(id);
+      _publisher.publish(
+        AccountDeactivated(AccountRef(role: Role.user, id: id)),
+      );
+    }
+    return updated;
   }
 
   /// `null` (no department) is always fine; otherwise it must be one of

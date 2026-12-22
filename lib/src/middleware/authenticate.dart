@@ -13,17 +13,24 @@ extension RequestAuthX on Request {
 
 /// Requires `Authorization: Bearer <token>`; verifies it with [tokens] and
 /// stores the claims on the request (`req.auth`). Otherwise 401.
-Middleware authenticate(TokenService tokens) {
+///
+/// [ensureActive], when given, runs next (e.g. `AuthService.ensureActive`):
+/// it throws 401 for an account deleted or deactivated after its token was
+/// issued.
+Middleware authenticate(
+  TokenService tokens, {
+  Future<void> Function(AuthClaims claims)? ensureActive,
+}) {
   return (Handler next) {
-    return (Request req) {
+    return (Request req) async {
       final header = req.headers['authorization']?.firstOrNull ?? '';
       const scheme = 'bearer ';
       if (!header.toLowerCase().startsWith(scheme)) {
         throw const UnauthorizedException('Missing bearer token');
       }
-      _authProperty[req] = tokens.verify(
-        header.substring(scheme.length).trim(),
-      );
+      final claims = tokens.verify(header.substring(scheme.length).trim());
+      if (ensureActive != null) await ensureActive(claims);
+      _authProperty[req] = claims;
       return next(req);
     };
   };

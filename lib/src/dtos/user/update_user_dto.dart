@@ -15,6 +15,9 @@ abstract class UpdateUserDto with _$UpdateUserDto {
     String? password,
     int? departmentId,
 
+    /// `false` deactivates, `true` reactivates; `null` = unchanged.
+    bool? isActive,
+
     /// Whether `departmentId` was in the body: `null` then means "remove
     /// from the department", while an absent key means "unchanged".
     // ignore: invalid_annotation_target

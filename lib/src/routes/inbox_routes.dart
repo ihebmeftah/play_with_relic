@@ -1,16 +1,16 @@
 import 'package:relic/relic.dart';
 
 import '../controllers/inbox_controller.dart';
-import '../realtime/inbox_hub.dart';
+import '../realtime/realtime_hub.dart';
 
 /// Mounts the inbox under `/inbox`. REST routes need [authenticated]
 /// (admins and users alike); the WebSocket authenticates with its first
-/// frame instead (see [InboxHub]).
+/// frame instead (see [RealtimeHub]).
 class InboxRoutes implements RouterInjectable {
   InboxRoutes(this._controller, this._hub, {required this.authenticated});
 
   final InboxController _controller;
-  final InboxHub _hub;
+  final RealtimeHub _hub;
   final Middleware authenticated;
 
   @override

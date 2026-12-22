@@ -12,7 +12,7 @@ import '../middleware/authenticate.dart';
 import '../services/inbox_service.dart';
 
 /// HTTP layer for the inbox. Any signed-in account (admin or user); the
-/// realtime side is `InboxHub`.
+/// realtime side is `RealtimeHub`.
 class InboxController {
   InboxController(this._service);
 
@@ -25,7 +25,7 @@ class InboxController {
       'data': [
         for (final c in rows)
           ConversationResponseDto(
-            contact: ContactDto.fromAccount(c.contact),
+            contact: ContactDto.fromAccount(c.contact, online: c.online),
             lastMessage: c.lastMessage == null
                 ? null
                 : MessageResponseDto.fromEntity(c.lastMessage!),

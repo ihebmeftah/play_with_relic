@@ -30,6 +30,11 @@ Contact _$ContactFromJson(Map<String, dynamic> json) => Contact(
   id: (json['id'] as num).toInt(),
   name: json['name'] as String,
   email: json['email'] as String,
+  online: json['online'] as bool? ?? false,
+  lastSeenAt: json['lastSeenAt'] == null
+      ? null
+      : DateTime.parse(json['lastSeenAt'] as String),
+  isActive: json['isActive'] as bool? ?? true,
 );
 
 Message _$MessageFromJson(Map<String, dynamic> json) => Message(

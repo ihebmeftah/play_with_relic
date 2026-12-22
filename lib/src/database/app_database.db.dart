@@ -526,6 +526,25 @@ const _usersDefinition = TableDefinition("users", [
     unique: false,
     references: ForeignKey("departments", "id", onDelete: "set null"),
   ),
+  ColumnDefinition(
+    name: "is_active",
+    field: "isActive",
+    type: ScalarType.boolean,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    defaultValue: true,
+  ),
+  ColumnDefinition(
+    name: "last_seen_at",
+    field: "lastSeenAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
 ]);
 models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   id: decodeValue<int>(row[0]),
@@ -536,6 +555,8 @@ models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   passwordHash: decodeValue<String>(row[5]),
   adminId: decodeValue<int>(row[6]),
   departmentId: row[7] == null ? null : decodeValue<int>(row[7]),
+  isActive: decodeValue<bool>(row[8]),
+  lastSeenAt: row[9] == null ? null : decodeValue<DateTime>(row[9]),
 );
 
 /// An immutable query over the users table.
@@ -588,6 +609,8 @@ final class UserRowTable {
     Filter<String>? passwordHash,
     Filter<int>? adminId,
     Filter<int?>? departmentId,
+    Filter<bool>? isActive,
+    Filter<DateTime?>? lastSeenAt,
   }) => UserRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -598,6 +621,8 @@ final class UserRowTable {
       "passwordHash": ?passwordHash,
       "adminId": ?adminId,
       "departmentId": ?departmentId,
+      "isActive": ?isActive,
+      "lastSeenAt": ?lastSeenAt,
     }),
   );
 
@@ -612,6 +637,8 @@ final class UserRowTable {
     Filter<String>? passwordHash,
     Filter<int>? adminId,
     Filter<int?>? departmentId,
+    Filter<bool>? isActive,
+    Filter<DateTime?>? lastSeenAt,
   }) => UserRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -622,6 +649,8 @@ final class UserRowTable {
       "passwordHash": ?passwordHash,
       "adminId": ?adminId,
       "departmentId": ?departmentId,
+      "isActive": ?isActive,
+      "lastSeenAt": ?lastSeenAt,
     }),
   );
 
@@ -635,6 +664,8 @@ final class UserRowTable {
     Direction? passwordHash,
     Direction? adminId,
     Direction? departmentId,
+    Direction? isActive,
+    Direction? lastSeenAt,
   }) => UserRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -645,6 +676,8 @@ final class UserRowTable {
       "passwordHash": ?passwordHash,
       "adminId": ?adminId,
       "departmentId": ?departmentId,
+      "isActive": ?isActive,
+      "lastSeenAt": ?lastSeenAt,
     }),
   );
 
@@ -678,6 +711,8 @@ abstract interface class UserRowCreate {
     required String passwordHash,
     required int adminId,
     int? departmentId,
+    bool isActive,
+    DateTime? lastSeenAt,
   });
 }
 
@@ -693,6 +728,8 @@ final class _UserRowCreate implements UserRowCreate {
     Object? passwordHash = _absent,
     Object? adminId = _absent,
     Object? departmentId = _absent,
+    Object? isActive = _absent,
+    Object? lastSeenAt = _absent,
   }) => _query.insert({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -701,6 +738,8 @@ final class _UserRowCreate implements UserRowCreate {
     if (_provided(passwordHash)) "passwordHash": passwordHash,
     if (_provided(adminId)) "adminId": adminId,
     if (_provided(departmentId)) "departmentId": departmentId,
+    if (_provided(isActive)) "isActive": isActive,
+    if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
   });
 }
 
@@ -716,6 +755,8 @@ abstract interface class UserRowUpdate {
     String passwordHash,
     int adminId,
     int? departmentId,
+    bool isActive,
+    DateTime? lastSeenAt,
   });
 }
 
@@ -732,6 +773,8 @@ final class _UserRowUpdate implements UserRowUpdate {
     Object? passwordHash = _absent,
     Object? adminId = _absent,
     Object? departmentId = _absent,
+    Object? isActive = _absent,
+    Object? lastSeenAt = _absent,
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -740,6 +783,8 @@ final class _UserRowUpdate implements UserRowUpdate {
     if (_provided(passwordHash)) "passwordHash": passwordHash,
     if (_provided(adminId)) "adminId": adminId,
     if (_provided(departmentId)) "departmentId": departmentId,
+    if (_provided(isActive)) "isActive": isActive,
+    if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
   });
 }
 
@@ -765,6 +810,8 @@ abstract interface class UserRowCreateIfAbsent {
     required String passwordHash,
     required int adminId,
     int? departmentId,
+    bool isActive,
+    DateTime? lastSeenAt,
   });
 }
 
@@ -781,6 +828,8 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     Object? passwordHash = _absent,
     Object? adminId = _absent,
     Object? departmentId = _absent,
+    Object? isActive = _absent,
+    Object? lastSeenAt = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -789,6 +838,8 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     if (_provided(passwordHash)) "passwordHash": passwordHash,
     if (_provided(adminId)) "adminId": adminId,
     if (_provided(departmentId)) "departmentId": departmentId,
+    if (_provided(isActive)) "isActive": isActive,
+    if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
   }, conflictField: target._field);
 }
 

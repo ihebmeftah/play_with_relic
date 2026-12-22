@@ -18,5 +18,11 @@ abstract class User with _$User {
     int? departmentId,
     required DateTime createdAt,
     DateTime? updatedAt,
+
+    /// `false` = deactivated: can't sign in, every session ended.
+    @Default(true) bool isActive,
+
+    /// Last time the user was connected (realtime). `null` = never.
+    DateTime? lastSeenAt,
   }) = _User;
 }

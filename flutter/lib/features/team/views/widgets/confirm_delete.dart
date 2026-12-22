@@ -6,6 +6,7 @@ Future<bool> confirmDelete(
   BuildContext context, {
   required String title,
   required String message,
+  String confirmLabel = 'Delete',
 }) async {
   final ok = await showShadDialog<bool>(
     context: context,
@@ -19,7 +20,7 @@ Future<bool> confirmDelete(
         ),
         ShadButton.destructive(
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Delete'),
+          child: Text(confirmLabel),
         ),
       ],
     ),

@@ -172,13 +172,23 @@ const invalidCredentials = ApiException(
 
 // ------------------------------------------------------------------ team
 
-TeamMember member(int id, {String? name, int? departmentId}) => TeamMember(
+TeamMember member(
+  int id, {
+  String? name,
+  int? departmentId,
+  bool isActive = true,
+  bool online = false,
+  DateTime? lastSeenAt,
+}) => TeamMember(
   id: id,
   name: name ?? 'User $id',
   email: 'user$id@example.com',
   adminId: 1,
   departmentId: departmentId,
   createdAt: DateTime.utc(2026, 1, 15),
+  isActive: isActive,
+  online: online,
+  lastSeenAt: lastSeenAt,
 );
 
 Department department(int id, String name, {int userCount = 0}) => Department(
@@ -255,6 +265,24 @@ class FakeTeamRepository extends TeamRepository {
         return m;
       });
 
+  /// `(id, active)` per activate/deactivate call.
+  final statusChanges = <(int, bool)>[];
+
+  @override
+  Future<TeamMember> setMemberActive(int id, {required bool active}) async =>
+      _check(() {
+        statusChanges.add((id, active));
+        final i = members_.indexWhere((m) => m.id == id);
+        final m = members_[i];
+        return members_[i] = member(
+          m.id,
+          name: m.name,
+          departmentId: m.departmentId,
+          isActive: active,
+          lastSeenAt: m.lastSeenAt,
+        );
+      });
+
   @override
   Future<void> deleteMember(int id) async => _check(() {
     deletedMembers.add(id);
@@ -288,6 +316,14 @@ class FakeTeamApi implements TeamApi {
   Future<PagedResponse<TeamMember>> Function(int page, int pageSize, int? d)?
   onList;
   Future<ApiResponse<TeamMember>> Function(CreateMemberRequest body)? onCreate;
+  Future<ApiResponse<TeamMember>> Function(int id, MemberStatusRequest body)?
+  onStatus;
+
+  @override
+  Future<ApiResponse<TeamMember>> setMemberStatus(
+    int id,
+    MemberStatusRequest body,
+  ) => onStatus!(id, body);
 
   @override
   Future<PagedResponse<TeamMember>> listMembers({
@@ -628,13 +664,22 @@ class FakeTasksApi implements TasksApi {
 /// The signed-in [testUser] (admin 1) as an inbox account.
 final testMe = AccountRef(role: UserRole.admin, id: testUser.id);
 
-Contact contact(int id, {String? name, UserRole role = UserRole.user}) =>
-    Contact(
-      role: role,
-      id: id,
-      name: name ?? 'User $id',
-      email: 'user$id@example.com',
-    );
+Contact contact(
+  int id, {
+  String? name,
+  UserRole role = UserRole.user,
+  bool online = false,
+  DateTime? lastSeenAt,
+  bool isActive = true,
+}) => Contact(
+  role: role,
+  id: id,
+  name: name ?? 'User $id',
+  email: 'user$id@example.com',
+  online: online,
+  lastSeenAt: lastSeenAt,
+  isActive: isActive,
+);
 
 /// In-memory [InboxRepository] for widget tests. [contacts] are the
 /// workspace; messages are kept per contact in [threads].

@@ -20,6 +20,9 @@ abstract interface class RefreshTokenRepository {
   /// Returns `false` if it was already revoked (or doesn't exist), so two
   /// concurrent refreshes with the same token can't both succeed.
   Future<bool> revoke(int id);
+
+  /// Revokes every active refresh token of user [userId] (deactivation).
+  Future<void> revokeAllForUser(int userId);
 }
 
 /// PostgreSQL implementation using `package:orm`.
@@ -63,6 +66,15 @@ class OrmRefreshTokenRepository implements RefreshTokenRepository {
       parameters: [DateTime.now(), id],
     );
     return result.affectedRows == 1;
+  }
+
+  @override
+  Future<void> revokeAllForUser(int userId) async {
+    await _db.session.run(
+      'UPDATE "refresh_tokens" SET "revoked_at" = \$1 '
+      'WHERE "user_id" = \$2 AND "revoked_at" IS NULL',
+      parameters: [DateTime.now(), userId],
+    );
   }
 }
 

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taskflow/app/router/app_router.dart';
 import 'package:taskflow/features/auth/models/user.dart';
+import 'package:taskflow/features/auth/views/login_screen.dart';
 import 'package:taskflow/features/inbox/models/inbox.dart';
 import 'package:taskflow/features/inbox/views/inbox_screen.dart';
 import 'package:taskflow/features/inbox/views/widgets/thread_view.dart';
@@ -209,5 +210,59 @@ void main() {
     await settle(tester);
     expect(find.byType(ThreadView), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('thread header shows presence; deactivated contact is '
+      'read-only', (tester) async {
+    final socket = FakeInboxSocket();
+    final repo = FakeInboxRepository(
+      contacts: [
+        contact(5, name: 'Ada Lovelace', online: true),
+        contact(6, name: 'Bob Builder', isActive: false),
+      ],
+    );
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(restored: testUser),
+      inbox: repo,
+      socket: socket,
+    );
+    await go(tester, '/inbox?contact=user:5');
+    final header = find.byKey(const ValueKey('thread-presence'));
+    expect(
+      find.descendant(of: header, matching: find.text('Online')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('online-dot')), findsWidgets);
+
+    socket.emit(
+      PresenceUpdate(account: ada, online: false, lastSeenAt: DateTime.now()),
+    );
+    await settle(tester);
+    expect(
+      find.descendant(of: header, matching: find.text('Last seen just now')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('online-dot')), findsNothing);
+
+    await go(tester, '/inbox?contact=user:6');
+    expect(find.byKey(const ValueKey('message-input')), findsNothing);
+    expect(find.textContaining('This account is deactivated'), findsOneWidget);
+  });
+
+  testWidgets('deactivated over the socket: signed out with a toast', (
+    tester,
+  ) async {
+    final socket = FakeInboxSocket();
+    final auth = FakeAuthRepository(restored: testUser);
+    await pumpApp(tester, auth: auth, inbox: seeded(), socket: socket);
+
+    socket.emit(const AccountDeactivated());
+    await settle(tester);
+    expect(auth.loggedOut, isTrue);
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(find.text('Your account has been deactivated'), findsOneWidget);
+    expect(socket.stops, greaterThan(0));
+    await drainToasts(tester);
   });
 }

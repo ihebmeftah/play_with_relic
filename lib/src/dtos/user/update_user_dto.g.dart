@@ -12,6 +12,7 @@ _UpdateUserDto _$UpdateUserDtoFromJson(Map<String, dynamic> json) =>
       email: json['email'] as String?,
       password: json['password'] as String?,
       departmentId: (json['departmentId'] as num?)?.toInt(),
+      isActive: json['isActive'] as bool?,
     );
 
 Map<String, dynamic> _$UpdateUserDtoToJson(_UpdateUserDto instance) =>
@@ -20,4 +21,5 @@ Map<String, dynamic> _$UpdateUserDtoToJson(_UpdateUserDto instance) =>
       'email': instance.email,
       'password': instance.password,
       'departmentId': instance.departmentId,
+      'isActive': instance.isActive,
     };

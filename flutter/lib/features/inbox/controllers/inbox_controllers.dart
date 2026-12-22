@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import '../../../app/di/core_providers.dart';
 import '../../../app/di/injection.dart';
 import '../../auth/controllers/session_controller.dart';
 import '../data/inbox_repository.dart';
@@ -35,13 +36,63 @@ class InboxConnection extends _$InboxConnection {
     if (me == null) return InboxSocketStatus.offline;
     socket.start();
     final sub = socket.statusChanges.listen((s) => state = s);
+    final kicked = socket.events
+        .where((e) => e is AccountDeactivated)
+        .listen((_) => unawaited(_signOutDeactivated()));
     ref.onDispose(() {
       unawaited(sub.cancel());
+      unawaited(kicked.cancel());
       unawaited(socket.stop());
     });
     return socket.status;
   }
+
+  /// The admin deactivated this account: the server already revoked every
+  /// token, so sign out locally (the router then shows the login page).
+  Future<void> _signOutDeactivated() async {
+    final toaster = ref.read(toasterProvider);
+    await ref.read(sessionControllerProvider.notifier).signOut();
+    toaster.error(
+      'Your account has been deactivated',
+      description: 'Contact your admin to get access again.',
+    );
+  }
 }
+
+/// Live presence changes since the lists were loaded, keyed by account.
+/// Views combine it with the loaded value via [presenceOf].
+@Riverpod(keepAlive: true)
+class InboxPresence extends _$InboxPresence {
+  @override
+  Map<AccountRef, Presence> build() {
+    final me = ref.watch(inboxMeProvider);
+    if (me == null) return const {};
+    final socket = ref.watch(inboxSocketProvider);
+    final sub = socket.events.listen((event) {
+      if (event is PresenceUpdate) {
+        state = {
+          ...state,
+          event.account: Presence(
+            online: event.online,
+            lastSeenAt: event.lastSeenAt ?? state[event.account]?.lastSeenAt,
+          ),
+        };
+      }
+    });
+    // After a drop, an online flag may be stale: trust the refetched lists.
+    _refetchOnReconnect(ref, () => state = const {});
+    ref.onDispose(sub.cancel);
+    return const {};
+  }
+}
+
+/// [account]'s presence: the live value if one arrived, else the loaded one.
+Presence presenceOf(
+  Map<AccountRef, Presence> live,
+  AccountRef account, {
+  required bool online,
+  DateTime? lastSeenAt,
+}) => live[account] ?? Presence(online: online, lastSeenAt: lastSeenAt);
 
 /// Calls [onReconnect] whenever the socket comes back live after a drop:
 /// events sent meanwhile were missed, so state must be refetched.
@@ -136,6 +187,8 @@ class InboxConversations extends _$InboxConversations {
             else
               c,
         ]);
+      case PresenceUpdate() || AccountDeactivated():
+        break; // presence lives in InboxPresence
     }
   }
 

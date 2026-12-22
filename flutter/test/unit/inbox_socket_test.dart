@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taskflow/core/storage/token_storage.dart';
+import 'package:taskflow/features/auth/models/user.dart';
 import 'package:taskflow/features/inbox/data/inbox_socket.dart';
 import 'package:taskflow/features/inbox/models/inbox.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -183,6 +184,44 @@ void main() {
     await socket.stop();
     expect(channels.single.fakeSink.closed, isTrue);
     expect(socket.status, InboxSocketStatus.offline);
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    expect(channels, hasLength(1));
+  });
+
+  test('presence frames become PresenceUpdate events', () async {
+    final events = <InboxEvent>[];
+    socket.events.listen(events.add);
+    socket.start();
+    await pump();
+    await pump();
+    channels.single.serverSend({
+      'type': 'presence',
+      'data': {
+        'account': {'role': 'user', 'id': 5},
+        'online': false,
+        'lastSeenAt': '2026-12-22T09:00:00Z',
+      },
+    });
+    await pump();
+    final update = events.single as PresenceUpdate;
+    expect(update.account, const AccountRef(role: UserRole.user, id: 5));
+    expect(update.online, isFalse);
+    expect(update.lastSeenAt, DateTime.utc(2026, 12, 22, 9));
+  });
+
+  test('deactivated + 4403: one event, then stop for good', () async {
+    final events = <InboxEvent>[];
+    socket.events.listen(events.add);
+    socket.start();
+    await pump();
+    await pump();
+    channels.single.serverSend({'type': 'deactivated'});
+    await channels.single.serverClose(InboxSocket.deactivatedCode);
+    await pump();
+    await pump();
+    expect(events.whereType<AccountDeactivated>(), hasLength(1));
+    expect(socket.status, InboxSocketStatus.offline);
+    expect(refresher.calls, 0);
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     expect(channels, hasLength(1));
   });

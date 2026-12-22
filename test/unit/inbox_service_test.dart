@@ -1,8 +1,8 @@
 import 'package:play_with_relic/src/core/exceptions/app_exception.dart';
 import 'package:play_with_relic/src/entities/account_ref.dart';
-import 'package:play_with_relic/src/entities/inbox_event.dart';
+import 'package:play_with_relic/src/entities/realtime_event.dart';
 import 'package:play_with_relic/src/entities/role.dart';
-import 'package:play_with_relic/src/services/inbox_publisher.dart';
+import 'package:play_with_relic/src/services/realtime.dart';
 import 'package:play_with_relic/src/services/inbox_service.dart';
 import 'package:test/test.dart';
 
@@ -10,11 +10,11 @@ import '../support/fake_admin_repository.dart';
 import '../support/fake_message_repository.dart';
 import '../support/fake_user_repository.dart';
 
-class RecordingPublisher implements InboxPublisher {
-  final events = <InboxEvent>[];
+class RecordingPublisher implements RealtimePublisher {
+  final events = <RealtimeEvent>[];
 
   @override
-  void publish(InboxEvent event) => events.add(event);
+  void publish(RealtimeEvent event) => events.add(event);
 }
 
 void main() {

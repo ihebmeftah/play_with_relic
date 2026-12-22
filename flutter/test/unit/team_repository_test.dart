@@ -1,8 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:taskflow/core/network/api_exception.dart';
+import 'package:taskflow/core/network/api_response.dart';
 import 'package:taskflow/core/network/paged_response.dart';
 import 'package:taskflow/features/team/data/team_repository.dart';
+import 'package:taskflow/features/team/models/team_member.dart';
 import 'package:taskflow/features/team/models/team_requests.dart';
 
 import '../support/fakes.dart';
@@ -93,5 +95,42 @@ void main() {
       DepartmentRequest.fromForm({'name': 'Eng', 'description': '  '}).toJson(),
       {'name': 'Eng', 'description': null},
     );
+  });
+
+  test('setMemberActive PATCHes only isActive', () async {
+    (int, Map<String, dynamic>)? sent;
+    api.onStatus = (id, body) async {
+      sent = (id, body.toJson());
+      return ApiResponse(data: member(id, isActive: false));
+    };
+    final m = await repo.setMemberActive(3, active: false);
+    expect(sent?.$1, 3);
+    expect(sent?.$2, {'isActive': false});
+    expect(m.isActive, isFalse);
+  });
+
+  test('member JSON carries status fields, with defaults', () {
+    final full = TeamMember.fromJson({
+      'id': 1,
+      'name': 'Ada',
+      'email': 'a@x.io',
+      'adminId': 1,
+      'createdAt': '2026-01-01T00:00:00Z',
+      'isActive': false,
+      'lastSeenAt': '2026-12-01T10:00:00Z',
+      'online': true,
+    });
+    expect(full.isActive, isFalse);
+    expect(full.online, isTrue);
+    expect(full.lastSeenAt, DateTime.utc(2026, 12, 1, 10));
+    final old = TeamMember.fromJson({
+      'id': 1,
+      'name': 'Ada',
+      'email': 'a@x.io',
+      'adminId': 1,
+      'createdAt': '2026-01-01T00:00:00Z',
+    });
+    expect(old.isActive, isTrue);
+    expect(old.online, isFalse);
   });
 }

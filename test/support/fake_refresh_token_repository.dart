@@ -43,4 +43,13 @@ class FakeRefreshTokenRepository implements RefreshTokenRepository {
     _rows[id] = token.copyWith(revokedAt: DateTime.now());
     return true;
   }
+
+  @override
+  Future<void> revokeAllForUser(int userId) async {
+    for (final t in _rows.values.toList()) {
+      if (t.role == Role.user && t.accountId == userId && t.revokedAt == null) {
+        _rows[t.id] = t.copyWith(revokedAt: DateTime.now());
+      }
+    }
+  }
 }
