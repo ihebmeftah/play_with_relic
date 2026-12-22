@@ -242,7 +242,7 @@ final class AvatarControllerProvider
   AvatarController create() => AvatarController();
 }
 
-String _$avatarControllerHash() => r'ce5b86246866e63d62c490cd2ec845891c5ee3ee';
+String _$avatarControllerHash() => r'972e296428a4f566b45d6830cd3f5865665182fe';
 
 /// Profile photo: pick + upload, or remove. State = the running action
 /// (`AsyncData(uploading)` while busy). Errors, including a file the API

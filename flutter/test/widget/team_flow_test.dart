@@ -185,17 +185,17 @@ void main() {
     await drainToasts(tester);
   });
 
-  testWidgets('non-admins see an admins-only message', (tester) async {
-    final member = User(
-      id: 2,
-      name: 'Bob Member',
-      email: 'bob@example.com',
-      role: UserRole.user,
-      createdAt: DateTime.utc(2026),
-    );
-    await pumpApp(tester, auth: FakeAuthRepository(restored: member));
-    await openTeam(tester);
-    expect(find.text('Admins only'), findsOneWidget);
+  testWidgets('members without a users permission get no Team page', (
+    tester,
+  ) async {
+    await pumpApp(tester, auth: FakeAuthRepository(restored: memberUser()));
+    expect(find.text('Team'), findsNothing); // not in the sidebar
+    ProviderScope.containerOf(tester.element(find.byType(HomeScreen)))
+        .read(appRouterProvider)
+        .go('/team');
+    await settle(tester);
+    expect(find.byType(TeamScreen), findsNothing);
+    expect(find.byType(HomeScreen), findsOneWidget); // redirected
   });
 
   testWidgets('team page fits a 390px phone', (tester) async {

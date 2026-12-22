@@ -259,7 +259,7 @@ void main() {
       expect(status, 401);
     });
 
-    test('users get 403 on every /users route', () async {
+    test('users without users.* permissions get 403 on /users', () async {
       final (id, userToken) = await createUser('ada@test.io');
       for (final (method, path) in [
         ('GET', '/api/v1/users'),
@@ -274,7 +274,7 @@ void main() {
           token: userToken,
         );
         expect(status, 403, reason: '$method $path');
-        expect(body!['error']['message'], 'Requires the admin role');
+        expect(body!['error']['message'], startsWith('Requires one of: '));
       }
     });
 

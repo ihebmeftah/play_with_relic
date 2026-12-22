@@ -1,28 +1,52 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart' show ShadColorScheme;
 
+import '../../../../app/di/core_providers.dart';
 import '../../../../core/theme/theme_extensions.dart';
+import '../../../../core/utils/api_url.dart';
 import '../../../../core/widgets/presence.dart';
 
-/// Initials in a circle; admins get the primary tint, online people a dot.
-class ContactAvatar extends StatelessWidget {
+/// Someone's profile photo ([avatarUrl], a path on the API), or their
+/// initials in a circle when they have none or it can't be loaded. Admins
+/// get the primary tint, online people a dot. Used by the inbox and the
+/// team list.
+class ContactAvatar extends ConsumerWidget {
   const ContactAvatar({
     super.key,
     required this.initials,
+    this.avatarUrl,
     this.admin = false,
     this.online = false,
     this.size = 36,
   });
 
   final String initials;
+  final String? avatarUrl;
   final bool admin;
   final bool online;
   final double size;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
-    return OnlineBadge(online: online, child: _circle(context, colors));
+    final fallback = _circle(context, colors);
+    final photo = apiUrl(ref.watch(appEnvProvider).apiBaseUrl, avatarUrl);
+    return OnlineBadge(
+      online: online,
+      child: photo == null
+          ? fallback
+          : ClipOval(
+              child: Image.network(
+                photo.toString(),
+                key: ValueKey(photo),
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => fallback,
+              ),
+            ),
+    );
   }
 
   Widget _circle(BuildContext context, ShadColorScheme colors) {

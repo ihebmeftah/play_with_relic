@@ -1,5 +1,8 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import '../../../core/utils/api_url.dart';
+import 'permission.dart';
+
 part 'user.g.dart';
 
 @JsonEnum()
@@ -29,6 +32,7 @@ class User {
     required this.createdAt,
     this.updatedAt,
     this.avatarUrl,
+    this.permissions = const [],
   });
 
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
@@ -49,15 +53,37 @@ class User {
   /// (`/api/v1/avatars/...`); `null` = no photo (initials are shown).
   final String? avatarUrl;
 
+  /// Permission keys (`projects.create`, …). An admin gets them all.
+  @JsonKey(defaultValue: <String>[])
+  final List<String> permissions;
+
   /// Absolute URL of the photo on the API at [apiBaseUrl], or `null`.
-  Uri? avatarUri(String apiBaseUrl) {
-    final path = avatarUrl;
-    if (path == null || path.isEmpty) return null;
-    final base = apiBaseUrl.endsWith('/')
-        ? apiBaseUrl.substring(0, apiBaseUrl.length - 1)
-        : apiBaseUrl;
-    return Uri.tryParse('$base$path');
+  Uri? avatarUri(String apiBaseUrl) => apiUrl(apiBaseUrl, avatarUrl);
+
+  /// Whether this account may [permission] (admins may do everything).
+  bool can(Permission permission) =>
+      isAdmin || permissions.contains(permission.key);
+
+  bool canAny(Iterable<Permission> any) => any.any(can);
+
+  /// The Team page (members list).
+  bool get canSeeTeam => canAny(teamPermissions);
+
+  /// Reading members and departments (people pickers, Team page).
+  bool get canPickPeople => canAny(peoplePickerPermissions);
+
+  /// Whether the app page at [path] is open to this account.
+  bool canOpen(String path) {
+    bool under(String root) => path == root || path.startsWith('$root/');
+    if (under('/team')) return canSeeTeam;
+    if (under('/inbox')) return can(Permission.inbox);
+    return true;
   }
+
+  /// Value-equal fingerprint of what this account may do: providers that
+  /// load permission-filtered data watch it to refetch when it changes.
+  String get accessKey =>
+      isAdmin ? 'admin' : ([...permissions]..sort()).join(',');
 
   bool get isAdmin => role == UserRole.admin;
 

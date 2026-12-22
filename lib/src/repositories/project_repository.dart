@@ -19,12 +19,19 @@ typedef ProjectFilter = ({
 abstract interface class ProjectRepository {
   /// One page of [adminId]'s projects, newest first, matching [filter]
   /// (`search` = case-insensitive substring of the name).
+  /// With [visibleTo], only the projects that user sees without
+  /// `projects.viewAll` ([idsVisibleTo]).
   Future<Page<Project>> findPageByAdmin(
     int adminId,
     PageRequest request,
-    ProjectFilter filter,
-  );
+    ProjectFilter filter, {
+    int? visibleTo,
+  });
   Future<Project?> findById(int id);
+
+  /// Ids of [adminId]'s projects that user [userId] leads or has a task
+  /// assigned in.
+  Future<Set<int>> idsVisibleTo(int adminId, int userId);
 
   /// The projects with these [ids] (any owner; missing ids are skipped).
   Future<List<Project>> findByIds(Iterable<int> ids);
@@ -47,8 +54,9 @@ class OrmProjectRepository implements ProjectRepository {
   Future<Page<Project>> findPageByAdmin(
     int adminId,
     PageRequest request,
-    ProjectFilter filter,
-  ) async {
+    ProjectFilter filter, {
+    int? visibleTo,
+  }) async {
     final empty = Page<Project>(
       items: const [],
       total: 0,
@@ -57,9 +65,15 @@ class OrmProjectRepository implements ProjectRepository {
     );
     // LIKE is case-sensitive in Postgres: resolve the search to ids with
     // ILIKE first, then keep the typed query for everything else.
-    final List<int>? ids = filter.search == null
+    List<int>? ids = filter.search == null
         ? null
         : await _idsMatching(adminId, filter.search!);
+    if (visibleTo != null) {
+      final visible = await idsVisibleTo(adminId, visibleTo);
+      ids = ids == null
+          ? visible.toList()
+          : ids.where(visible.contains).toList();
+    }
     if (ids != null && ids.isEmpty) return empty;
 
     final scope = _db.projects.where(
@@ -83,6 +97,17 @@ class OrmProjectRepository implements ProjectRepository {
       page: request.page,
       pageSize: request.pageSize,
     );
+  }
+
+  @override
+  Future<Set<int>> idsVisibleTo(int adminId, int userId) async {
+    final result = await _db.session.run(
+      'SELECT "p"."id" FROM "projects" "p" WHERE "p"."admin_id" = \$1 '
+      'AND ("p"."lead_id" = \$2 OR EXISTS (SELECT 1 FROM "tasks" "t" '
+      'WHERE "t"."project_id" = "p"."id" AND "t"."assignee_id" = \$2))',
+      parameters: [adminId, userId],
+    );
+    return {for (final row in result.rows) (row[0] as num).toInt()};
   }
 
   Future<List<int>> _idsMatching(int adminId, String search) async {

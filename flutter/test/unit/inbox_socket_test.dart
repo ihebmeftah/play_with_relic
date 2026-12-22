@@ -270,4 +270,16 @@ void main() {
     expect(changes[1].reason, SessionsChangeReason.revoked);
     expect(changes[1].device, isNull);
   });
+
+  test('account frame becomes an AccountChanged event', () async {
+    final events = <InboxEvent>[];
+    socket.events.listen(events.add);
+    socket.start();
+    await pump();
+    await pump();
+    channels.single.serverSend({'type': 'account'});
+    await pump();
+    expect(events.whereType<AccountChanged>(), hasLength(1));
+    expect(socket.status, isNot(InboxSocketStatus.offline)); // keeps running
+  });
 }

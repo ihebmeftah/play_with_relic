@@ -124,14 +124,24 @@ void main() {
   }
 
   group('/api/v1/projects', () {
-    test('users get 403; no token 401', () async {
+    test('a user without permissions: own list only, no writes', () async {
+      await createProject({'name': 'Hidden'});
       final (_, userToken) = await createUser('ada@test.io');
-      var (status, _, _) = await send(
+      var (status, body, _) = await send(
         'GET',
         '/api/v1/projects',
         token: userToken,
       );
+      expect(status, 200);
+      expect(body!['data'], isEmpty);
+      (status, body, _) = await send(
+        'POST',
+        '/api/v1/projects',
+        json: {'name': 'X'},
+        token: userToken,
+      );
       expect(status, 403);
+      expect(body!['error']['message'], 'Requires one of: projects.create');
       (status, _, _) = await send('GET', '/api/v1/projects');
       expect(status, 401);
     });

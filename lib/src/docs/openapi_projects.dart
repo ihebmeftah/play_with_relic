@@ -4,8 +4,12 @@ part of 'openapi_spec.dart';
 // `components.schemas` by `buildOpenApiSpec`.
 
 const _adminOnlyProjects =
-    'Requires an **admin** token (403 otherwise). Only the caller\'s own '
-    'projects are visible: another admin\'s project returns 404.';
+    'Admins, or users with the matching permission (`projects.create` / '
+    '`projects.update` / `projects.delete`; reads need none): 403 '
+    'otherwise. Only the workspace\'s projects are visible (another '
+    'admin\'s → 404). A user without `projects.viewAll` sees only the '
+    'projects they lead or have a task assigned in; creating one without '
+    'a `leadId` makes them its lead.';
 
 const _projectStatuses = [
   'planning',

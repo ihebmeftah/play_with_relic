@@ -13,6 +13,13 @@ part 'session_controller.g.dart';
 @Riverpod(keepAlive: true)
 AuthRepository authRepository(Ref ref) => getIt<AuthRepository>();
 
+/// What the signed-in account may do (`User.accessKey`), value-equal.
+/// Providers whose data the API filters by permission watch it, so they
+/// refetch when the admin changes this account's permissions.
+@Riverpod(keepAlive: true)
+String? access(Ref ref) =>
+    ref.watch(sessionControllerProvider).value?.accessKey;
+
 /// The signed-in user: `AsyncData(null)` = signed out,
 /// `AsyncData(user)` = signed in, `AsyncLoading` = restoring on startup,
 /// `AsyncError` = couldn't restore (e.g. offline).

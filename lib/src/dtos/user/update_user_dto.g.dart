@@ -13,6 +13,9 @@ _UpdateUserDto _$UpdateUserDtoFromJson(Map<String, dynamic> json) =>
       password: json['password'] as String?,
       departmentId: (json['departmentId'] as num?)?.toInt(),
       isActive: json['isActive'] as bool?,
+      permissions: (json['permissions'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
     );
 
 Map<String, dynamic> _$UpdateUserDtoToJson(_UpdateUserDto instance) =>
@@ -22,4 +25,5 @@ Map<String, dynamic> _$UpdateUserDtoToJson(_UpdateUserDto instance) =>
       'password': instance.password,
       'departmentId': instance.departmentId,
       'isActive': instance.isActive,
+      'permissions': instance.permissions,
     };

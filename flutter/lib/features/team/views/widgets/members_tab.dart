@@ -10,9 +10,12 @@ import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/pager.dart';
 import '../../../../core/widgets/presence.dart';
 import '../../../../core/widgets/state_views.dart';
+import '../../../auth/controllers/session_controller.dart';
+import '../../../auth/models/permission.dart';
 import '../../../auth/models/user.dart';
 import '../../../inbox/controllers/inbox_controllers.dart';
 import '../../../inbox/models/inbox.dart';
+import '../../../inbox/views/widgets/contact_avatar.dart';
 import '../../controllers/team_controllers.dart';
 import '../../models/department.dart';
 import '../../models/team_member.dart';
@@ -20,7 +23,9 @@ import '../../models/team_requests.dart';
 import 'confirm_delete.dart';
 import 'member_form_dialog.dart';
 
-/// Users tab: department filter, paginated list, add/edit/delete.
+/// Users tab: department filter, paginated list, add/edit/delete (each
+/// action shown only with its `users.*` permission; a member never acts on
+/// their own row here, that's Settings).
 class MembersTab extends ConsumerStatefulWidget {
   const MembersTab({super.key});
 
@@ -94,6 +99,13 @@ class _MembersTabState extends ConsumerState<MembersTab> {
       departmentId: _departmentId,
     );
     final members = ref.watch(pageProvider);
+    final me = ref.watch(sessionControllerProvider).value;
+    final canCreate = me?.can(Permission.usersCreate) ?? false;
+    final canUpdate = me?.can(Permission.usersUpdate) ?? false;
+    final canDelete = me?.can(Permission.usersDelete) ?? false;
+    // Members can't manage their own account from here (the API says 403).
+    bool mine(TeamMember m) =>
+        me != null && me.role == UserRole.user && me.id == m.id;
 
     // Deleting the last item of a later page leaves it empty: step back.
     if (members case AsyncData(:final value)
@@ -129,11 +141,12 @@ class _MembersTabState extends ConsumerState<MembersTab> {
                 'All departments',
           ),
         ),
-        ShadButton(
-          leading: const Icon(LucideIcons.userPlus, size: 16),
-          onPressed: () => showMemberDialog(context),
-          child: const Text('Add user'),
-        ),
+        if (canCreate)
+          ShadButton(
+            leading: const Icon(LucideIcons.userPlus, size: 16),
+            onPressed: () => showMemberDialog(context),
+            child: const Text('Add user'),
+          ),
       ],
     );
 
@@ -148,12 +161,16 @@ class _MembersTabState extends ConsumerState<MembersTab> {
             title: _departmentId == null
                 ? 'No users yet'
                 : 'No users in this department',
-            message: 'Add users so they can sign in to your workspace.',
-            action: ShadButton(
-              leading: const Icon(LucideIcons.userPlus, size: 16),
-              onPressed: () => showMemberDialog(context),
-              child: const Text('Add user'),
-            ),
+            message: canCreate
+                ? 'Add users so they can sign in to your workspace.'
+                : 'Nobody to show here yet.',
+            action: canCreate
+                ? ShadButton(
+                    leading: const Icon(LucideIcons.userPlus, size: 16),
+                    onPressed: () => showMemberDialog(context),
+                    child: const Text('Add user'),
+                  )
+                : null,
           ),
           AsyncData(:final value) => _MembersList(
             page: value,
@@ -164,6 +181,9 @@ class _MembersTabState extends ConsumerState<MembersTab> {
               online: m.online,
               lastSeenAt: m.lastSeenAt,
             ),
+            showPermissions: me?.isAdmin ?? false,
+            canEdit: (m) => canUpdate && !mine(m),
+            canDelete: (m) => canDelete && !mine(m),
             onEdit: (m) => showMemberDialog(context, member: m),
             onToggleActive: toggling ? null : _toggleActive,
             onDelete: deleting ? null : _delete,
@@ -188,6 +208,9 @@ class _MembersList extends StatelessWidget {
     required this.page,
     required this.departments,
     required this.presence,
+    required this.showPermissions,
+    required this.canEdit,
+    required this.canDelete,
     required this.onEdit,
     required this.onToggleActive,
     required this.onDelete,
@@ -197,6 +220,9 @@ class _MembersList extends StatelessWidget {
   final PagedResponse<TeamMember> page;
   final List<Department> departments;
   final Presence Function(TeamMember) presence;
+  final bool showPermissions;
+  final bool Function(TeamMember) canEdit;
+  final bool Function(TeamMember) canDelete;
   final ValueChanged<TeamMember> onEdit;
   final ValueChanged<TeamMember>? onToggleActive;
   final ValueChanged<TeamMember>? onDelete;
@@ -223,7 +249,10 @@ class _MembersList extends StatelessWidget {
                   department: names[m.departmentId],
                   compact: compact,
                   presence: presence(m),
-                  onEdit: () => onEdit(m),
+                  showPermissions: showPermissions,
+                  onEdit: canEdit(m) ? () => onEdit(m) : null,
+                  showEdit: canEdit(m),
+                  showDelete: canDelete(m),
                   onToggleActive: onToggleActive == null
                       ? null
                       : () => onToggleActive!(m),
@@ -258,6 +287,9 @@ class _MemberRow extends StatelessWidget {
     required this.department,
     required this.compact,
     required this.presence,
+    required this.showPermissions,
+    required this.showEdit,
+    required this.showDelete,
     required this.onEdit,
     required this.onToggleActive,
     required this.onDelete,
@@ -267,7 +299,10 @@ class _MemberRow extends StatelessWidget {
   final String? department;
   final bool compact;
   final Presence presence;
-  final VoidCallback onEdit;
+  final bool showPermissions;
+  final bool showEdit;
+  final bool showDelete;
+  final VoidCallback? onEdit;
   final VoidCallback? onToggleActive;
   final VoidCallback? onDelete;
 
@@ -286,18 +321,11 @@ class _MemberRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          OnlineBadge(
+          ContactAvatar(
+            key: ValueKey('member-avatar-${member.id}'),
+            initials: member.initials,
+            avatarUrl: member.avatarUrl,
             online: online,
-            child: Container(
-              width: 36,
-              height: 36,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: context.colors.muted,
-                shape: BoxShape.circle,
-              ),
-              child: Text(member.initials, style: context.text.small),
-            ),
           ),
           Gap.md,
           Expanded(
@@ -319,6 +347,10 @@ class _MemberRow extends StatelessWidget {
                       Gap.sm,
                       const ShadBadge.destructive(child: Text('Deactivated')),
                     ],
+                    if (showPermissions && !compact) ...[
+                      Gap.sm,
+                      _PermissionsBadge(member: member),
+                    ],
                   ],
                 ),
                 Text(
@@ -332,7 +364,18 @@ class _MemberRow extends StatelessWidget {
                     online: online,
                     lastSeenAt: presence.lastSeenAt,
                   ),
-                if (compact) ...[Gap.xs, badge],
+                if (compact) ...[
+                  Gap.xs,
+                  Wrap(
+                    spacing: AppSpacing.xs,
+                    runSpacing: AppSpacing.xs,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      badge,
+                      if (showPermissions) _PermissionsBadge(member: member),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -343,36 +386,69 @@ class _MemberRow extends StatelessWidget {
             ),
             Gap.md,
           ],
-          ShadTooltip(
-            builder: (_) => const Text('Edit'),
-            child: ShadIconButton.ghost(
-              icon: const Icon(LucideIcons.pencil, size: 16),
-              onPressed: onEdit,
-            ),
-          ),
-          ShadTooltip(
-            builder: (_) => Text(active ? 'Deactivate' : 'Activate'),
-            child: ShadIconButton.ghost(
-              key: ValueKey('toggle-active-${member.id}'),
-              icon: Icon(
-                active ? LucideIcons.userX : LucideIcons.userCheck,
-                size: 16,
+          if (showEdit) ...[
+            ShadTooltip(
+              builder: (_) => const Text('Edit'),
+              child: ShadIconButton.ghost(
+                key: ValueKey('edit-member-${member.id}'),
+                icon: const Icon(LucideIcons.pencil, size: 16),
+                onPressed: onEdit,
               ),
-              onPressed: onToggleActive,
             ),
-          ),
-          ShadTooltip(
-            builder: (_) => const Text('Delete'),
-            child: ShadIconButton.ghost(
-              icon: Icon(
-                LucideIcons.trash2,
-                size: 16,
-                color: context.colors.destructive,
+            ShadTooltip(
+              builder: (_) => Text(active ? 'Deactivate' : 'Activate'),
+              child: ShadIconButton.ghost(
+                key: ValueKey('toggle-active-${member.id}'),
+                icon: Icon(
+                  active ? LucideIcons.userX : LucideIcons.userCheck,
+                  size: 16,
+                ),
+                onPressed: onToggleActive,
               ),
-              onPressed: onDelete,
             ),
-          ),
+          ],
+          if (showDelete)
+            ShadTooltip(
+              builder: (_) => const Text('Delete'),
+              child: ShadIconButton.ghost(
+                key: ValueKey('delete-member-${member.id}'),
+                icon: Icon(
+                  LucideIcons.trash2,
+                  size: 16,
+                  color: context.colors.destructive,
+                ),
+                onPressed: onDelete,
+              ),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// "3 permissions", with the list in a tooltip (admin view).
+class _PermissionsBadge extends StatelessWidget {
+  const _PermissionsBadge({required this.member});
+
+  final TeamMember member;
+
+  @override
+  Widget build(BuildContext context) {
+    final grants = member.grants;
+    final n = grants.length;
+    return ShadTooltip(
+      builder: (_) => Text(
+        n == 0
+            ? 'No permissions'
+            : [
+                for (final g in PermissionGroup.values)
+                  for (final p in g.permissions)
+                    if (grants.contains(p)) '${g.title}: ${p.label}',
+              ].join('\n'),
+      ),
+      child: ShadBadge.outline(
+        key: ValueKey('permissions-${member.id}'),
+        child: Text(n == 1 ? '1 permission' : '$n permissions'),
       ),
     );
   }

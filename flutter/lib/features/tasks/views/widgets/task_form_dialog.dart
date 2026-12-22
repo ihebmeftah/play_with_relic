@@ -8,6 +8,8 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/form/app_text_field.dart';
 import '../../../../core/widgets/form/server_form_errors.dart';
 import '../../../../core/widgets/loading_button.dart';
+import '../../../auth/controllers/session_controller.dart';
+import '../../../auth/models/permission.dart';
 import '../../../projects/controllers/projects_controllers.dart';
 import '../../../projects/models/project.dart';
 import '../../../projects/models/project_requests.dart' show noneSelected;
@@ -114,6 +116,10 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
     // Watched so the (auto-dispose) controller lives through a delete.
     final deleting = ref.watch(taskDeleteControllerProvider).isLoading;
     final busy = submitting || deleting;
+    final user = ref.watch(sessionControllerProvider).value;
+    final canDelete = _editing && (user?.can(Permission.tasksDelete) ?? false);
+    // Opened with delete only: the fields are read-only.
+    final canSave = !_editing || (user?.can(Permission.tasksUpdate) ?? false);
     final projects =
         ref.watch(projectOptionsProvider).value ?? const <Project>[];
     final members =
@@ -130,7 +136,7 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
       ),
       constraints: const BoxConstraints(maxWidth: 560),
       actions: [
-        if (_editing)
+        if (canDelete)
           LoadingButton(
             label: 'Delete',
             loadingLabel: 'Deleting…',
@@ -143,16 +149,17 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
           onPressed: busy ? null : () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        LoadingButton(
-          label: _editing ? 'Save' : 'Create task',
-          loadingLabel: 'Saving…',
-          loading: submitting,
-          onPressed: deleting ? null : _submit,
-        ),
+        if (canSave)
+          LoadingButton(
+            label: _editing ? 'Save' : 'Create task',
+            loadingLabel: 'Saving…',
+            loading: submitting,
+            onPressed: deleting ? null : _submit,
+          ),
       ],
       child: ShadForm(
         key: formKey,
-        enabled: !busy,
+        enabled: !busy && canSave,
         onChanged: clearServerErrors,
         initialValue: {'title': task?.title ?? ''},
         child: Padding(

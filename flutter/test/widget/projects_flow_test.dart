@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:taskflow/app/router/app_router.dart';
 import 'package:taskflow/core/network/api_exception.dart';
-import 'package:taskflow/features/auth/models/user.dart';
 import 'package:taskflow/features/home/views/home_screen.dart';
 import 'package:taskflow/features/projects/models/project.dart';
 import 'package:taskflow/features/projects/views/projects_screen.dart';
@@ -229,17 +228,48 @@ void main() {
     await drainToasts(tester);
   });
 
-  testWidgets('non-admins see an admins-only message', (tester) async {
-    final member = User(
-      id: 2,
-      name: 'Bob Member',
-      email: 'bob@example.com',
-      role: UserRole.user,
-      createdAt: DateTime.utc(2026),
+  testWidgets('members see their projects, write buttons per permission', (
+    tester,
+  ) async {
+    final projects = FakeProjectsRepository(
+      projects: [project(1, name: 'Apollo')],
     );
-    await pumpApp(tester, auth: FakeAuthRepository(restored: member));
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(restored: memberUser()),
+      projects: projects,
+    );
     await openProjects(tester);
-    expect(find.text('Admins only'), findsOneWidget);
+    expect(find.byType(ProjectsScreen), findsOneWidget);
+    expect(find.text('Apollo'), findsOneWidget);
+    expect(
+      find.text('Showing the projects you lead or work on.'),
+      findsOneWidget,
+    );
+    expect(find.text('New project'), findsNothing);
+    expect(find.byIcon(LucideIcons.pencil), findsNothing);
+    expect(find.byIcon(LucideIcons.trash2), findsNothing);
+  });
+
+  testWidgets('projects.create + viewAll: New project, no hint', (
+    tester,
+  ) async {
+    await pumpApp(
+      tester,
+      auth: FakeAuthRepository(
+        restored: memberUser(
+          permissions: ['projects.viewAll', 'projects.create'],
+        ),
+      ),
+      projects: FakeProjectsRepository(projects: [project(1, name: 'Apollo')]),
+    );
+    await openProjects(tester);
+    expect(find.text('New project'), findsOneWidget);
+    expect(
+      find.text('Showing the projects you lead or work on.'),
+      findsNothing,
+    );
+    expect(find.byIcon(LucideIcons.pencil), findsNothing);
   });
 
   testWidgets('projects page and dialog fit a 390px phone', (tester) async {

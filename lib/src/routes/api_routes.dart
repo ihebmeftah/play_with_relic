@@ -12,9 +12,12 @@ import '../controllers/health_controller.dart';
 import '../controllers/user_controller.dart';
 import '../core/http/json_response.dart';
 import '../core/security/token_service.dart';
+import '../entities/account.dart';
 import '../entities/role.dart';
 import '../middleware/authenticate.dart';
+import '../middleware/require_permission.dart';
 import '../middleware/require_role.dart';
+import '../entities/permission.dart';
 import '../realtime/realtime_hub.dart';
 import 'auth_routes.dart';
 import 'avatar_routes.dart';
@@ -32,7 +35,7 @@ import 'user_routes.dart';
 /// into the `/api/v1` group below.
 RelicRouter buildRouter({
   required TokenService tokens,
-  Future<void> Function(AuthClaims claims)? ensureActive,
+  Future<Account> Function(AuthClaims claims)? ensureActive,
   required HealthController healthController,
   required DocsController docsController,
   required AuthController authController,
@@ -49,6 +52,31 @@ RelicRouter buildRouter({
   // 401 without a valid token, or for an account deleted/deactivated since.
   final authenticated = authenticate(tokens, ensureActive: ensureActive);
   final adminOnly = requireRole(Role.admin); // 403 unless admin
+  // Admins pass every permission check; users need the listed ones.
+  const write = {Method.put, Method.patch};
+  // Reading users/departments: user managers, and whoever fills in a
+  // project lead or a task assignee.
+  const pickPeople = {
+    Permission.usersView,
+    Permission.usersCreate,
+    Permission.usersUpdate,
+    Permission.usersDelete,
+    Permission.projectsCreate,
+    Permission.projectsUpdate,
+    Permission.tasksCreate,
+    Permission.tasksUpdate,
+  };
+  Middleware crud(
+    Set<Permission> read,
+    Permission create,
+    Permission update,
+    Permission delete,
+  ) => requirePermissions({
+    if (read.isNotEmpty) Method.get: read,
+    Method.post: {create},
+    for (final m in write) m: {update},
+    Method.delete: {delete},
+  });
 
   // Health and API docs are public (outside /api/v1).
   final router = RelicRouter()
@@ -67,26 +95,75 @@ RelicRouter buildRouter({
     )
     // Public: profile photos (random, unguessable names).
     ..inject(AvatarRoutes(profileController))
-    // Admins only; each admin manages their own users.
-    ..inject(UserRoutes(userController, middleware: [authenticated, adminOnly]))
-    // Admins only; each admin manages their own departments.
+    // The admin, or users with `users.*` permissions, manage the
+    // workspace's users.
+    ..inject(
+      UserRoutes(
+        userController,
+        middleware: [
+          authenticated,
+          crud(
+            pickPeople,
+            Permission.usersCreate,
+            Permission.usersUpdate,
+            Permission.usersDelete,
+          ),
+        ],
+      ),
+    )
+    // Departments: written by the admin only, read by people pickers.
     ..inject(
       DepartmentRoutes(
         departmentController,
-        middleware: [authenticated, adminOnly],
+        middleware: [
+          authenticated,
+          requireRole(Role.admin, only: writeMethods),
+          requirePermissions({Method.get: pickPeople}),
+        ],
       ),
     )
-    // Admins only; each admin manages their own projects.
+    // Everyone sees their own projects (all with `projects.viewAll`);
+    // changes need `projects.*`.
     ..inject(
-      ProjectRoutes(projectController, middleware: [authenticated, adminOnly]),
+      ProjectRoutes(
+        projectController,
+        middleware: [
+          authenticated,
+          crud(
+            const {},
+            Permission.projectsCreate,
+            Permission.projectsUpdate,
+            Permission.projectsDelete,
+          ),
+        ],
+      ),
     )
-    // Admins only; each admin manages their own tasks (with or without a
-    // project).
-    ..inject(TaskRoutes(taskController, middleware: [authenticated, adminOnly]))
+    // Same for tasks (own = assigned to them; all with `tasks.viewAll`).
+    ..inject(
+      TaskRoutes(
+        taskController,
+        middleware: [
+          authenticated,
+          crud(
+            const {},
+            Permission.tasksCreate,
+            Permission.tasksUpdate,
+            Permission.tasksDelete,
+          ),
+        ],
+      ),
+    )
     // Any signed-in account: direct messages inside the workspace, plus
     // the realtime socket (authenticated by its first frame).
     ..inject(
-      InboxRoutes(inboxController, realtimeHub, authenticated: authenticated),
+      InboxRoutes(
+        inboxController,
+        realtimeHub,
+        // Inbox REST needs the `inbox` permission; the socket stays open to
+        // everyone (presence, sessions, account events).
+        authenticated: (h) =>
+            authenticated(requirePermission(Permission.inbox)(h)),
+      ),
     );
 
   router.fallback = respondWith(

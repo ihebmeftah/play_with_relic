@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/di/injection.dart';
 import '../../../core/network/paged_response.dart';
+import '../../auth/controllers/session_controller.dart';
 import '../../team/controllers/team_controllers.dart';
 import '../../team/models/team_member.dart';
 import '../data/projects_repository.dart';
@@ -19,22 +20,31 @@ Future<PagedResponse<Project>> projects(
   Ref ref, {
   int page = 1,
   ProjectFilter filter = const ProjectFilter(),
-}) => ref.watch(projectsRepositoryProvider).list(page: page, filter: filter);
+}) {
+  ref.watch(accessProvider);
+  return ref.watch(projectsRepositoryProvider).list(page: page, filter: filter);
+}
 
 /// One project, for its details page.
 @riverpod
-Future<Project> projectDetail(Ref ref, int id) =>
-    ref.watch(projectsRepositoryProvider).get(id);
+Future<Project> projectDetail(Ref ref, int id) {
+  ref.watch(accessProvider);
+  return ref.watch(projectsRepositoryProvider).get(id);
+}
 
 /// Projects a task can belong to (up to 100, newest first).
 @riverpod
-Future<List<Project>> projectOptions(Ref ref) =>
-    ref.watch(projectsRepositoryProvider).allProjects();
+Future<List<Project>> projectOptions(Ref ref) {
+  ref.watch(accessProvider);
+  return ref.watch(projectsRepositoryProvider).allProjects();
+}
 
 /// Users that can lead a project (the caller's team, up to 100).
 @riverpod
-Future<List<TeamMember>> leadOptions(Ref ref) =>
-    ref.watch(teamRepositoryProvider).allMembers();
+Future<List<TeamMember>> leadOptions(Ref ref) {
+  ref.watch(accessProvider);
+  return ref.watch(teamRepositoryProvider).allMembers();
+}
 
 /// Create/edit project form. Refreshes the project list on success.
 @riverpod

@@ -19,7 +19,8 @@ mixin _$UserResponseDto {
  int get id; String get name; String get email; int get adminId; int? get departmentId; DateTime get createdAt; DateTime? get updatedAt; bool get isActive;/// Last time the user was connected; `null` = never.
  DateTime? get lastSeenAt;/// Connected right now (an open realtime socket).
  bool get online;/// Profile photo, relative to the API base (`/api/v1/avatars/...`).
- String? get avatarUrl;
+ String? get avatarUrl;/// `Permission` keys granted to this user.
+ List<String> get permissions;
 /// Create a copy of UserResponseDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -33,20 +34,20 @@ $UserResponseDtoCopyWith<UserResponseDto> get copyWith => _$UserResponseDtoCopyW
 @override
 bool operator ==(Object other) {
   final _this = this as UserResponseDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserResponseDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.adminId, _this.adminId) || other.adminId == _this.adminId)&&(identical(other.departmentId, _this.departmentId) || other.departmentId == _this.departmentId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.lastSeenAt, _this.lastSeenAt) || other.lastSeenAt == _this.lastSeenAt)&&(identical(other.online, _this.online) || other.online == _this.online)&&(identical(other.avatarUrl, _this.avatarUrl) || other.avatarUrl == _this.avatarUrl));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UserResponseDto&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.email, _this.email) || other.email == _this.email)&&(identical(other.adminId, _this.adminId) || other.adminId == _this.adminId)&&(identical(other.departmentId, _this.departmentId) || other.departmentId == _this.departmentId)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.isActive, _this.isActive) || other.isActive == _this.isActive)&&(identical(other.lastSeenAt, _this.lastSeenAt) || other.lastSeenAt == _this.lastSeenAt)&&(identical(other.online, _this.online) || other.online == _this.online)&&(identical(other.avatarUrl, _this.avatarUrl) || other.avatarUrl == _this.avatarUrl)&&const DeepCollectionEquality().equals(other.permissions, _this.permissions));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as UserResponseDto;
-  return Object.hash(runtimeType,_this.id,_this.name,_this.email,_this.adminId,_this.departmentId,_this.createdAt,_this.updatedAt,_this.isActive,_this.lastSeenAt,_this.online,_this.avatarUrl);
+  return Object.hash(runtimeType,_this.id,_this.name,_this.email,_this.adminId,_this.departmentId,_this.createdAt,_this.updatedAt,_this.isActive,_this.lastSeenAt,_this.online,_this.avatarUrl,const DeepCollectionEquality().hash(_this.permissions));
 }
 
 @override
 String toString() {
   final _this = this as UserResponseDto;
-  return 'UserResponseDto(id: ${_this.id}, name: ${_this.name}, email: ${_this.email}, adminId: ${_this.adminId}, departmentId: ${_this.departmentId}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, isActive: ${_this.isActive}, lastSeenAt: ${_this.lastSeenAt}, online: ${_this.online}, avatarUrl: ${_this.avatarUrl})';
+  return 'UserResponseDto(id: ${_this.id}, name: ${_this.name}, email: ${_this.email}, adminId: ${_this.adminId}, departmentId: ${_this.departmentId}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, isActive: ${_this.isActive}, lastSeenAt: ${_this.lastSeenAt}, online: ${_this.online}, avatarUrl: ${_this.avatarUrl}, permissions: ${_this.permissions})';
 }
 
 
@@ -57,7 +58,7 @@ abstract mixin class $UserResponseDtoCopyWith<$Res>  {
   factory $UserResponseDtoCopyWith(UserResponseDto value, $Res Function(UserResponseDto) _then) = _$UserResponseDtoCopyWithImpl;
 @useResult
 $Res call({
- int id, String name, String email, int adminId, int? departmentId, DateTime createdAt, DateTime? updatedAt, bool isActive, DateTime? lastSeenAt, bool online, String? avatarUrl
+ int id, String name, String email, int adminId, int? departmentId, DateTime createdAt, DateTime? updatedAt, bool isActive, DateTime? lastSeenAt, bool online, String? avatarUrl, List<String> permissions
 });
 
 
@@ -74,7 +75,7 @@ class _$UserResponseDtoCopyWithImpl<$Res>
 
 /// Create a copy of UserResponseDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? email = null,Object? adminId = null,Object? departmentId = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? isActive = null,Object? lastSeenAt = freezed,Object? online = null,Object? avatarUrl = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? email = null,Object? adminId = null,Object? departmentId = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? isActive = null,Object? lastSeenAt = freezed,Object? online = null,Object? avatarUrl = freezed,Object? permissions = null,}) {
   return _then(UserResponseDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -87,7 +88,8 @@ as DateTime?,isActive: null == isActive ? _self.isActive : isActive // ignore: c
 as bool,lastSeenAt: freezed == lastSeenAt ? _self.lastSeenAt : lastSeenAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,online: null == online ? _self.online : online // ignore: cast_nullable_to_non_nullable
 as bool,avatarUrl: freezed == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,permissions: null == permissions ? _self.permissions : permissions // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 
@@ -172,10 +174,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String email,  int adminId,  int? departmentId,  DateTime createdAt,  DateTime? updatedAt,  bool isActive,  DateTime? lastSeenAt,  bool online,  String? avatarUrl)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( int id,  String name,  String email,  int adminId,  int? departmentId,  DateTime createdAt,  DateTime? updatedAt,  bool isActive,  DateTime? lastSeenAt,  bool online,  String? avatarUrl,  List<String> permissions)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _UserResponseDto() when $default != null:
-return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId,_that.createdAt,_that.updatedAt,_that.isActive,_that.lastSeenAt,_that.online,_that.avatarUrl);case _:
+return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId,_that.createdAt,_that.updatedAt,_that.isActive,_that.lastSeenAt,_that.online,_that.avatarUrl,_that.permissions);case _:
   return orElse();
 
 }
@@ -193,10 +195,10 @@ return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String email,  int adminId,  int? departmentId,  DateTime createdAt,  DateTime? updatedAt,  bool isActive,  DateTime? lastSeenAt,  bool online,  String? avatarUrl)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( int id,  String name,  String email,  int adminId,  int? departmentId,  DateTime createdAt,  DateTime? updatedAt,  bool isActive,  DateTime? lastSeenAt,  bool online,  String? avatarUrl,  List<String> permissions)  $default,) {final _that = this;
 switch (_that) {
 case _UserResponseDto():
-return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId,_that.createdAt,_that.updatedAt,_that.isActive,_that.lastSeenAt,_that.online,_that.avatarUrl);case _:
+return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId,_that.createdAt,_that.updatedAt,_that.isActive,_that.lastSeenAt,_that.online,_that.avatarUrl,_that.permissions);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -213,10 +215,10 @@ return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String email,  int adminId,  int? departmentId,  DateTime createdAt,  DateTime? updatedAt,  bool isActive,  DateTime? lastSeenAt,  bool online,  String? avatarUrl)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( int id,  String name,  String email,  int adminId,  int? departmentId,  DateTime createdAt,  DateTime? updatedAt,  bool isActive,  DateTime? lastSeenAt,  bool online,  String? avatarUrl,  List<String> permissions)?  $default,) {final _that = this;
 switch (_that) {
 case _UserResponseDto() when $default != null:
-return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId,_that.createdAt,_that.updatedAt,_that.isActive,_that.lastSeenAt,_that.online,_that.avatarUrl);case _:
+return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId,_that.createdAt,_that.updatedAt,_that.isActive,_that.lastSeenAt,_that.online,_that.avatarUrl,_that.permissions);case _:
   return null;
 
 }
@@ -228,7 +230,7 @@ return $default(_that.id,_that.name,_that.email,_that.adminId,_that.departmentId
 @JsonSerializable()
 
 class _UserResponseDto implements UserResponseDto {
-  const _UserResponseDto({required this.id, required this.name, required this.email, required this.adminId, this.departmentId, required this.createdAt, this.updatedAt, this.isActive = true, this.lastSeenAt, this.online = false, this.avatarUrl});
+  const _UserResponseDto({required this.id, required this.name, required this.email, required this.adminId, this.departmentId, required this.createdAt, this.updatedAt, this.isActive = true, this.lastSeenAt, this.online = false, this.avatarUrl,  List<String> permissions = const <String>[]}): _permissions = permissions;
   factory _UserResponseDto.fromJson(Map<String, dynamic> json) => _$UserResponseDtoFromJson(json);
 
 @override final  int id;
@@ -245,6 +247,15 @@ class _UserResponseDto implements UserResponseDto {
 @override@JsonKey() final  bool online;
 /// Profile photo, relative to the API base (`/api/v1/avatars/...`).
 @override final  String? avatarUrl;
+/// `Permission` keys granted to this user.
+ final  List<String> _permissions;
+/// `Permission` keys granted to this user.
+@override@JsonKey() List<String> get permissions {
+  if (_permissions is EqualUnmodifiableListView) return _permissions;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_permissions);
+}
+
 
 /// Create a copy of UserResponseDto
 /// with the given fields replaced by the non-null parameter values.
@@ -259,18 +270,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserResponseDto&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.adminId, adminId) || other.adminId == adminId)&&(identical(other.departmentId, departmentId) || other.departmentId == departmentId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.lastSeenAt, lastSeenAt) || other.lastSeenAt == lastSeenAt)&&(identical(other.online, online) || other.online == online)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _UserResponseDto&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.email, email) || other.email == email)&&(identical(other.adminId, adminId) || other.adminId == adminId)&&(identical(other.departmentId, departmentId) || other.departmentId == departmentId)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.lastSeenAt, lastSeenAt) || other.lastSeenAt == lastSeenAt)&&(identical(other.online, online) || other.online == online)&&(identical(other.avatarUrl, avatarUrl) || other.avatarUrl == avatarUrl)&&const DeepCollectionEquality().equals(other.permissions, _permissions));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,email,adminId,departmentId,createdAt,updatedAt,isActive,lastSeenAt,online,avatarUrl);
+    return Object.hash(runtimeType,id,name,email,adminId,departmentId,createdAt,updatedAt,isActive,lastSeenAt,online,avatarUrl,const DeepCollectionEquality().hash(_permissions));
 }
 
 @override
 String toString() {
-    return 'UserResponseDto(id: $id, name: $name, email: $email, adminId: $adminId, departmentId: $departmentId, createdAt: $createdAt, updatedAt: $updatedAt, isActive: $isActive, lastSeenAt: $lastSeenAt, online: $online, avatarUrl: $avatarUrl)';
+    return 'UserResponseDto(id: $id, name: $name, email: $email, adminId: $adminId, departmentId: $departmentId, createdAt: $createdAt, updatedAt: $updatedAt, isActive: $isActive, lastSeenAt: $lastSeenAt, online: $online, avatarUrl: $avatarUrl, permissions: $permissions)';
 }
 
 
@@ -281,7 +292,7 @@ abstract mixin class _$UserResponseDtoCopyWith<$Res> implements $UserResponseDto
   factory _$UserResponseDtoCopyWith(_UserResponseDto value, $Res Function(_UserResponseDto) _then) = __$UserResponseDtoCopyWithImpl;
 @override @useResult
 $Res call({
- int id, String name, String email, int adminId, int? departmentId, DateTime createdAt, DateTime? updatedAt, bool isActive, DateTime? lastSeenAt, bool online, String? avatarUrl
+ int id, String name, String email, int adminId, int? departmentId, DateTime createdAt, DateTime? updatedAt, bool isActive, DateTime? lastSeenAt, bool online, String? avatarUrl, List<String> permissions
 });
 
 
@@ -298,7 +309,7 @@ class __$UserResponseDtoCopyWithImpl<$Res>
 
 /// Create a copy of UserResponseDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? email = null,Object? adminId = null,Object? departmentId = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? isActive = null,Object? lastSeenAt = freezed,Object? online = null,Object? avatarUrl = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = null,Object? email = null,Object? adminId = null,Object? departmentId = freezed,Object? createdAt = null,Object? updatedAt = freezed,Object? isActive = null,Object? lastSeenAt = freezed,Object? online = null,Object? avatarUrl = freezed,Object? permissions = null,}) {
   return _then(_UserResponseDto(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as int,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
@@ -311,7 +322,8 @@ as DateTime?,isActive: null == isActive ? _self.isActive : isActive // ignore: c
 as bool,lastSeenAt: freezed == lastSeenAt ? _self.lastSeenAt : lastSeenAt // ignore: cast_nullable_to_non_nullable
 as DateTime?,online: null == online ? _self.online : online // ignore: cast_nullable_to_non_nullable
 as bool,avatarUrl: freezed == avatarUrl ? _self.avatarUrl : avatarUrl // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,permissions: null == permissions ? _self._permissions : permissions // ignore: cast_nullable_to_non_nullable
+as List<String>,
   ));
 }
 

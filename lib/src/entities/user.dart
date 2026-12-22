@@ -1,5 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'permission.dart';
+
 part 'user.freezed.dart';
 
 /// Domain entity: a user account (`users` table), owned by one admin.
@@ -27,5 +29,8 @@ abstract class User with _$User {
 
     /// Profile photo file name in the avatar storage. `null` = none.
     String? avatar,
+
+    /// What this user may do in the workspace (see [Permission]).
+    @Default(Permission.defaults) Set<Permission> permissions,
   }) = _User;
 }

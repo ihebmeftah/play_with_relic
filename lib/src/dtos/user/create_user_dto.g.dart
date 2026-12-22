@@ -12,6 +12,9 @@ _CreateUserDto _$CreateUserDtoFromJson(Map<String, dynamic> json) =>
       email: json['email'] as String,
       password: json['password'] as String,
       departmentId: (json['departmentId'] as num?)?.toInt(),
+      permissions: (json['permissions'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList(),
     );
 
 Map<String, dynamic> _$CreateUserDtoToJson(_CreateUserDto instance) =>
@@ -20,4 +23,5 @@ Map<String, dynamic> _$CreateUserDtoToJson(_CreateUserDto instance) =>
       'email': instance.email,
       'password': instance.password,
       'departmentId': instance.departmentId,
+      'permissions': instance.permissions,
     };

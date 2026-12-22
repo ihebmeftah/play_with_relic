@@ -85,8 +85,10 @@ Map<String, Object?> _updateDepartmentOperation(String method) => {
 };
 
 const _adminOnlyDepartments =
-    'Requires an **admin** token (403 otherwise). Only the caller\'s own '
-    'departments are visible: another admin\'s department returns 404.';
+    'Writes require an **admin** token; reads are also open to users '
+    'with any `users.*` permission or `projects.create|update` / '
+    '`tasks.create|update` (pickers). 403 otherwise. Only the caller\'s '
+    'workspace is visible: another admin\'s department returns 404.';
 
 /// Any logged-in admin or user (`Authorization: Bearer <token>`).
 const _bearer = [
@@ -94,8 +96,13 @@ const _bearer = [
 ];
 
 const _adminOnly =
-    'Requires an **admin** token (403 otherwise). Only the caller\'s own '
-    'users are visible: another admin\'s user returns 404.';
+    'Admins, or users with the matching permission: reads need any '
+    '`users.*` permission (or `projects.create|update` / '
+    '`tasks.create|update`, for pickers), create `users.create`, update '
+    '`users.update`, delete `users.delete`. 403 otherwise, and also when '
+    'a user sends `permissions` (admin only) or targets themselves (use '
+    '`/auth/me`). Only the workspace\'s users are visible: another '
+    'admin\'s user returns 404.';
 
 Map<String, Object?> _updateOperation(String method) => {
   'tags': ['Users'],
@@ -137,8 +144,9 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         'paste the `accessToken`. Admins and users live in separate tables; '
         'the token\'s `role` claim (`admin` / `user`) says which. Every '
         '`/api/v1` route except login and register needs that bearer token. '
-        '`/api/v1/users` is admin-only, and each admin manages only their '
-        'own users.',
+        'Each admin owns a workspace (departments, users, projects, tasks). '
+        'Admins can do everything in it; users get a list of `permissions` '
+        '(see the `Permission` schema) set by their admin.',
   },
   // Relative server: "Try it out" targets whatever host serves the docs.
   'servers': [
@@ -563,6 +571,28 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       ..._taskSchemas,
       ..._inboxSchemas,
       ..._settingsSchemas,
+      'Permission': {
+        'type': 'string',
+        'description':
+            'What a user may do (admins implicitly have all). New users get '
+            '`["inbox"]`. `*.viewAll`: see every project/task of the '
+            'workspace instead of only their own.',
+        'enum': [
+          'projects.viewAll',
+          'projects.create',
+          'projects.update',
+          'projects.delete',
+          'tasks.viewAll',
+          'tasks.create',
+          'tasks.update',
+          'tasks.delete',
+          'users.view',
+          'users.create',
+          'users.update',
+          'users.delete',
+          'inbox',
+        ],
+      },
       'User': {
         'type': 'object',
         'description': 'A row of `users`, owned by one admin.',
@@ -619,6 +649,11 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'type': 'boolean',
             'description': 'Connected right now (open realtime socket).',
           },
+          'permissions': {
+            'type': 'array',
+            'items': {r'$ref': '#/components/schemas/Permission'},
+            'example': ['inbox', 'tasks.create'],
+          },
           'avatarUrl': {
             'type': ['string', 'null'],
             'description':
@@ -660,6 +695,11 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
                 '(`GET /api/v1/avatars/{file}`). Null = none.',
             'example': '/api/v1/avatars/3f9c2a…e1.png',
           },
+          'permissions': {
+            'type': 'array',
+            'items': {r'$ref': '#/components/schemas/Permission'},
+            'description': 'Admins: every permission.',
+          },
         },
       },
       'CreateUserRequest': {
@@ -688,10 +728,13 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
                 'Optional. One of the caller\'s departments; `null` = none.',
             'example': 2,
           },
-          'isActive': {
-            'type': 'boolean',
-            'description': '`false` deactivates, `true` reactivates.',
-            'example': false,
+          'permissions': {
+            'type': 'array',
+            'items': {r'$ref': '#/components/schemas/Permission'},
+            'maxItems': 26,
+            'description':
+                'Admin only (403 for a user caller). Replaces the set; '
+                'unknown keys → 422. Defaults to `["inbox"]`.',
           },
         },
       },
@@ -719,6 +762,19 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'description':
                 'Optional. One of the caller\'s departments; `null` = none.',
             'example': 2,
+          },
+          'permissions': {
+            'type': 'array',
+            'items': {r'$ref': '#/components/schemas/Permission'},
+            'maxItems': 26,
+            'description':
+                'Admin only (403 for a user caller). Replaces the set; '
+                'unknown keys → 422.',
+          },
+          'isActive': {
+            'type': 'boolean',
+            'description': '`false` deactivates, `true` reactivates.',
+            'example': false,
           },
         },
       },

@@ -198,7 +198,14 @@ The current map:
 | `POST /api/v1/auth/login` | public (admins and users) |
 | `POST /api/v1/auth/register` | public (creates an admin) |
 | `GET /api/v1/auth/me` | `authenticated` |
-| `/api/v1/users` (all) | `authenticated` + `adminOnly`, scoped to the caller's users in `UserService` |
+| `/api/v1/users` | `authenticated` + `requirePermissions` (`users.view/create/update/delete`; reads also for project/task editors), scoped to the workspace in `UserService` |
+| `/api/v1/departments` | writes `adminOnly`; reads like `/users` |
+| `/api/v1/projects`, `/api/v1/tasks` | reads: any account (restricted users see only their own unless `*.viewAll`); writes: `projects.*` / `tasks.*` |
+| `/api/v1/inbox/*` | `authenticated` + `requirePermission(Permission.inbox)` |
+
+### Permissions
+
+Users carry a set of `Permission` keys (`entities/permission.dart`, stored comma-separated in `users.permissions`, default `inbox`); admins implicitly have all of them (`Account.can`). `authenticate(tokens, ensureActive: ...)` reloads the account on every request and exposes it as `req.account`, so a changed permission applies to the next request. Route-level checks use `requirePermissions({Method.post: {Permission.projectsCreate}, ...})` (403 `Requires one of: ...`); row-level visibility stays in services (`req.visibleTo(...)`). Only the admin may change `permissions`.
 
 ---
 

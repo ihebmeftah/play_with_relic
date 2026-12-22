@@ -138,6 +138,54 @@ final class InboxMeProvider
 
 String _$inboxMeHash() => r'ef5a36a95f449cf5fb08c940b2a24d8f03c2a82e';
 
+/// Whether the signed-in account may use the inbox (`inbox` permission).
+/// Without it the inbox REST calls answer 403, so nothing is loaded.
+
+@ProviderFor(inboxEnabled)
+final inboxEnabledProvider = InboxEnabledProvider._();
+
+/// Whether the signed-in account may use the inbox (`inbox` permission).
+/// Without it the inbox REST calls answer 403, so nothing is loaded.
+
+final class InboxEnabledProvider extends $FunctionalProvider<bool, bool, bool>
+    with $Provider<bool> {
+  /// Whether the signed-in account may use the inbox (`inbox` permission).
+  /// Without it the inbox REST calls answer 403, so nothing is loaded.
+  InboxEnabledProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'inboxEnabledProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$inboxEnabledHash();
+
+  @$internal
+  @override
+  $ProviderElement<bool> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  bool create(Ref ref) {
+    return inboxEnabled(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$inboxEnabledHash() => r'c279b1d2a99e1ff4b22ffdfe72ca1283b2d81672';
+
 /// Keeps the realtime socket open while someone is signed in (and closes
 /// it on sign-out or account switch). State = connection status.
 
@@ -177,7 +225,7 @@ final class InboxConnectionProvider
   }
 }
 
-String _$inboxConnectionHash() => r'5d044f0d2a1cb2885fd0a2c2f6caf551f43dfe88';
+String _$inboxConnectionHash() => r'd85aedbb318200e795ad76a8b37b6b3734da583b';
 
 /// Keeps the realtime socket open while someone is signed in (and closes
 /// it on sign-out or account switch). State = connection status.
@@ -294,7 +342,7 @@ final class InboxUnreadProvider
   InboxUnread create() => InboxUnread();
 }
 
-String _$inboxUnreadHash() => r'77392a7bd97bdad4e51ff6e20754058bf8696be3';
+String _$inboxUnreadHash() => r'30003e9ba6afa609ff936b064ebca7ddeac453a7';
 
 /// Unseen messages for the signed-in account (sidebar badge), kept live by
 /// socket events.
@@ -349,7 +397,7 @@ final class InboxConversationsProvider
 }
 
 String _$inboxConversationsHash() =>
-    r'9f44716537eb27f99620029a05814e971bd0c25e';
+    r'e5b79ba52f26f675d6c6704ae4881a3456ddb690';
 
 /// The inbox list: every contact, most recent conversation first, kept
 /// live by socket events.

@@ -1,5 +1,6 @@
 import 'account_ref.dart';
 import 'admin.dart';
+import 'permission.dart';
 import 'role.dart';
 import 'user.dart';
 
@@ -17,6 +18,15 @@ sealed class Account {
 
   /// Profile photo file name in the avatar storage. `null` = none.
   String? get avatar;
+
+  /// What it may do: every [Permission] for an admin.
+  Set<Permission> get permissions;
+
+  /// The admin whose workspace this account works in (itself for an admin).
+  int get orgId;
+
+  /// Whether it may do [p] (admins may do everything).
+  bool can(Permission p) => permissions.contains(p);
 
   /// This account as a [role] + [id] reference.
   AccountRef get ref => AccountRef(role: role, id: id);
@@ -41,6 +51,10 @@ final class AdminAccount extends Account {
   DateTime? get updatedAt => admin.updatedAt;
   @override
   String? get avatar => admin.avatar;
+  @override
+  Set<Permission> get permissions => Permission.values.toSet();
+  @override
+  int get orgId => admin.id;
 }
 
 final class UserAccount extends Account {
@@ -62,4 +76,8 @@ final class UserAccount extends Account {
   DateTime? get updatedAt => user.updatedAt;
   @override
   String? get avatar => user.avatar;
+  @override
+  Set<Permission> get permissions => user.permissions;
+  @override
+  int get orgId => user.adminId;
 }

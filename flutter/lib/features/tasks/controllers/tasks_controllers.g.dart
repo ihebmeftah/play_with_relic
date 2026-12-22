@@ -99,7 +99,7 @@ final class TaskBoardProvider
   }
 }
 
-String _$taskBoardHash() => r'da5a3890d4a281733c983030a7640ab46e108dbf';
+String _$taskBoardHash() => r'c66cc689b1dc1c088b1227113aa746f709184bd5';
 
 /// The tasks of one board ([filter]: a project, standalone tasks, or all),
 /// in board order. [move] changes a task's column optimistically.

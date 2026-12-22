@@ -60,6 +60,7 @@ class Contact {
     this.online = false,
     this.lastSeenAt,
     this.isActive = true,
+    this.avatarUrl,
   });
 
   factory Contact.fromJson(Map<String, dynamic> json) =>
@@ -75,6 +76,9 @@ class Contact {
   final DateTime? lastSeenAt;
   @JsonKey(defaultValue: true)
   final bool isActive;
+
+  /// Profile photo path on the API (`/api/v1/avatars/...`); `null` = none.
+  final String? avatarUrl;
 
   AccountRef get ref => AccountRef(role: role, id: id);
 
@@ -222,6 +226,7 @@ sealed class InboxEvent {
             : null,
       ),
       'sessionRevoked' => const SessionRevoked(),
+      'account' => const AccountChanged(),
       _ => null,
     };
   }
@@ -283,6 +288,12 @@ final class SessionsChanged extends InboxEvent {
 /// This session was ended from another device: sign out now.
 final class SessionRevoked extends InboxEvent {
   const SessionRevoked();
+}
+
+/// The admin changed the signed-in account (permissions, name, …):
+/// reload it (`/auth/me`) so pages and buttons follow.
+final class AccountChanged extends InboxEvent {
+  const AccountChanged();
 }
 
 /// Someone's presence: online now, or when last seen (`null` = unknown).

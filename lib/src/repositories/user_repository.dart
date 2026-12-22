@@ -5,6 +5,7 @@ import 'package:orm/query.dart';
 import '../core/exceptions/app_exception.dart';
 import '../database/connection.dart';
 import '../entities/page.dart';
+import '../entities/permission.dart';
 import '../entities/user.dart';
 import '../models/models.dart';
 
@@ -38,10 +39,11 @@ abstract interface class UserRepository {
     required String passwordHash,
     required int adminId,
     int? departmentId,
+    Set<Permission> permissions = Permission.defaults,
   });
 
-  /// Saves name, email, department, `isActive`, avatar and `updatedAt`
-  /// (and the hash when given). The owner ([User.adminId]) never changes.
+  /// Saves name, email, department, `isActive`, avatar, permissions and
+  /// `updatedAt` (and the hash when given). The owner ([User.adminId]) never changes.
   Future<User> update(User user, {String? passwordHash});
 
   /// Records that the user was connected at [at].
@@ -121,6 +123,7 @@ class OrmUserRepository implements UserRepository {
     required String passwordHash,
     required int adminId,
     int? departmentId,
+    Set<Permission> permissions = Permission.defaults,
   }) => _guard(() async {
     // orm has no `DEFAULT now()`: timestamps are set by the application.
     final row = await _db.users.create(
@@ -130,6 +133,7 @@ class OrmUserRepository implements UserRepository {
       adminId: adminId,
       departmentId: departmentId,
       createdAt: DateTime.now(),
+      permissions: Permission.encode(permissions),
     );
     return row.toEntity();
   });
@@ -146,6 +150,7 @@ class OrmUserRepository implements UserRepository {
             departmentId: user.departmentId,
             isActive: user.isActive,
             avatar: user.avatar,
+            permissions: Permission.encode(user.permissions),
             updatedAt: updatedAt,
           )
         : await _db.users.update(
@@ -155,6 +160,7 @@ class OrmUserRepository implements UserRepository {
             departmentId: user.departmentId,
             isActive: user.isActive,
             avatar: user.avatar,
+            permissions: Permission.encode(user.permissions),
             updatedAt: updatedAt,
             passwordHash: passwordHash,
           );
@@ -202,5 +208,6 @@ extension on UserRow {
     isActive: isActive,
     lastSeenAt: lastSeenAt,
     avatar: avatar,
+    permissions: Permission.decode(permissions),
   );
 }

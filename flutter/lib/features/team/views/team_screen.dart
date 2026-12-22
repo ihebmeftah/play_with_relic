@@ -19,7 +19,9 @@ enum TeamTab {
       values.firstWhere((t) => t.name == value, orElse: () => users);
 }
 
-/// Team page: users and departments of the signed-in admin.
+/// Team page: users and departments of the workspace. Members with a
+/// `users.*` permission get the users tab only (departments are the
+/// admin's).
 class TeamScreen extends ConsumerWidget {
   const TeamScreen({super.key, this.tab = TeamTab.users});
 
@@ -37,13 +39,17 @@ class TeamScreen extends ConsumerWidget {
         ? AppSpacing.lg
         : AppSpacing.xxl;
 
-    if (user != null && !user.isAdmin) {
+    // The router keeps members without access out; this covers the moment
+    // a permission is revoked while the page is open.
+    if (user != null && !user.canSeeTeam) {
       return const EmptyState(
         icon: LucideIcons.shieldAlert,
-        title: 'Admins only',
-        message: 'Ask your admin to manage the team.',
+        title: 'No access',
+        message: 'Ask your admin for access to the team.',
       );
     }
+    final admin = user?.isAdmin ?? false;
+    final shown = admin ? tab : TeamTab.users;
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(pad),
@@ -60,31 +66,35 @@ class TeamScreen extends ConsumerWidget {
               ),
               Gap.xs,
               Text(
-                'Manage your users and the departments they belong to.',
+                admin
+                    ? 'Manage your users and the departments they belong to.'
+                    : 'The people in your workspace.',
                 style: context.text.muted,
               ),
               Gap.xl,
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 400),
-                child: ShadTabs<TeamTab>(
-                  value: tab,
-                  onChanged: (t) => TeamRoute(tab: t.name).go(context),
-                  tabs: const [
-                    ShadTab(
-                      value: TeamTab.users,
-                      padding: _tabPadding,
-                      child: Text('Users'),
-                    ),
-                    ShadTab(
-                      value: TeamTab.departments,
-                      padding: _tabPadding,
-                      child: Text('Departments'),
-                    ),
-                  ],
+              if (admin) ...[
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: ShadTabs<TeamTab>(
+                    value: tab,
+                    onChanged: (t) => TeamRoute(tab: t.name).go(context),
+                    tabs: const [
+                      ShadTab(
+                        value: TeamTab.users,
+                        padding: _tabPadding,
+                        child: Text('Users'),
+                      ),
+                      ShadTab(
+                        value: TeamTab.departments,
+                        padding: _tabPadding,
+                        child: Text('Departments'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              Gap.lg,
-              switch (tab) {
+                Gap.lg,
+              ],
+              switch (shown) {
                 TeamTab.users => const MembersTab(),
                 TeamTab.departments => const DepartmentsTab(),
               },

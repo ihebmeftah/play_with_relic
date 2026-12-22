@@ -1,4 +1,5 @@
 import 'package:play_with_relic/src/entities/page.dart';
+import 'package:play_with_relic/src/entities/permission.dart';
 import 'package:play_with_relic/src/entities/user.dart';
 import 'package:play_with_relic/src/repositories/user_repository.dart';
 
@@ -80,6 +81,7 @@ class FakeUserRepository implements UserRepository {
     required String passwordHash,
     required int adminId,
     int? departmentId,
+    Set<Permission> permissions = Permission.defaults,
   }) async {
     final user = User(
       id: _nextId++,
@@ -87,6 +89,7 @@ class FakeUserRepository implements UserRepository {
       email: email,
       adminId: adminId,
       departmentId: departmentId,
+      permissions: permissions,
       createdAt: DateTime.now(),
     );
     _hashes[user.id] = passwordHash;

@@ -7,16 +7,18 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../../core/layout/breakpoints.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_extensions.dart';
-import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/info_note.dart';
 import '../../auth/controllers/session_controller.dart';
+import '../../auth/models/permission.dart';
 import '../../projects/controllers/projects_controllers.dart';
 import '../../projects/models/project.dart';
 import '../models/task_requests.dart';
 import 'widgets/task_board.dart';
 import 'widgets/task_form_dialog.dart';
 
-/// Every task of the signed-in admin on one board, with or without a
-/// project. Scope: all tasks, standalone tasks, or one project.
+/// The workspace's tasks on one board, with or without a project. Scope:
+/// all tasks, standalone tasks, or one project. A member without
+/// `tasks.viewAll` sees the tasks assigned to them.
 class TasksScreen extends ConsumerStatefulWidget {
   const TasksScreen({super.key});
 
@@ -56,13 +58,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionControllerProvider).value;
-    if (user != null && !user.isAdmin) {
-      return const EmptyState(
-        icon: LucideIcons.shieldAlert,
-        title: 'Admins only',
-        message: 'Ask your admin about the tasks you work on.',
-      );
-    }
+    final canCreate = user?.can(Permission.tasksCreate) ?? false;
+    final canMove = user?.can(Permission.tasksUpdate) ?? false;
+    final seesAll = user?.can(Permission.tasksViewAll) ?? false;
 
     final compact = context.screenSize == ScreenSize.compact;
     final pad = compact ? AppSpacing.lg : AppSpacing.xxl;
@@ -114,18 +112,26 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   ),
                   Gap.xs,
                   Text(
-                    'Drag cards between columns to update their status.',
+                    canMove
+                        ? 'Drag cards between columns to update their status.'
+                        : 'Track the status of your work.',
                     style: context.text.muted,
                   ),
                 ],
               ),
-              ShadButton(
-                leading: const Icon(LucideIcons.plus, size: 16),
-                onPressed: () => showTaskDialog(context, projectId: projectId),
-                child: const Text('New task'),
-              ),
+              if (canCreate)
+                ShadButton(
+                  leading: const Icon(LucideIcons.plus, size: 16),
+                  onPressed: () =>
+                      showTaskDialog(context, projectId: projectId),
+                  child: const Text('New task'),
+                ),
             ],
           ),
+          if (!seesAll) ...[
+            Gap.md,
+            const InfoNote('Showing the tasks assigned to you.'),
+          ],
           Gap.xl,
           if (compact)
             Column(

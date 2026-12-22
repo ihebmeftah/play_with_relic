@@ -8,11 +8,12 @@ import '../dtos/user/create_user_dto.dart';
 import '../dtos/user/update_user_dto.dart';
 import '../dtos/user/user_response_dto.dart';
 import '../entities/user.dart';
-import '../middleware/authenticate.dart';
+import '../middleware/require_permission.dart';
 import '../services/user_service.dart';
 
 /// HTTP layer for users: parse request → call service → render DTO.
-/// Admin-only routes: the caller (`req.auth.id`) is the owning admin.
+/// The workspace is the caller's (`req.orgId`): its admin, or one of its
+/// users holding `users.*` permissions (`req.actingUserId`).
 class UserController {
   UserController(this._service);
 
@@ -22,7 +23,7 @@ class UserController {
   /// caller's users, with `meta` (page, pageSize, total, totalPages).
   Future<Response> index(Request req) async {
     final page = await _service.list(
-      req.auth.id,
+      req.orgId,
       req.readPageRequest(),
       departmentId: req.queryParameters(departmentIdQueryParam),
     );
@@ -35,7 +36,7 @@ class UserController {
   /// GET /api/v1/users/:id
   Future<Response> show(Request req) async {
     final user = await _service.getById(
-      req.auth.id,
+      req.orgId,
       req.pathParameters.get(idParam),
     );
     return JsonResponse.ok({'data': _json(user)});
@@ -44,7 +45,11 @@ class UserController {
   /// POST /api/v1/users
   Future<Response> store(Request req) async {
     final dto = CreateUserDto.validated(await req.readJsonObject());
-    final user = await _service.create(req.auth.id, dto);
+    final user = await _service.create(
+      req.orgId,
+      dto,
+      actingUserId: req.actingUserId,
+    );
     return JsonResponse.created({'data': _json(user)});
   }
 
@@ -52,13 +57,22 @@ class UserController {
   Future<Response> update(Request req) async {
     final id = req.pathParameters.get(idParam);
     final dto = UpdateUserDto.validated(await req.readJsonObject());
-    final user = await _service.update(req.auth.id, id, dto);
+    final user = await _service.update(
+      req.orgId,
+      id,
+      dto,
+      actingUserId: req.actingUserId,
+    );
     return JsonResponse.ok({'data': _json(user)});
   }
 
   /// DELETE /api/v1/users/:id
   Future<Response> destroy(Request req) async {
-    await _service.delete(req.auth.id, req.pathParameters.get(idParam));
+    await _service.delete(
+      req.orgId,
+      req.pathParameters.get(idParam),
+      actingUserId: req.actingUserId,
+    );
     return JsonResponse.noContent();
   }
 

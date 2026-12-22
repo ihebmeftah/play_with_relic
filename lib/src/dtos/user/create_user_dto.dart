@@ -15,6 +15,9 @@ abstract class CreateUserDto with _$CreateUserDto {
     required String email,
     required String password,
     int? departmentId,
+
+    /// `Permission` keys; absent = `Permission.defaults`.
+    List<String>? permissions,
   }) = _CreateUserDto;
 
   /// Raw mapping only — no validation. Use [CreateUserDto.validated] for input.

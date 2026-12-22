@@ -1,4 +1,5 @@
 import '../core/exceptions/app_exception.dart';
+import '../entities/permission.dart';
 import '../entities/account.dart';
 import '../entities/account_ref.dart';
 import '../entities/realtime_event.dart';
@@ -26,6 +27,10 @@ typedef MessagePage = ({List<Message> messages, bool hasMore});
 /// or the caller themselves, is "not found". A deactivated user stays in
 /// the list (history) but can't be messaged (409). Every change is pushed
 /// through [RealtimePublisher]. Knows nothing about HTTP.
+///
+/// Only accounts with the `inbox` permission take part (admins always do):
+/// the others are not contacts of anyone (404). The caller's own
+/// permission is checked by the routes.
 class InboxService {
   InboxService(
     this._messages,
@@ -161,7 +166,7 @@ class InboxService {
   /// Everyone in [me]'s workspace but [me]: its admin and its users.
   Future<List<Account>> _contacts(AccountRef me) async => [
     for (final m in await _workspace.members(await _orgOf(me)))
-      if (_ref(m) != me) m,
+      if (_ref(m) != me && m.can(Permission.inbox)) m,
   ];
 
   /// [contact] if they are in [me]'s workspace and not [me]; else 404.
@@ -174,7 +179,7 @@ class InboxService {
         UserAccount(:final user) => user.adminId == org,
         null => false,
       };
-      if (inOrg) return found!;
+      if (inOrg && found!.can(Permission.inbox)) return found;
     }
     throw NotFoundException(
       'Contact ${contact.role.name} ${contact.id} not found',

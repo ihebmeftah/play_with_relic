@@ -105,3 +105,14 @@ final class SessionsRevoked extends RealtimeEvent {
   @override
   Set<AccountRef> get audience => {account};
 }
+
+/// [account]'s own data changed (by its admin, e.g. permissions or name):
+/// its open apps reload it (`GET /auth/me`).
+final class AccountUpdated extends RealtimeEvent {
+  const AccountUpdated(this.account);
+
+  final AccountRef account;
+
+  @override
+  Set<AccountRef> get audience => {account};
+}

@@ -125,6 +125,7 @@ class _Header extends StatelessWidget {
           ],
           ContactAvatar(
             initials: c?.initials ?? '?',
+            avatarUrl: c?.avatarUrl,
             admin: contact.role == UserRole.admin,
             online: (c?.isActive ?? false) && (presence?.online ?? false),
           ),

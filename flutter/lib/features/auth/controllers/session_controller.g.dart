@@ -50,6 +50,58 @@ final class AuthRepositoryProvider
 
 String _$authRepositoryHash() => r'990b4f2b809192e073db3dc8a867d859b111321a';
 
+/// What the signed-in account may do (`User.accessKey`), value-equal.
+/// Providers whose data the API filters by permission watch it, so they
+/// refetch when the admin changes this account's permissions.
+
+@ProviderFor(access)
+final accessProvider = AccessProvider._();
+
+/// What the signed-in account may do (`User.accessKey`), value-equal.
+/// Providers whose data the API filters by permission watch it, so they
+/// refetch when the admin changes this account's permissions.
+
+final class AccessProvider
+    extends $FunctionalProvider<String?, String?, String?>
+    with $Provider<String?> {
+  /// What the signed-in account may do (`User.accessKey`), value-equal.
+  /// Providers whose data the API filters by permission watch it, so they
+  /// refetch when the admin changes this account's permissions.
+  AccessProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'accessProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$accessHash();
+
+  @$internal
+  @override
+  $ProviderElement<String?> $createElement($ProviderPointer pointer) =>
+      $ProviderElement(pointer);
+
+  @override
+  String? create(Ref ref) {
+    return access(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(String? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<String?>(value),
+    );
+  }
+}
+
+String _$accessHash() => r'6cfa2ec34ea2ad52aaddbf35c0f1e133dac6ec32';
+
 /// The signed-in user: `AsyncData(null)` = signed out,
 /// `AsyncData(user)` = signed in, `AsyncLoading` = restoring on startup,
 /// `AsyncError` = couldn't restore (e.g. offline).

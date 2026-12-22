@@ -92,7 +92,7 @@ final class DepartmentsProvider
   }
 }
 
-String _$departmentsHash() => r'5a364208b281559500d18ee259211dc588e44142';
+String _$departmentsHash() => r'0f55ddff938a50aa3d937c11859b97e655e3d2d7';
 
 /// One page of members, optionally only one department.
 
@@ -160,7 +160,7 @@ final class MembersProvider
   }
 }
 
-String _$membersHash() => r'2c4831b4504f89c9185fce65313d7d8bd509ed06';
+String _$membersHash() => r'7c596ff3d6543bf582dbd76879620b58da4a08a2';
 
 /// One page of members, optionally only one department.
 

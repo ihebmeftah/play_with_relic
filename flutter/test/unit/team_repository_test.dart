@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:taskflow/core/network/api_exception.dart';
 import 'package:taskflow/core/network/api_response.dart';
 import 'package:taskflow/core/network/paged_response.dart';
+import 'package:taskflow/features/auth/models/permission.dart';
 import 'package:taskflow/features/team/data/team_repository.dart';
 import 'package:taskflow/features/team/models/team_member.dart';
 import 'package:taskflow/features/team/models/team_requests.dart';
@@ -97,6 +98,36 @@ void main() {
     );
   });
 
+  test('permissions are sent only when given (admin)', () {
+    final form = {
+      'name': 'Ada',
+      'email': 'a@x.io',
+      'password': 'secret-pass',
+      'departmentId': noDepartment,
+    };
+    expect(CreateMemberRequest.fromForm(form).toJson(), {
+      'name': 'Ada',
+      'email': 'a@x.io',
+      'password': 'secret-pass',
+      'departmentId': null,
+    });
+    expect(
+      CreateMemberRequest.fromForm(
+        form,
+        permissions: {Permission.inbox, Permission.usersView},
+      ).toJson()['permissions'],
+      ['users.view', 'inbox'],
+    );
+    expect(
+      UpdateMemberRequest.fromForm(form, permissions: {}).toJson(),
+      containsPair('permissions', <String>[]),
+    );
+    expect(
+      UpdateMemberRequest.fromForm(form).toJson().containsKey('permissions'),
+      isFalse,
+    );
+  });
+
   test('setMemberActive PATCHes only isActive', () async {
     (int, Map<String, dynamic>)? sent;
     api.onStatus = (id, body) async {
@@ -121,6 +152,8 @@ void main() {
       'online': true,
     });
     expect(full.isActive, isFalse);
+    expect(full.permissions, isEmpty); // older API: no key
+    expect(full.avatarUrl, isNull);
     expect(full.online, isTrue);
     expect(full.lastSeenAt, DateTime.utc(2026, 12, 1, 10));
     final old = TeamMember.fromJson({

@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../entities/account.dart';
+import '../../entities/permission.dart';
 import '../../entities/role.dart';
 import 'avatar_url.dart';
 
@@ -26,6 +27,9 @@ abstract class AccountResponseDto with _$AccountResponseDto {
 
     /// Profile photo, relative to the API base (`/api/v1/avatars/...`).
     String? avatarUrl,
+
+    /// `Permission` keys (`projects.create`, …); every one for an admin.
+    @Default(<String>[]) List<String> permissions,
   }) = _AccountResponseDto;
 
   factory AccountResponseDto.fromJson(Map<String, dynamic> json) =>
@@ -43,5 +47,6 @@ abstract class AccountResponseDto with _$AccountResponseDto {
     createdAt: account.createdAt.toUtc(),
     updatedAt: account.updatedAt?.toUtc(),
     avatarUrl: avatarUrlOf(account.avatar),
+    permissions: Permission.keysOf(account.permissions),
   );
 }

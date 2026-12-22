@@ -119,7 +119,7 @@ final class ProjectsProvider
   }
 }
 
-String _$projectsHash() => r'f6a7d71d56b8d27e2be0a7004136fc9e4cc8a6ac';
+String _$projectsHash() => r'7cce8687218abc2c78f4a2a4e0578ba6247314c6';
 
 /// One page of projects (newest first) matching [filter].
 
@@ -203,7 +203,7 @@ final class ProjectDetailProvider
   }
 }
 
-String _$projectDetailHash() => r'f80600c64a64ff86bcb4c3e797557512cbd6d194';
+String _$projectDetailHash() => r'61da05056a3c7898d865b3de3631724f13fd23f3';
 
 /// One project, for its details page.
 
@@ -269,7 +269,7 @@ final class ProjectOptionsProvider
   }
 }
 
-String _$projectOptionsHash() => r'df071bfeaefe88499c5d41860ba92c28887ee3f9';
+String _$projectOptionsHash() => r'6503f0933bdf8db139b601eb11e22269d0ed2809';
 
 /// Users that can lead a project (the caller's team, up to 100).
 
@@ -313,7 +313,7 @@ final class LeadOptionsProvider
   }
 }
 
-String _$leadOptionsHash() => r'e7955c78e5fe5027d49d7fe1608828c5d57fb6a4';
+String _$leadOptionsHash() => r'13add9019c3cf60d8af13cd0c868f03a5596b2cb';
 
 /// Create/edit project form. Refreshes the project list on success.
 

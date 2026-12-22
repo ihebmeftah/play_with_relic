@@ -18,6 +18,9 @@ abstract class UpdateUserDto with _$UpdateUserDto {
     /// `false` deactivates, `true` reactivates; `null` = unchanged.
     bool? isActive,
 
+    /// `Permission` keys replacing the current ones; `null` = unchanged.
+    List<String>? permissions,
+
     /// Whether `departmentId` was in the body: `null` then means "remove
     /// from the department", while an absent key means "unchanged".
     // ignore: invalid_annotation_target

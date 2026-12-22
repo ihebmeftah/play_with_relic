@@ -35,6 +35,7 @@ Contact _$ContactFromJson(Map<String, dynamic> json) => Contact(
       ? null
       : DateTime.parse(json['lastSeenAt'] as String),
   isActive: json['isActive'] as bool? ?? true,
+  avatarUrl: json['avatarUrl'] as String?,
 );
 
 Message _$MessageFromJson(Map<String, dynamic> json) => Message(

@@ -171,6 +171,7 @@ class _Tile extends StatelessWidget {
         onPressed: () => InboxRoute(contact: c.ref.key).go(context),
         leading: ContactAvatar(
           initials: c.initials,
+          avatarUrl: c.avatarUrl,
           admin: c.role == UserRole.admin,
           online: online,
         ),

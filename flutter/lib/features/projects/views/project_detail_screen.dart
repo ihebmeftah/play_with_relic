@@ -10,6 +10,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/controllers/session_controller.dart';
+import '../../auth/models/permission.dart';
 import '../../tasks/models/task_requests.dart';
 import '../../tasks/views/widgets/task_board.dart';
 import '../../tasks/views/widgets/task_form_dialog.dart';
@@ -55,13 +56,9 @@ class ProjectDetailScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(sessionControllerProvider).value;
-    if (user != null && !user.isAdmin) {
-      return const EmptyState(
-        icon: LucideIcons.shieldAlert,
-        title: 'Admins only',
-        message: 'Ask your admin about the projects you work on.',
-      );
-    }
+    final canEdit = user?.can(Permission.projectsUpdate) ?? false;
+    final canDelete = user?.can(Permission.projectsDelete) ?? false;
+    final canAddTask = user?.can(Permission.tasksCreate) ?? false;
 
     // Watched so the (auto-dispose) controller lives through a delete.
     final deleting = ref.watch(projectDeleteControllerProvider).isLoading;
@@ -109,11 +106,16 @@ class ProjectDetailScreen extends ConsumerWidget {
               children: [
                 _Header(
                   project: value,
-                  onEdit: () => showProjectDialog(context, project: value),
+                  onEdit: canEdit
+                      ? () => showProjectDialog(context, project: value)
+                      : null,
+                  canDelete: canDelete,
                   onDelete: deleting
                       ? null
                       : () => _delete(context, ref, value),
-                  onAddTask: () => showTaskDialog(context, projectId: value.id),
+                  onAddTask: canAddTask
+                      ? () => showTaskDialog(context, projectId: value.id)
+                      : null,
                 ),
                 Gap.xl,
                 TaskBoardView(
@@ -138,14 +140,18 @@ class _Header extends StatelessWidget {
   const _Header({
     required this.project,
     required this.onEdit,
+    required this.canDelete,
     required this.onDelete,
     required this.onAddTask,
   });
 
   final Project project;
-  final VoidCallback onEdit;
+
+  /// `null` = no permission: the button is hidden (same for [onAddTask]).
+  final VoidCallback? onEdit;
+  final bool canDelete;
   final VoidCallback? onDelete;
-  final VoidCallback onAddTask;
+  final VoidCallback? onAddTask;
 
   @override
   Widget build(BuildContext context) {
@@ -193,25 +199,28 @@ class _Header extends StatelessWidget {
               spacing: AppSpacing.sm,
               runSpacing: AppSpacing.sm,
               children: [
-                ShadButton.outline(
-                  leading: const Icon(LucideIcons.pencil, size: 16),
-                  onPressed: onEdit,
-                  child: const Text('Edit'),
-                ),
-                ShadButton.outline(
-                  leading: Icon(
-                    LucideIcons.trash2,
-                    size: 16,
-                    color: context.colors.destructive,
+                if (onEdit != null)
+                  ShadButton.outline(
+                    leading: const Icon(LucideIcons.pencil, size: 16),
+                    onPressed: onEdit,
+                    child: const Text('Edit'),
                   ),
-                  onPressed: onDelete,
-                  child: const Text('Delete'),
-                ),
-                ShadButton(
-                  leading: const Icon(LucideIcons.plus, size: 16),
-                  onPressed: onAddTask,
-                  child: const Text('New task'),
-                ),
+                if (canDelete)
+                  ShadButton.outline(
+                    leading: Icon(
+                      LucideIcons.trash2,
+                      size: 16,
+                      color: context.colors.destructive,
+                    ),
+                    onPressed: onDelete,
+                    child: const Text('Delete'),
+                  ),
+                if (onAddTask != null)
+                  ShadButton(
+                    leading: const Icon(LucideIcons.plus, size: 16),
+                    onPressed: onAddTask,
+                    child: const Text('New task'),
+                  ),
               ],
             ),
           ],

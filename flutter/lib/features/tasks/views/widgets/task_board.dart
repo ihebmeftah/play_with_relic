@@ -7,6 +7,8 @@ import '../../../../core/layout/breakpoints.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/state_views.dart';
+import '../../../auth/controllers/session_controller.dart';
+import '../../../auth/models/permission.dart';
 import '../../controllers/tasks_controllers.dart';
 import '../../models/task.dart';
 import '../../models/task_requests.dart';
@@ -38,6 +40,10 @@ class TaskBoardView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = taskBoardProvider(filter);
     final board = ref.watch(provider);
+    final user = ref.watch(sessionControllerProvider).value;
+    final canCreate = user?.can(Permission.tasksCreate) ?? false;
+    final canUpdate = user?.can(Permission.tasksUpdate) ?? false;
+    final canOpen = canUpdate || (user?.can(Permission.tasksDelete) ?? false);
     final compact = context.screenSize == ScreenSize.compact;
 
     Future<void> move(Task task, TaskStatus status) async {
@@ -64,9 +70,12 @@ class TaskBoardView extends ConsumerWidget {
             ],
             showProject: showProject,
             longPress: compact,
+            draggable: canUpdate,
+            canOpen: canOpen,
             onMove: move,
-            onAdd: () =>
-                showTaskDialog(context, status: s, projectId: projectId),
+            onAdd: canCreate
+                ? () => showTaskDialog(context, status: s, projectId: projectId)
+                : null,
           );
 
           final fits =
@@ -111,6 +120,8 @@ class _BoardColumn extends StatelessWidget {
     required this.tasks,
     required this.showProject,
     required this.longPress,
+    required this.draggable,
+    required this.canOpen,
     required this.onMove,
     required this.onAdd,
   });
@@ -122,8 +133,14 @@ class _BoardColumn extends StatelessWidget {
   /// Touch-sized screens start a drag with a long press, so a plain swipe
   /// still scrolls the board.
   final bool longPress;
+
+  /// Cards can be dragged (`tasks.update`) and opened (update or delete).
+  final bool draggable;
+  final bool canOpen;
   final Future<void> Function(Task, TaskStatus) onMove;
-  final VoidCallback onAdd;
+
+  /// `null` = no `tasks.create`: the "+" is hidden.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -183,15 +200,18 @@ class _BoardColumn extends StatelessWidget {
                     Gap.sm,
                     Text('${tasks.length}', style: context.text.muted),
                     const Spacer(),
-                    ShadTooltip(
-                      builder: (_) => Text('Add to ${status.label}'),
-                      child: ShadIconButton.ghost(
-                        icon: const Icon(LucideIcons.plus, size: 16),
-                        width: 28,
-                        height: 28,
-                        onPressed: onAdd,
-                      ),
-                    ),
+                    if (onAdd != null)
+                      ShadTooltip(
+                        builder: (_) => Text('Add to ${status.label}'),
+                        child: ShadIconButton.ghost(
+                          icon: const Icon(LucideIcons.plus, size: 16),
+                          width: 28,
+                          height: 28,
+                          onPressed: onAdd,
+                        ),
+                      )
+                    else
+                      const SizedBox(height: 28),
                   ],
                 ),
               ),
@@ -211,6 +231,8 @@ class _BoardColumn extends StatelessWidget {
                     task: t,
                     showProject: showProject,
                     longPress: longPress,
+                    draggable: draggable,
+                    canOpen: canOpen,
                   ),
                 ),
             ],
@@ -226,11 +248,15 @@ class _DraggableCard extends StatelessWidget {
     required this.task,
     required this.showProject,
     required this.longPress,
+    required this.draggable,
+    required this.canOpen,
   });
 
   final Task task;
   final bool showProject;
   final bool longPress;
+  final bool draggable;
+  final bool canOpen;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -239,8 +265,9 @@ class _DraggableCard extends StatelessWidget {
         key: ValueKey('task-${task.id}'),
         task: task,
         showProject: showProject,
-        onTap: () => showTaskDialog(context, task: task),
+        onTap: canOpen ? () => showTaskDialog(context, task: task) : null,
       );
+      if (!draggable) return card;
       final feedback = SizedBox(
         width: constraints.maxWidth,
         child: Transform.rotate(

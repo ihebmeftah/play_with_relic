@@ -2,6 +2,8 @@
 // `departmentId`/`description` must be sent as `null` to clear them,
 // while an empty password on edit must be left out.
 
+import '../../auth/models/permission.dart';
+
 /// `departmentId` value used by the select for "No department".
 const noDepartment = 0;
 
@@ -20,27 +22,37 @@ class CreateMemberRequest {
     required this.email,
     required this.password,
     this.departmentId,
+    this.permissions,
   });
 
   /// From `ShadFormState.value` (ids: name, email, password, departmentId).
-  factory CreateMemberRequest.fromForm(Map<String, dynamic> form) =>
-      CreateMemberRequest(
-        name: (form['name'] as String? ?? '').trim(),
-        email: (form['email'] as String? ?? '').trim(),
-        password: form['password'] as String? ?? '',
-        departmentId: _departmentFrom(form['departmentId']),
-      );
+  /// [permissions]: only when the caller is the admin (`null` = not sent,
+  /// the API then gives the defaults).
+  factory CreateMemberRequest.fromForm(
+    Map<String, dynamic> form, {
+    Set<Permission>? permissions,
+  }) => CreateMemberRequest(
+    name: (form['name'] as String? ?? '').trim(),
+    email: (form['email'] as String? ?? '').trim(),
+    password: form['password'] as String? ?? '',
+    departmentId: _departmentFrom(form['departmentId']),
+    permissions: permissions == null ? null : Permission.keysOf(permissions),
+  );
 
   final String name;
   final String email;
   final String password;
   final int? departmentId;
 
+  /// Permission keys; only the admin may send them (else 403).
+  final List<String>? permissions;
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'email': email,
     'password': password,
     'departmentId': departmentId,
+    'permissions': ?permissions,
   };
 }
 
@@ -52,26 +64,34 @@ class UpdateMemberRequest {
     required this.email,
     this.password,
     this.departmentId,
+    this.permissions,
   });
 
-  factory UpdateMemberRequest.fromForm(Map<String, dynamic> form) =>
-      UpdateMemberRequest(
-        name: (form['name'] as String? ?? '').trim(),
-        email: (form['email'] as String? ?? '').trim(),
-        password: _blankToNull(form['password']),
-        departmentId: _departmentFrom(form['departmentId']),
-      );
+  /// [permissions] replace the member's set; `null` = left unchanged (and
+  /// not sent: only the admin may send them).
+  factory UpdateMemberRequest.fromForm(
+    Map<String, dynamic> form, {
+    Set<Permission>? permissions,
+  }) => UpdateMemberRequest(
+    name: (form['name'] as String? ?? '').trim(),
+    email: (form['email'] as String? ?? '').trim(),
+    password: _blankToNull(form['password']),
+    departmentId: _departmentFrom(form['departmentId']),
+    permissions: permissions == null ? null : Permission.keysOf(permissions),
+  );
 
   final String name;
   final String email;
   final String? password;
   final int? departmentId;
+  final List<String>? permissions;
 
   Map<String, dynamic> toJson() => {
     'name': name,
     'email': email,
-    if (password != null) 'password': password,
+    'password': ?password,
     'departmentId': departmentId,
+    'permissions': ?permissions,
   };
 }
 

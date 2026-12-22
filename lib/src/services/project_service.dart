@@ -17,6 +17,11 @@ typedef ProjectView = ({Project project, Department? department, User? lead});
 /// departments: another admin's project is 404, and the department / lead
 /// must be one of the caller's own (422). `dueDate` may not be before
 /// `startDate` (422). Knows nothing about HTTP.
+///
+/// `visibleTo` (a user without `projects.viewAll`) narrows every operation
+/// to the projects that user leads or has a task in; others are 404. A
+/// project they create without a lead gets them as lead, so they keep
+/// seeing it.
 class ProjectService {
   ProjectService(this._projects, this._departments, this._users);
 
@@ -27,15 +32,16 @@ class ProjectService {
   Future<Page<ProjectView>> list(
     int adminId,
     PageRequest request,
-    ProjectFilter filter,
-  ) async {
+    ProjectFilter filter, {
+    int? visibleTo,
+  }) async {
     final search = filter.search?.trim();
     final page = await _projects.findPageByAdmin(adminId, request, (
       status: filter.status,
       priority: filter.priority,
       departmentId: filter.departmentId,
       search: (search == null || search.isEmpty) ? null : search,
-    ));
+    ), visibleTo: visibleTo);
     final departments = {
       for (final d in await _departments.findAllByAdmin(adminId)) d.id: d,
     };
@@ -55,15 +61,19 @@ class ProjectService {
     );
   }
 
-  Future<ProjectView> getById(int adminId, int id) async =>
-      _view(await _owned(adminId, id));
+  Future<ProjectView> getById(int adminId, int id, {int? visibleTo}) async =>
+      _view(await _owned(adminId, id, visibleTo));
 
-  Future<ProjectView> create(int adminId, CreateProjectDto dto) async {
+  Future<ProjectView> create(
+    int adminId,
+    CreateProjectDto dto, {
+    int? visibleTo,
+  }) async {
     final startDate = _day(dto.startDate);
     final dueDate = _day(dto.dueDate);
     _ensureDateOrder(startDate, dueDate);
     final department = await _ownedDepartment(adminId, dto.departmentId);
-    final lead = await _ownedLead(adminId, dto.leadId);
+    final lead = await _ownedLead(adminId, dto.leadId ?? visibleTo);
     final project = await _projects.create(
       Project(
         id: 0,
@@ -82,8 +92,13 @@ class ProjectService {
     return (project: project, department: department, lead: lead);
   }
 
-  Future<ProjectView> update(int adminId, int id, UpdateProjectDto dto) async {
-    final existing = await _owned(adminId, id);
+  Future<ProjectView> update(
+    int adminId,
+    int id,
+    UpdateProjectDto dto, {
+    int? visibleTo,
+  }) async {
+    final existing = await _owned(adminId, id, visibleTo);
     final startDate = dto.sent('startDate')
         ? _day(dto.startDate)
         : existing.startDate;
@@ -114,16 +129,20 @@ class ProjectService {
     return _view(updated);
   }
 
-  Future<void> delete(int adminId, int id) async {
-    await _owned(adminId, id);
+  Future<void> delete(int adminId, int id, {int? visibleTo}) async {
+    await _owned(adminId, id, visibleTo);
     if (!await _projects.delete(id)) {
       throw NotFoundException('Project $id not found');
     }
   }
 
-  Future<Project> _owned(int adminId, int id) async {
+  Future<Project> _owned(int adminId, int id, [int? visibleTo]) async {
     final project = await _projects.findById(id);
-    if (project == null || project.adminId != adminId) {
+    if (project == null ||
+        project.adminId != adminId ||
+        (visibleTo != null &&
+            project.leadId != visibleTo &&
+            !(await _projects.idsVisibleTo(adminId, visibleTo)).contains(id))) {
       throw NotFoundException('Project $id not found');
     }
     return project;

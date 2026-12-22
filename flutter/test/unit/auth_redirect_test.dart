@@ -55,6 +55,41 @@ void main() {
       expect(go(signedIn, '/'), isNull);
       expect(go(signedIn, '/tasks'), isNull);
     });
+
+    test('admins open every page', () {
+      expect(go(signedIn, '/team?tab=departments'), isNull);
+      expect(go(signedIn, '/inbox?contact=user:5'), isNull);
+    });
+  });
+
+  group('signed in as a member (permissions)', () {
+    AsyncData<User?> as(List<String> permissions) =>
+        AsyncData<User?>(memberUser(permissions: permissions));
+
+    test('projects, tasks and settings are open to everyone', () {
+      final none = as(const []);
+      expect(go(none, '/projects'), isNull);
+      expect(go(none, '/projects/7'), isNull);
+      expect(go(none, '/tasks'), isNull);
+      expect(go(none, '/settings'), isNull);
+    });
+
+    test('inbox needs the inbox permission', () {
+      expect(go(as(const []), '/inbox'), '/');
+      expect(go(as(const []), '/inbox?contact=admin:1'), '/');
+      expect(go(as(const ['inbox']), '/inbox'), isNull);
+    });
+
+    test('team needs any users.* permission', () {
+      expect(go(as(const ['inbox', 'projects.create']), '/team'), '/');
+      expect(go(as(const ['users.view']), '/team'), isNull);
+      expect(go(as(const ['users.delete']), '/team'), isNull);
+    });
+
+    test('a from= the member can\'t open lands on home', () {
+      expect(go(as(const []), '/login?from=/team'), '/');
+      expect(go(as(const ['users.view']), '/login?from=/team'), '/team');
+    });
   });
 
   test('safeFrom rejects off-site and loop targets', () {

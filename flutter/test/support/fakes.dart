@@ -46,6 +46,21 @@ final testUser = User(
   createdAt: DateTime.utc(2026, 1, 15),
 );
 
+/// A member (`users` account 2 of admin 1) with [permissions] (keys).
+User memberUser({
+  List<String> permissions = const ['inbox'],
+  String? avatarUrl,
+}) => User(
+  id: 2,
+  name: 'Bob Member',
+  email: 'bob@example.com',
+  role: UserRole.user,
+  adminId: 1,
+  createdAt: DateTime.utc(2026),
+  permissions: permissions,
+  avatarUrl: avatarUrl,
+);
+
 /// [TokenStorage] over the plugin's in-memory mock.
 TokenStorage memoryTokenStorage([Map<String, String> initial = const {}]) {
   FlutterSecureStorage.setMockInitialValues(Map.of(initial));
@@ -184,6 +199,8 @@ TeamMember member(
   bool isActive = true,
   bool online = false,
   DateTime? lastSeenAt,
+  String? avatarUrl,
+  List<String> permissions = const ['inbox'],
 }) => TeamMember(
   id: id,
   name: name ?? 'User $id',
@@ -194,6 +211,8 @@ TeamMember member(
   isActive: isActive,
   online: online,
   lastSeenAt: lastSeenAt,
+  avatarUrl: avatarUrl,
+  permissions: permissions,
 );
 
 Department department(int id, String name, {int userCount = 0}) => Department(
@@ -220,6 +239,7 @@ class FakeTeamRepository extends TeamRepository {
   /// Thrown by every `members()` call while set.
   Object? membersError;
   final createdMembers = <CreateMemberRequest>[];
+  final updatedMembers = <(int, UpdateMemberRequest)>[];
   final createdDepartments = <DepartmentRequest>[];
   final deletedMembers = <int>[];
 
@@ -265,9 +285,26 @@ class FakeTeamRepository extends TeamRepository {
           adminId: 1,
           departmentId: request.departmentId,
           createdAt: DateTime.utc(2026),
+          permissions: request.permissions ?? const ['inbox'],
         );
         members_.add(m);
         return m;
+      });
+
+  @override
+  Future<TeamMember> updateMember(int id, UpdateMemberRequest request) async =>
+      _check(() {
+        updatedMembers.add((id, request));
+        final i = members_.indexWhere((m) => m.id == id);
+        final m = members_[i];
+        return members_[i] = member(
+          m.id,
+          name: request.name,
+          departmentId: request.departmentId,
+          isActive: m.isActive,
+          avatarUrl: m.avatarUrl,
+          permissions: request.permissions ?? m.permissions,
+        );
       });
 
   /// `(id, active)` per activate/deactivate call.
@@ -676,6 +713,7 @@ Contact contact(
   bool online = false,
   DateTime? lastSeenAt,
   bool isActive = true,
+  String? avatarUrl,
 }) => Contact(
   role: role,
   id: id,
@@ -684,6 +722,7 @@ Contact contact(
   online: online,
   lastSeenAt: lastSeenAt,
   isActive: isActive,
+  avatarUrl: avatarUrl,
 );
 
 /// In-memory [InboxRepository] for widget tests. [contacts] are the

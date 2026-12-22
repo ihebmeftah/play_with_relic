@@ -183,8 +183,9 @@ class AuthService {
   /// expires, so this ends access at once for an account that was deleted
   /// or deactivated since it was issued, or whose session was ended (signed
   /// out from another device, password changed): 401. Also records the
-  /// session's activity (at most once per [activityResolution]).
-  Future<void> ensureActive(AuthClaims claims) async {
+  /// session's activity (at most once per [activityResolution]). Returns
+  /// the account (with its permissions).
+  Future<Account> ensureActive(AuthClaims claims) async {
     final sessionId = claims.sessionId;
     if (sessionId == null) throw _sessionEnded; // token from before sessions
     final session = await _sessions.findById(sessionId);
@@ -194,10 +195,11 @@ class AuthService {
         !session.isActiveAt(now)) {
       throw _sessionEnded;
     }
-    await _account(claims.role, claims.id);
+    final account = await _account(claims.role, claims.id);
     if (now.difference(session.lastActiveAt) >= activityResolution) {
       await _sessions.update(session.copyWith(lastActiveAt: now));
     }
+    return account;
   }
 
   Future<Account> _account(Role role, int id) async {

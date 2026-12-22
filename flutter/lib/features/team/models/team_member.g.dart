@@ -21,4 +21,10 @@ TeamMember _$TeamMemberFromJson(Map<String, dynamic> json) => TeamMember(
       ? null
       : DateTime.parse(json['lastSeenAt'] as String),
   online: json['online'] as bool? ?? false,
+  avatarUrl: json['avatarUrl'] as String?,
+  permissions:
+      (json['permissions'] as List<dynamic>?)
+          ?.map((e) => e as String)
+          .toList() ??
+      [],
 );

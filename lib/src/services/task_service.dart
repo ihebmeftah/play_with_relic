@@ -16,6 +16,10 @@ typedef TaskView = ({Task task, Project? project, User? assignee});
 /// another admin's task is 404, and the project / assignee must be one of
 /// the caller's own (422). A task without a project is a standalone task.
 /// Knows nothing about HTTP.
+///
+/// `visibleTo` (a user without `tasks.viewAll`) narrows every operation to
+/// the tasks assigned to that user; others are 404. A task they create
+/// without an assignee is assigned to them, so they keep seeing it.
 class TaskService {
   TaskService(this._tasks, this._projects, this._users);
 
@@ -26,7 +30,16 @@ class TaskService {
   /// Every matching task, ordered for the board: most urgent first, then
   /// earliest due date (none last), then newest. Filtering by a project
   /// that isn't the caller's is 404.
-  Future<List<TaskView>> list(int adminId, TaskFilter filter) async {
+  Future<List<TaskView>> list(
+    int adminId,
+    TaskFilter filter, {
+    int? visibleTo,
+  }) async {
+    if (visibleTo != null &&
+        filter.assigneeId != null &&
+        filter.assigneeId != visibleTo) {
+      return const [];
+    }
     if (filter.projectId != null) {
       await _ownedProject(adminId, filter.projectId, notFound: true);
     }
@@ -35,7 +48,7 @@ class TaskService {
       projectId: filter.projectId,
       withoutProject: filter.withoutProject,
       status: filter.status,
-      assigneeId: filter.assigneeId,
+      assigneeId: visibleTo ?? filter.assigneeId,
       search: (search == null || search.isEmpty) ? null : search,
     ));
     tasks.sort(boardOrder);
@@ -64,12 +77,16 @@ class TaskService {
     ];
   }
 
-  Future<TaskView> getById(int adminId, int id) async =>
-      _view(await _owned(adminId, id));
+  Future<TaskView> getById(int adminId, int id, {int? visibleTo}) async =>
+      _view(await _owned(adminId, id, visibleTo));
 
-  Future<TaskView> create(int adminId, CreateTaskDto dto) async {
+  Future<TaskView> create(
+    int adminId,
+    CreateTaskDto dto, {
+    int? visibleTo,
+  }) async {
     final project = await _ownedProject(adminId, dto.projectId);
-    final assignee = await _ownedAssignee(adminId, dto.assigneeId);
+    final assignee = await _ownedAssignee(adminId, dto.assigneeId ?? visibleTo);
     final task = await _tasks.create(
       Task(
         id: 0,
@@ -88,8 +105,13 @@ class TaskService {
   }
 
   /// Partial update. Moving a card on the board is `{status}` only.
-  Future<TaskView> update(int adminId, int id, UpdateTaskDto dto) async {
-    final existing = await _owned(adminId, id);
+  Future<TaskView> update(
+    int adminId,
+    int id,
+    UpdateTaskDto dto, {
+    int? visibleTo,
+  }) async {
+    final existing = await _owned(adminId, id, visibleTo);
     if (dto.sent('projectId')) await _ownedProject(adminId, dto.projectId);
     if (dto.sent('assigneeId')) await _ownedAssignee(adminId, dto.assigneeId);
 
@@ -112,8 +134,8 @@ class TaskService {
     return _view(updated);
   }
 
-  Future<void> delete(int adminId, int id) async {
-    await _owned(adminId, id);
+  Future<void> delete(int adminId, int id, {int? visibleTo}) async {
+    await _owned(adminId, id, visibleTo);
     if (!await _tasks.delete(id)) {
       throw NotFoundException('Task $id not found');
     }
@@ -133,9 +155,11 @@ class TaskService {
     return b.id.compareTo(a.id);
   }
 
-  Future<Task> _owned(int adminId, int id) async {
+  Future<Task> _owned(int adminId, int id, [int? visibleTo]) async {
     final task = await _tasks.findById(id);
-    if (task == null || task.adminId != adminId) {
+    if (task == null ||
+        task.adminId != adminId ||
+        (visibleTo != null && task.assigneeId != visibleTo)) {
       throw NotFoundException('Task $id not found');
     }
     return task;

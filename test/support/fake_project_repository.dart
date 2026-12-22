@@ -7,18 +7,35 @@ class FakeProjectRepository implements ProjectRepository {
   final _rows = <int, Project>{};
   var _nextId = 1;
 
+  /// Test helper: project ids where a user has a task assigned (the real
+  /// repository asks the `tasks` table).
+  final assignedIn = <int, Set<int>>{};
+
+  @override
+  Future<Set<int>> idsVisibleTo(int adminId, int userId) async => {
+    for (final p in _rows.values)
+      if (p.adminId == adminId &&
+          (p.leadId == userId || (assignedIn[userId] ?? {}).contains(p.id)))
+        p.id,
+  };
+
   @override
   Future<Page<Project>> findPageByAdmin(
     int adminId,
     PageRequest request,
-    ProjectFilter filter,
-  ) async {
+    ProjectFilter filter, {
+    int? visibleTo,
+  }) async {
+    final visible = visibleTo == null
+        ? null
+        : await idsVisibleTo(adminId, visibleTo);
     final search = filter.search?.toLowerCase();
     final matching =
         _rows.values
             .where(
               (p) =>
                   p.adminId == adminId &&
+                  (visible == null || visible.contains(p.id)) &&
                   (filter.status == null || p.status == filter.status) &&
                   (filter.priority == null || p.priority == filter.priority) &&
                   (filter.departmentId == null ||

@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../../../auth/models/user.dart';
+
 /// A sidebar entry. [path] `null` = not built yet (shown with a "Soon"
 /// badge). When a page ships, give it a route and set its path here.
 /// A live counter shown next to a [NavItem].
@@ -23,6 +25,11 @@ class NavItem {
   final NavBadge? badge;
 
   bool get available => path != null;
+
+  /// Whether [user] gets this entry: pages their permissions don't open
+  /// (`User.canOpen`) are left out of the menu.
+  bool visibleTo(User? user) =>
+      path == null || user == null || user.canOpen(path!);
 
   /// Whether [location] is this page or one of its sub-pages
   /// (`/projects/7` selects Projects).

@@ -593,6 +593,16 @@ const _usersDefinition = TableDefinition("users", [
     identity: false,
     unique: false,
   ),
+  ColumnDefinition(
+    name: "permissions",
+    field: "permissions",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    defaultValue: "inbox",
+  ),
 ]);
 models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   id: decodeValue<int>(row[0]),
@@ -606,6 +616,7 @@ models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   isActive: decodeValue<bool>(row[8]),
   lastSeenAt: row[9] == null ? null : decodeValue<DateTime>(row[9]),
   avatar: row[10] == null ? null : decodeValue<String>(row[10]),
+  permissions: decodeValue<String>(row[11]),
 );
 
 /// An immutable query over the users table.
@@ -661,6 +672,7 @@ final class UserRowTable {
     Filter<bool>? isActive,
     Filter<DateTime?>? lastSeenAt,
     Filter<String?>? avatar,
+    Filter<String>? permissions,
   }) => UserRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -674,6 +686,7 @@ final class UserRowTable {
       "isActive": ?isActive,
       "lastSeenAt": ?lastSeenAt,
       "avatar": ?avatar,
+      "permissions": ?permissions,
     }),
   );
 
@@ -691,6 +704,7 @@ final class UserRowTable {
     Filter<bool>? isActive,
     Filter<DateTime?>? lastSeenAt,
     Filter<String?>? avatar,
+    Filter<String>? permissions,
   }) => UserRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -704,6 +718,7 @@ final class UserRowTable {
       "isActive": ?isActive,
       "lastSeenAt": ?lastSeenAt,
       "avatar": ?avatar,
+      "permissions": ?permissions,
     }),
   );
 
@@ -720,6 +735,7 @@ final class UserRowTable {
     Direction? isActive,
     Direction? lastSeenAt,
     Direction? avatar,
+    Direction? permissions,
   }) => UserRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -733,6 +749,7 @@ final class UserRowTable {
       "isActive": ?isActive,
       "lastSeenAt": ?lastSeenAt,
       "avatar": ?avatar,
+      "permissions": ?permissions,
     }),
   );
 
@@ -769,6 +786,7 @@ abstract interface class UserRowCreate {
     bool isActive,
     DateTime? lastSeenAt,
     String? avatar,
+    String permissions,
   });
 }
 
@@ -787,6 +805,7 @@ final class _UserRowCreate implements UserRowCreate {
     Object? isActive = _absent,
     Object? lastSeenAt = _absent,
     Object? avatar = _absent,
+    Object? permissions = _absent,
   }) => _query.insert({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -798,6 +817,7 @@ final class _UserRowCreate implements UserRowCreate {
     if (_provided(isActive)) "isActive": isActive,
     if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
     if (_provided(avatar)) "avatar": avatar,
+    if (_provided(permissions)) "permissions": permissions,
   });
 }
 
@@ -816,6 +836,7 @@ abstract interface class UserRowUpdate {
     bool isActive,
     DateTime? lastSeenAt,
     String? avatar,
+    String permissions,
   });
 }
 
@@ -835,6 +856,7 @@ final class _UserRowUpdate implements UserRowUpdate {
     Object? isActive = _absent,
     Object? lastSeenAt = _absent,
     Object? avatar = _absent,
+    Object? permissions = _absent,
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -846,6 +868,7 @@ final class _UserRowUpdate implements UserRowUpdate {
     if (_provided(isActive)) "isActive": isActive,
     if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
     if (_provided(avatar)) "avatar": avatar,
+    if (_provided(permissions)) "permissions": permissions,
   });
 }
 
@@ -874,6 +897,7 @@ abstract interface class UserRowCreateIfAbsent {
     bool isActive,
     DateTime? lastSeenAt,
     String? avatar,
+    String permissions,
   });
 }
 
@@ -893,6 +917,7 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     Object? isActive = _absent,
     Object? lastSeenAt = _absent,
     Object? avatar = _absent,
+    Object? permissions = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -904,6 +929,7 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     if (_provided(isActive)) "isActive": isActive,
     if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
     if (_provided(avatar)) "avatar": avatar,
+    if (_provided(permissions)) "permissions": permissions,
   }, conflictField: target._field);
 }
 

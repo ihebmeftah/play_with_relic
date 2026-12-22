@@ -4,8 +4,11 @@ part of 'openapi_spec.dart';
 // `components.schemas` by `buildOpenApiSpec`.
 
 const _adminOnlyTasks =
-    'Requires an **admin** token (403 otherwise). Only the caller\'s own '
-    'tasks are visible: another admin\'s task returns 404.';
+    'Admins, or users with the matching permission (`tasks.create` / '
+    '`tasks.update` / `tasks.delete`; reads need none): 403 otherwise. '
+    'Only the workspace\'s tasks are visible (another admin\'s → 404). A '
+    'user without `tasks.viewAll` sees only the tasks assigned to them; '
+    'creating one without an `assigneeId` assigns it to them.';
 
 const _taskStatuses = ['todo', 'inProgress', 'inReview', 'done'];
 const _taskPriorities = ['low', 'medium', 'high', 'urgent'];

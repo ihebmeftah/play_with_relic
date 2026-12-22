@@ -139,9 +139,22 @@ void main() {
   }
 
   group('/api/v1/tasks', () {
-    test('users get 403; no token 401', () async {
+    test('a user without permissions: own list only, no writes', () async {
+      await createTask({'title': 'Not mine'});
       final (_, userToken) = await createUser('ada@test.io');
-      var (status, _, _) = await send('GET', '/api/v1/tasks', token: userToken);
+      var (status, body, _) = await send(
+        'GET',
+        '/api/v1/tasks',
+        token: userToken,
+      );
+      expect(status, 200);
+      expect(body!['data'], isEmpty);
+      (status, _, _) = await send(
+        'POST',
+        '/api/v1/tasks',
+        json: {'title': 'X'},
+        token: userToken,
+      );
       expect(status, 403);
       (status, _, _) = await send('GET', '/api/v1/tasks');
       expect(status, 401);

@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/di/injection.dart';
 import '../../../core/network/paged_response.dart';
+import '../../auth/controllers/session_controller.dart';
 import '../../inbox/controllers/inbox_controllers.dart';
 import '../data/team_repository.dart';
 import '../models/department.dart';
@@ -15,8 +16,10 @@ TeamRepository teamRepository(Ref ref) => getIt<TeamRepository>();
 
 /// All of the caller's departments (by name, with member counts).
 @riverpod
-Future<List<Department>> departments(Ref ref) =>
-    ref.watch(teamRepositoryProvider).departments();
+Future<List<Department>> departments(Ref ref) {
+  ref.watch(accessProvider);
+  return ref.watch(teamRepositoryProvider).departments();
+}
 
 /// One page of members, optionally only one department.
 @riverpod
@@ -24,9 +27,12 @@ Future<PagedResponse<TeamMember>> members(
   Ref ref, {
   int page = 1,
   int? departmentId,
-}) => ref
-    .watch(teamRepositoryProvider)
-    .members(page: page, departmentId: departmentId);
+}) {
+  ref.watch(accessProvider);
+  return ref
+      .watch(teamRepositoryProvider)
+      .members(page: page, departmentId: departmentId);
+}
 
 /// Create/edit member form. Refreshes members and department counts.
 @riverpod

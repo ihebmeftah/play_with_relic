@@ -4,6 +4,7 @@ import '../dtos/user/create_user_dto.dart';
 import '../dtos/user/update_user_dto.dart';
 import '../entities/account_ref.dart';
 import '../entities/page.dart';
+import '../entities/permission.dart';
 import '../entities/realtime_event.dart';
 import '../entities/role.dart';
 import '../entities/user.dart';
@@ -20,6 +21,11 @@ import 'realtime.dart';
 /// one of the same admin's departments (422 otherwise). Deactivating a
 /// user revokes their refresh tokens and closes their realtime sockets, so
 /// every app they are signed into logs out. Knows nothing about HTTP.
+///
+/// The caller is the admin, or one of the admin's users holding `users.*`
+/// permissions (`actingUserId`): such a user can't set permissions
+/// (privilege escalation) and can't change or delete their own account
+/// here (that's `/auth/me`): 403.
 class UserService {
   UserService(
     this._users,
@@ -58,7 +64,12 @@ class UserService {
     return user;
   }
 
-  Future<User> create(int adminId, CreateUserDto dto) async {
+  Future<User> create(
+    int adminId,
+    CreateUserDto dto, {
+    int? actingUserId,
+  }) async {
+    if (actingUserId != null && dto.permissions != null) throw _adminOnly;
     await ensureEmailFree(dto.email, admins: _admins, users: _users);
     await _ensureDepartment(adminId, dto.departmentId);
     return _users.create(
@@ -67,10 +78,22 @@ class UserService {
       passwordHash: _hasher.hash(dto.password),
       adminId: adminId,
       departmentId: dto.departmentId,
+      permissions: dto.permissions == null
+          ? Permission.defaults
+          : _parse(dto.permissions!),
     );
   }
 
-  Future<User> update(int adminId, int id, UpdateUserDto dto) async {
+  Future<User> update(
+    int adminId,
+    int id,
+    UpdateUserDto dto, {
+    int? actingUserId,
+  }) async {
+    if (actingUserId != null) {
+      if (dto.permissions != null) throw _adminOnly;
+      if (actingUserId == id) throw _notYourself;
+    }
     final existing = await getById(adminId, id);
     if (dto.email != null && dto.email != existing.email) {
       await ensureEmailFree(dto.email!, admins: _admins, users: _users);
@@ -86,6 +109,9 @@ class UserService {
             ? dto.departmentId
             : existing.departmentId,
         isActive: dto.isActive ?? existing.isActive,
+        permissions: dto.permissions == null
+            ? existing.permissions
+            : _parse(dto.permissions!),
         updatedAt: DateTime.now(),
       ),
       passwordHash: dto.password == null ? null : _hasher.hash(dto.password!),
@@ -95,6 +121,8 @@ class UserService {
       _publisher.publish(
         AccountDeactivated(AccountRef(role: Role.user, id: id)),
       );
+    } else if (updated.isActive) {
+      _publisher.publish(AccountUpdated(AccountRef(role: Role.user, id: id)));
     }
     return updated;
   }
@@ -111,10 +139,23 @@ class UserService {
     }
   }
 
-  Future<void> delete(int adminId, int id) async {
+  Future<void> delete(int adminId, int id, {int? actingUserId}) async {
+    if (actingUserId == id) throw _notYourself;
     await getById(adminId, id);
     if (!await _users.delete(id)) {
       throw NotFoundException('User $id not found');
     }
   }
+
+  static const _adminOnly = ForbiddenException(
+    'Only the admin can change permissions',
+  );
+  static const _notYourself = ForbiddenException(
+    'Manage your own account in settings',
+  );
+
+  /// Validated keys (the schema already rejected unknown ones).
+  static Set<Permission> _parse(List<String> keys) => {
+    for (final k in keys) ?Permission.tryParse(k),
+  };
 }

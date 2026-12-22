@@ -15,6 +15,8 @@ class ProjectCard extends StatelessWidget {
     required this.project,
     required this.onEdit,
     required this.onDelete,
+    this.canEdit = true,
+    this.canDelete = true,
     this.onOpen,
   });
 
@@ -24,6 +26,10 @@ class ProjectCard extends StatelessWidget {
   final VoidCallback? onOpen;
   final VoidCallback onEdit;
   final VoidCallback? onDelete;
+
+  /// Whether the edit / delete buttons are shown (caller's permissions).
+  final bool canEdit;
+  final bool canDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -48,28 +54,30 @@ class ProjectCard extends StatelessWidget {
               Gap.sm,
               PriorityBadge(priority: p.priority),
               const Spacer(),
-              ShadTooltip(
-                builder: (_) => const Text('Edit'),
-                child: ShadIconButton.ghost(
-                  icon: const Icon(LucideIcons.pencil, size: 16),
-                  width: 32,
-                  height: 32,
-                  onPressed: onEdit,
-                ),
-              ),
-              ShadTooltip(
-                builder: (_) => const Text('Delete'),
-                child: ShadIconButton.ghost(
-                  icon: Icon(
-                    LucideIcons.trash2,
-                    size: 16,
-                    color: context.colors.destructive,
+              if (canEdit)
+                ShadTooltip(
+                  builder: (_) => const Text('Edit'),
+                  child: ShadIconButton.ghost(
+                    icon: const Icon(LucideIcons.pencil, size: 16),
+                    width: 32,
+                    height: 32,
+                    onPressed: onEdit,
                   ),
-                  width: 32,
-                  height: 32,
-                  onPressed: onDelete,
                 ),
-              ),
+              if (canDelete)
+                ShadTooltip(
+                  builder: (_) => const Text('Delete'),
+                  child: ShadIconButton.ghost(
+                    icon: Icon(
+                      LucideIcons.trash2,
+                      size: 16,
+                      color: context.colors.destructive,
+                    ),
+                    width: 32,
+                    height: 32,
+                    onPressed: onDelete,
+                  ),
+                ),
             ],
           ),
           Gap.md,

@@ -55,6 +55,10 @@ final class const UserRow({
 
   /// Profile photo: a file name in the avatar storage. `null` = none.
   final String? avatar,
+
+  /// Comma-separated `Permission` keys (`projects.create,inbox`). Existing
+  /// users get `inbox` (what they could do before permissions existed).
+  @Column(defaultValue: 'inbox') required final String permissions,
 });
 
 /// `refresh_tokens` table: long-lived, single-use tokens that buy a new

@@ -6,12 +6,14 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/app_logo.dart';
+import '../../../auth/controllers/session_controller.dart';
 import '../../../inbox/controllers/inbox_controllers.dart';
 import '../../../inbox/views/widgets/contact_avatar.dart';
 import 'nav_items.dart';
 
-/// App navigation. [collapsed] shows icons only (medium screens).
-class Sidebar extends StatelessWidget {
+/// App navigation. [collapsed] shows icons only (medium screens). Pages
+/// the signed-in account can't open (permissions) are left out.
+class Sidebar extends ConsumerWidget {
   const Sidebar({
     super.key,
     required this.location,
@@ -26,7 +28,12 @@ class Sidebar extends StatelessWidget {
   final VoidCallback? onNavigate;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final user = ref.watch(sessionControllerProvider).value;
+    List<NavItem> visible(List<NavItem> items) => [
+      for (final i in items)
+        if (i.visibleTo(user)) i,
+    ];
     return Container(
       width: collapsed ? 72 : 256,
       decoration: BoxDecoration(
@@ -57,7 +64,7 @@ class Sidebar extends StatelessWidget {
               children: [
                 _Section(
                   title: 'Menu',
-                  items: mainNavItems,
+                  items: visible(mainNavItems),
                   location: location,
                   collapsed: collapsed,
                   onNavigate: onNavigate,
@@ -65,7 +72,7 @@ class Sidebar extends StatelessWidget {
                 Gap.xl,
                 _Section(
                   title: 'Workspace',
-                  items: workspaceNavItems,
+                  items: visible(workspaceNavItems),
                   location: location,
                   collapsed: collapsed,
                   onNavigate: onNavigate,

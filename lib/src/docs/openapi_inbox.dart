@@ -4,9 +4,10 @@ part of 'openapi_spec.dart';
 // `components.schemas` by `buildOpenApiSpec`.
 
 const _inboxScope =
-    'Any signed-in account (admin or user). Contacts are the caller\'s '
-    'workspace: its admin and all of that admin\'s users. Anyone else, or '
-    'the caller themselves, is 404.';
+    'Any signed-in admin, or a user with the `inbox` permission (403 '
+    'otherwise). Contacts are the caller\'s workspace: its admin and that '
+    'admin\'s users who have `inbox`. Anyone else, or the caller '
+    'themselves, is 404.';
 
 const _threadParameters = [
   {
@@ -223,7 +224,9 @@ final _inboxPaths = <String, Object?>{
           '`{"type": "sessions", "data": {reason, device, location}}` (the '
           'account\'s session list changed: `created` = new sign-in on '
           'another device, `revoked` = one ended) and '
-          '`{"type": "sessionRevoked"}` followed by close 4410.\n'
+          '`{"type": "sessionRevoked"}` followed by close 4410, and '
+          '`{"type": "account"}` (the admin changed this user\'s account, '
+          'e.g. permissions: reload `GET /auth/me`).\n'
           '3. `{"type": "ping"}` → `{"type": "pong"}`.',
       'responses': {
         '101': {'description': 'Switching protocols.'},

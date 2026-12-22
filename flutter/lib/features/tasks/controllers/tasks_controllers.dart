@@ -1,6 +1,7 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/di/injection.dart';
+import '../../auth/controllers/session_controller.dart';
 import '../data/tasks_repository.dart';
 import '../models/task.dart';
 import '../models/task_requests.dart';
@@ -15,8 +16,10 @@ TasksRepository tasksRepository(Ref ref) => getIt<TasksRepository>();
 @riverpod
 class TaskBoard extends _$TaskBoard {
   @override
-  Future<List<Task>> build(TaskFilter filter) =>
-      ref.watch(tasksRepositoryProvider).list(filter: filter);
+  Future<List<Task>> build(TaskFilter filter) {
+    ref.watch(accessProvider);
+    return ref.watch(tasksRepositoryProvider).list(filter: filter);
+  }
 
   /// Drag and drop: shows [task] in [status] at once, then saves it.
   /// Returns `null` on success, or the error to toast (the card goes back

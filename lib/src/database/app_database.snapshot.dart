@@ -175,6 +175,16 @@ const frozenSchema = SchemaSnapshot(
         identity: false,
         unique: false,
       ),
+      ColumnDefinition(
+        name: "permissions",
+        field: "permissions",
+        type: ScalarType.text,
+        nullable: false,
+        primaryKey: false,
+        identity: false,
+        unique: false,
+        defaultValue: "inbox",
+      ),
     ]),
     TableDefinition("refresh_tokens", [
       ColumnDefinition(

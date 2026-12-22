@@ -37,7 +37,8 @@ const wsSessionRevoked = 4410;
 /// lastSeenAt}`), `deactivated` (then the socket closes with
 /// [wsDeactivated]), `sessions` (`{reason: created|revoked, device,
 /// location}`: the account's session list changed) and `sessionRevoked`
-/// (then the socket closes with [wsSessionRevoked]).
+/// (then the socket closes with [wsSessionRevoked]), and `account` (the
+/// account itself was changed by its admin: reload `/auth/me`).
 ///
 /// An account is online while it has at least one open, authenticated
 /// socket; [presence] hears when the first opens and the last closes.
@@ -225,6 +226,7 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
         'type': 'sessions',
         'data': {'reason': reason.name, 'device': device, 'location': location},
       },
+      AccountUpdated() => {'type': 'account'},
       AccountDeactivated() ||
       SessionsRevoked() => throw StateError('handled above'),
     });

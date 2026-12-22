@@ -282,7 +282,9 @@ void main() {
       const UpdateUserDto(isActive: true),
     );
     expect(on.isActive, isTrue);
-    expect(realtime.events, hasLength(1));
+    // Kicked once; the later edits only tell the app to reload the account.
+    expect(realtime.events.whereType<AccountDeactivated>(), hasLength(1));
+    expect(realtime.events.last, isA<AccountUpdated>());
   });
 
   test('isOnline asks the presence registry', () async {

@@ -6,6 +6,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../../../app/di/core_providers.dart';
 import '../../../app/di/injection.dart';
 import '../../auth/controllers/session_controller.dart';
+import '../../auth/models/permission.dart';
 import '../data/inbox_repository.dart';
 import '../data/inbox_socket.dart';
 import '../models/inbox.dart';
@@ -25,6 +26,12 @@ AccountRef? inboxMe(Ref ref) {
   return user == null ? null : AccountRef.of(user);
 }
 
+/// Whether the signed-in account may use the inbox (`inbox` permission).
+/// Without it the inbox REST calls answer 403, so nothing is loaded.
+@Riverpod(keepAlive: true)
+bool inboxEnabled(Ref ref) =>
+    ref.watch(sessionControllerProvider).value?.can(Permission.inbox) ?? false;
+
 /// Keeps the realtime socket open while someone is signed in (and closes
 /// it on sign-out or account switch). State = connection status.
 @Riverpod(keepAlive: true)
@@ -42,6 +49,8 @@ class InboxConnection extends _$InboxConnection {
           unawaited(_signOutDeactivated());
         case SessionRevoked():
           unawaited(_signOutRevoked());
+        case AccountChanged():
+          unawaited(_reloadAccount());
         case SessionsChanged(
           reason: SessionsChangeReason.created,
           :final device,
@@ -65,6 +74,15 @@ class InboxConnection extends _$InboxConnection {
       unawaited(socket.stop());
     });
     return socket.status;
+  }
+
+  /// The admin changed this account (e.g. its permissions): reload it so
+  /// the router, the sidebar and the pages follow. A failure is ignored
+  /// (the next refresh or sign-in brings the change).
+  Future<void> _reloadAccount() async {
+    try {
+      await ref.read(sessionControllerProvider.notifier).refreshProfile();
+    } catch (_) {}
   }
 
   /// The admin deactivated this account: the server already revoked every
@@ -143,7 +161,7 @@ class InboxUnread extends _$InboxUnread {
   @override
   Future<int> build() async {
     final me = ref.watch(inboxMeProvider);
-    if (me == null) return 0;
+    if (me == null || !ref.watch(inboxEnabledProvider)) return 0;
     _refetchOnReconnect(ref, ref.invalidateSelf);
     final sub = ref.watch(inboxSocketProvider).events.listen((event) {
       final count = state.value;
@@ -169,7 +187,7 @@ class InboxConversations extends _$InboxConversations {
   @override
   Future<List<Conversation>> build() async {
     final me = ref.watch(inboxMeProvider);
-    if (me == null) return const [];
+    if (me == null || !ref.watch(inboxEnabledProvider)) return const [];
     _refetchOnReconnect(ref, ref.invalidateSelf);
     final sub = ref
         .watch(inboxSocketProvider)
@@ -221,7 +239,8 @@ class InboxConversations extends _$InboxConversations {
       case PresenceUpdate() ||
           AccountDeactivated() ||
           SessionsChanged() ||
-          SessionRevoked():
+          SessionRevoked() ||
+          AccountChanged():
         break; // presence lives in InboxPresence
     }
   }

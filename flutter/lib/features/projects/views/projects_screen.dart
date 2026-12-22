@@ -10,9 +10,11 @@ import '../../../core/layout/breakpoints.dart';
 import '../../../core/network/paged_response.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_extensions.dart';
+import '../../../core/widgets/info_note.dart';
 import '../../../core/widgets/pager.dart';
 import '../../../core/widgets/state_views.dart';
 import '../../auth/controllers/session_controller.dart';
+import '../../auth/models/permission.dart';
 import '../../team/views/widgets/confirm_delete.dart';
 import '../controllers/projects_controllers.dart';
 import '../models/project.dart';
@@ -20,8 +22,9 @@ import '../models/project_requests.dart';
 import 'widgets/project_card.dart';
 import 'widgets/project_form_dialog.dart';
 
-/// Projects of the signed-in admin: search, status/priority filters,
-/// paginated card grid, create/edit/delete.
+/// Projects of the workspace: search, status/priority filters, paginated
+/// card grid, create/edit/delete (per permission). A member without
+/// `projects.viewAll` sees the projects they lead or have tasks in.
 class ProjectsScreen extends ConsumerStatefulWidget {
   const ProjectsScreen({super.key});
 
@@ -90,13 +93,10 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(sessionControllerProvider).value;
-    if (user != null && !user.isAdmin) {
-      return const EmptyState(
-        icon: LucideIcons.shieldAlert,
-        title: 'Admins only',
-        message: 'Ask your admin about the projects you work on.',
-      );
-    }
+    final canCreate = user?.can(Permission.projectsCreate) ?? false;
+    final canEdit = user?.can(Permission.projectsUpdate) ?? false;
+    final canDelete = user?.can(Permission.projectsDelete) ?? false;
+    final seesAll = user?.can(Permission.projectsViewAll) ?? false;
 
     // Watched so the (auto-dispose) controller lives through a delete.
     final deleting = ref.watch(projectDeleteControllerProvider).isLoading;
@@ -113,11 +113,13 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
       });
     }
 
-    final newButton = ShadButton(
-      leading: const Icon(LucideIcons.plus, size: 16),
-      onPressed: () => showProjectDialog(context),
-      child: const Text('New project'),
-    );
+    final newButton = canCreate
+        ? ShadButton(
+            leading: const Icon(LucideIcons.plus, size: 16),
+            onPressed: () => showProjectDialog(context),
+            child: const Text('New project'),
+          )
+        : null;
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(pad),
@@ -149,9 +151,13 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                       ),
                     ],
                   ),
-                  newButton,
+                  ?newButton,
                 ],
               ),
+              if (!seesAll) ...[
+                Gap.md,
+                const InfoNote('Showing the projects you lead or work on.'),
+              ],
               Gap.xl,
               _Toolbar(
                 filter: _filter,
@@ -166,12 +172,16 @@ class _ProjectsScreenState extends ConsumerState<ProjectsScreen> {
                   title: _filtered ? 'No matching projects' : 'No projects yet',
                   message: _filtered
                       ? 'Try another search or clear the filters.'
-                      : 'Create a project to start planning work.',
+                      : canCreate
+                      ? 'Create a project to start planning work.'
+                      : 'Projects you lead or work on will show up here.',
                   action: _filtered ? null : newButton,
                 ),
                 AsyncData(:final value) => _ProjectGrid(
                   page: value,
                   compact: compact,
+                  canEdit: canEdit,
+                  canDelete: canDelete,
                   onEdit: (p) => showProjectDialog(context, project: p),
                   onDelete: deleting ? null : _delete,
                   onPage: (p) => setState(() => _page = p),
@@ -293,6 +303,8 @@ class _ProjectGrid extends StatelessWidget {
   const _ProjectGrid({
     required this.page,
     required this.compact,
+    required this.canEdit,
+    required this.canDelete,
     required this.onEdit,
     required this.onDelete,
     required this.onPage,
@@ -300,6 +312,8 @@ class _ProjectGrid extends StatelessWidget {
 
   final PagedResponse<Project> page;
   final bool compact;
+  final bool canEdit;
+  final bool canDelete;
   final ValueChanged<Project> onEdit;
   final ValueChanged<Project>? onDelete;
   final ValueChanged<int> onPage;
@@ -330,6 +344,8 @@ class _ProjectGrid extends StatelessWidget {
                     child: ProjectCard(
                       project: p,
                       onOpen: () => ProjectDetailRoute(id: p.id).go(context),
+                      canEdit: canEdit,
+                      canDelete: canDelete,
                       onEdit: () => onEdit(p),
                       onDelete: onDelete == null ? null : () => onDelete!(p),
                     ),

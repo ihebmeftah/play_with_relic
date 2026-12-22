@@ -7,6 +7,8 @@ import '../../features/auth/models/user.dart';
 /// - Session not resolved yet (restoring / restore failed) → `/splash`.
 /// - Signed out → `/login` (remembering where the user was going).
 /// - Signed in on splash/login/register → where they were going, or `/`.
+/// - Signed in on a page their permissions don't open (`User.canOpen`,
+///   e.g. Inbox without `inbox`, Team without any `users.*`) → `/`.
 String? authRedirect(AsyncValue<User?> session, Uri uri) {
   final path = uri.path;
   final isSplash = path == '/splash';
@@ -20,11 +22,15 @@ String? authRedirect(AsyncValue<User?> session, Uri uri) {
     return isSplash ? null : _withFrom('/splash', destination);
   }
 
-  final signedIn = session.value != null;
-  if (!signedIn) {
+  final user = session.value;
+  if (user == null) {
     return isAuthPage ? null : _withFrom('/login', destination);
   }
-  return (isSplash || isAuthPage) ? (from ?? '/') : null;
+  if (isSplash || isAuthPage) {
+    final target = from ?? '/';
+    return user.canOpen(Uri.parse(target).path) ? target : '/';
+  }
+  return user.canOpen(path) ? null : '/';
 }
 
 /// Accepts only in-app paths, so `?from=` can't redirect off-site.

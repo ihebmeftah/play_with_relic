@@ -11,6 +11,8 @@ import '../../../../core/widgets/form/email_field.dart';
 import '../../../../core/widgets/form/password_field.dart';
 import '../../../../core/widgets/form/server_form_errors.dart';
 import '../../../../core/widgets/loading_button.dart';
+import '../../../auth/controllers/session_controller.dart';
+import '../../../auth/models/permission.dart';
 import '../../controllers/team_controllers.dart';
 import '../../models/department.dart';
 import '../../models/team_member.dart';
@@ -41,6 +43,17 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog>
 
   bool get _editing => widget.member != null;
 
+  /// The permission checkboxes (admin only); a new member starts with the
+  /// API's defaults.
+  late final Set<Permission> _permissions = {
+    ...?widget.member?.grants,
+    if (widget.member == null) ...Permission.defaults,
+  };
+
+  /// Only the admin may set permissions (the API answers 403 otherwise).
+  bool get _admin =>
+      ref.read(sessionControllerProvider).value?.isAdmin ?? false;
+
   /// Edit: blank = keep the current password.
   static String? _optionalPassword(String v) =>
       v.isEmpty ? null : Validators.newPassword(v);
@@ -53,12 +66,15 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog>
     final toaster = ref.read(toasterProvider);
     final navigator = Navigator.of(context);
     final controller = ref.read(memberFormControllerProvider.notifier);
+    final permissions = _admin ? _permissions : null;
     final ok = _editing
         ? await controller.edit(
             widget.member!.id,
-            UpdateMemberRequest.fromForm(form.value),
+            UpdateMemberRequest.fromForm(form.value, permissions: permissions),
           )
-        : await controller.create(CreateMemberRequest.fromForm(form.value));
+        : await controller.create(
+            CreateMemberRequest.fromForm(form.value, permissions: permissions),
+          );
     if (!ok) return;
     navigator.pop();
     toaster.success(_editing ? 'User updated' : 'User created');
@@ -75,6 +91,9 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog>
     final departments =
         ref.watch(departmentsProvider).value ?? const <Department>[];
     final member = widget.member;
+    final admin = ref.watch(
+      sessionControllerProvider.select((s) => s.value?.isAdmin ?? false),
+    );
 
     return ShadDialog(
       title: Text(_editing ? 'Edit user' : 'Add user'),
@@ -84,6 +103,7 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog>
             : 'They can sign in with this email and password.',
       ),
       constraints: const BoxConstraints(maxWidth: 480),
+      scrollable: true,
       actions: [
         ShadButton.outline(
           onPressed: submitting ? null : () => Navigator.of(context).pop(),
@@ -152,10 +172,73 @@ class _MemberFormDialogState extends ConsumerState<MemberFormDialog>
                       'No department',
                 ),
               ),
+              if (admin) ...[
+                Gap.xl,
+                _PermissionsSection(
+                  selected: _permissions,
+                  enabled: !submitting,
+                  onChanged: (p, on) => setState(
+                    () => on ? _permissions.add(p) : _permissions.remove(p),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Grouped checkboxes: what the member may do besides their own tasks.
+class _PermissionsSection extends StatelessWidget {
+  const _PermissionsSection({
+    required this.selected,
+    required this.enabled,
+    required this.onChanged,
+  });
+
+  final Set<Permission> selected;
+  final bool enabled;
+  final void Function(Permission permission, bool on) onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Permissions', style: context.text.small),
+        Gap.xs,
+        Text(
+          'Without "See all", they only see the projects they lead or work '
+          'on and the tasks assigned to them.',
+          style: context.text.muted,
+        ),
+        for (final group in PermissionGroup.values) ...[
+          Gap.md,
+          Text(
+            group.title,
+            style: context.text.small.copyWith(
+              color: context.colors.mutedForeground,
+            ),
+          ),
+          Gap.xs,
+          Wrap(
+            spacing: AppSpacing.lg,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final p in group.permissions)
+                ShadCheckbox(
+                  key: ValueKey('permission-${p.key}'),
+                  value: selected.contains(p),
+                  enabled: enabled,
+                  onChanged: (on) => onChanged(p, on),
+                  label: Text(p.label),
+                ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 }

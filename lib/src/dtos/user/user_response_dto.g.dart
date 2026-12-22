@@ -23,6 +23,11 @@ _UserResponseDto _$UserResponseDtoFromJson(Map<String, dynamic> json) =>
           : DateTime.parse(json['lastSeenAt'] as String),
       online: json['online'] as bool? ?? false,
       avatarUrl: json['avatarUrl'] as String?,
+      permissions:
+          (json['permissions'] as List<dynamic>?)
+              ?.map((e) => e as String)
+              .toList() ??
+          const <String>[],
     );
 
 Map<String, dynamic> _$UserResponseDtoToJson(_UserResponseDto instance) =>
@@ -38,4 +43,5 @@ Map<String, dynamic> _$UserResponseDtoToJson(_UserResponseDto instance) =>
       'lastSeenAt': instance.lastSeenAt?.toIso8601String(),
       'online': instance.online,
       'avatarUrl': instance.avatarUrl,
+      'permissions': instance.permissions,
     };
