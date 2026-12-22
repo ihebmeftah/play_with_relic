@@ -8,6 +8,11 @@ String timeAgo(DateTime at, {DateTime? now}) {
   if (diff.inDays < 7) {
     return diff.inDays == 1 ? 'yesterday' : '${diff.inDays} days ago';
   }
+  return formatDate(at);
+}
+
+/// "Mar 3, 2026" (local time).
+String formatDate(DateTime at) {
   final d = at.toLocal();
   return '${_months[d.month - 1]} ${d.day}, ${d.year}';
 }

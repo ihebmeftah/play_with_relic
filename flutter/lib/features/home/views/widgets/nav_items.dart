@@ -47,5 +47,5 @@ const mainNavItems = <NavItem>[
 const workspaceNavItems = <NavItem>[
   NavItem(label: 'Team', icon: LucideIcons.users, path: '/team'),
   NavItem(label: 'Reports', icon: LucideIcons.chartColumn),
-  NavItem(label: 'Settings', icon: LucideIcons.settings),
+  NavItem(label: 'Settings', icon: LucideIcons.settings, path: '/settings'),
 ];

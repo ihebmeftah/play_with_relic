@@ -225,4 +225,49 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     expect(channels, hasLength(1));
   });
+
+  test('sessionRevoked + 4410: one event, then stop for good', () async {
+    final events = <InboxEvent>[];
+    socket.events.listen(events.add);
+    socket.start();
+    await pump();
+    await pump();
+    channels.single.serverSend({'type': 'sessionRevoked'});
+    await channels.single.serverClose(InboxSocket.sessionRevokedCode);
+    await pump();
+    await pump();
+    expect(events.whereType<SessionRevoked>(), hasLength(1));
+    expect(socket.status, InboxSocketStatus.offline);
+    expect(refresher.calls, 0);
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    expect(channels, hasLength(1));
+  });
+
+  test('sessions frame becomes a SessionsChanged event', () async {
+    final events = <InboxEvent>[];
+    socket.events.listen(events.add);
+    socket.start();
+    await pump();
+    await pump();
+    channels.single.serverSend({
+      'type': 'sessions',
+      'data': {
+        'reason': 'created',
+        'device': 'Firefox on Windows',
+        'location': 'Tunis, Tunisia',
+      },
+    });
+    channels.single.serverSend({
+      'type': 'sessions',
+      'data': {'reason': 'revoked', 'device': null, 'location': null},
+    });
+    await pump();
+    final changes = events.whereType<SessionsChanged>().toList();
+    expect(changes, hasLength(2));
+    expect(changes[0].reason, SessionsChangeReason.created);
+    expect(changes[0].device, 'Firefox on Windows');
+    expect(changes[0].location, 'Tunis, Tunisia');
+    expect(changes[1].reason, SessionsChangeReason.revoked);
+    expect(changes[1].device, isNull);
+  });
 }

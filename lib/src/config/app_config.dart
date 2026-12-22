@@ -14,6 +14,9 @@ class AppConfig {
     this.port = 8080,
     this.corsOrigin = '*',
     this.logRequests = true,
+    this.trustProxy = false,
+    this.uploadsDir = 'storage/uploads',
+    this.geoIpLookup = true,
     this.database = const DatabaseConfig(),
     this.auth = const AuthConfig(),
   });
@@ -40,6 +43,10 @@ class AppConfig {
       corsOrigin: env('CORS_ORIGIN') ?? d.corsOrigin,
       logRequests:
           _parseBool('LOG_REQUESTS', env('LOG_REQUESTS')) ?? d.logRequests,
+      trustProxy: _parseBool('TRUST_PROXY', env('TRUST_PROXY')) ?? d.trustProxy,
+      uploadsDir: _nonEmpty(env('UPLOADS_DIR')) ?? d.uploadsDir,
+      geoIpLookup:
+          _parseBool('GEOIP_LOOKUP', env('GEOIP_LOOKUP')) ?? d.geoIpLookup,
       database: DatabaseConfig(
         host: env('DB_HOST') ?? db.host,
         port: _parseInt('DB_PORT', env('DB_PORT')) ?? db.port,
@@ -81,6 +88,17 @@ class AppConfig {
 
   final String corsOrigin;
   final bool logRequests;
+
+  /// Read the client IP from `X-Forwarded-For` (only behind a reverse proxy
+  /// that sets it; otherwise clients could fake their IP).
+  final bool trustProxy;
+
+  /// Where uploaded files (profile photos) are written.
+  final String uploadsDir;
+
+  /// Resolve session IPs to a city/country with ip-api.com (sends the IP to
+  /// that service). Private IPs are always "Local network".
+  final bool geoIpLookup;
   final DatabaseConfig database;
   final AuthConfig auth;
 

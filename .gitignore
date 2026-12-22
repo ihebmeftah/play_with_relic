@@ -7,3 +7,6 @@
 
 # Local environment (secrets) — commit .env.example instead
 .env
+
+# Uploaded files (UPLOADS_DIR)
+/storage/

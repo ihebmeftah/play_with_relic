@@ -43,6 +43,7 @@ Current history:
 | 7 | `v007_add_tasks.dart` | Creates `tasks` (`admin_id` FK cascade; nullable `project_id` → projects `ON DELETE CASCADE`, nullable `assignee_id` → users `ON DELETE SET NULL`). Drafted |
 | 8 | `v008_add_messages.dart` | Creates `messages` (`org_admin_id` → admins, sender/recipient `*_admin_id` / `*_user_id` FKs, all `ON DELETE CASCADE`; `conversation_key`; nullable `read_at`). Drafted |
 | 9 | `v009_add_user_status.dart` | Adds `users.is_active BOOLEAN NOT NULL DEFAULT TRUE` and nullable `users.last_seen_at TIMESTAMPTZ`. Drafted |
+| 10 | `v010_add_sessions_and_avatars.dart` | Creates `sessions` (`admin_id`/`user_id` FKs with cascade, user agent, IP, location, activity, expiry, revocation). **Deletes existing refresh tokens** (everyone signs in again once), then adds `refresh_tokens.session_id BIGINT NOT NULL` (FK → `sessions`, cascade). Adds nullable `admins.avatar` / `users.avatar`. Hand-written |
 
 ## 1. What happens at startup
 
@@ -69,7 +70,7 @@ make db-psql
 1. **Never edit a migration that was applied anywhere** (your machine, a teammate's, CI, production). Fix mistakes with a **new** migration. The fingerprint enforces this.
 2. **Never edit the generated files** (`app_database.db.dart`, `app_database.snapshot.dart`). Change `models.dart` and run `make gen-orm`.
 3. **Always review the SQL** before committing a migration, including drafted ones. Ask yourself what happens to the rows that already exist.
-4. **`FROM` is always the latest migration** in `history.dart`, currently `v009_add_user_status`.
+4. **`FROM` is always the latest migration** in `history.dart`, currently `v010_add_sessions_and_avatars`.
 5. **Don't change the schema by hand** (pgAdmin, psql) on a database the app manages. The catalog check will refuse to start the app.
 6. There are **no down migrations**. To undo something, write a new migration that reverses it.
 7. **Add new fields at the end of the `@Table` class.** `ALTER TABLE ... ADD COLUMN` appends the column at the end of the real table, and the generated client decodes rows by position (`row[0]`, `row[1]`, ...). Keeping the model in the same order as the table avoids surprises. The catalog check itself matches columns by name.

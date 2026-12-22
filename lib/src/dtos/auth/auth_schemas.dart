@@ -17,3 +17,17 @@ final registerSchema = object({
   'email': userEmailSchema,
   'password': userPasswordSchema,
 });
+
+/// `PATCH /auth/me`: name and/or email of the caller.
+final updateProfileSchema =
+    object({'name': userNameSchema, 'email': userEmailSchema}).partial().refine(
+      onCheck: (m) => m.isNotEmpty,
+      error: 'Provide at least one of: name, email',
+      name: 'notEmpty',
+    );
+
+/// `POST /auth/me/password`.
+final changePasswordSchema = object({
+  'currentPassword': string().min(1).max(72),
+  'newPassword': userPasswordSchema,
+});

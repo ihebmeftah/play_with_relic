@@ -138,6 +138,11 @@ RouteBase get $appShellRoute => ShellRouteData.$route(
       hasOverriddenOnExit: false,
       factory: $TeamRoute._fromState,
     ),
+    GoRouteData.$route(
+      path: '/settings',
+      hasOverriddenOnExit: false,
+      factory: $SettingsRoute._fromState,
+    ),
   ],
 );
 
@@ -265,6 +270,32 @@ mixin $TeamRoute on GoRouteData {
   @override
   String get location => GoRouteData.$location(
     '/team',
+    queryParams: {if (_self.tab != null) 'tab': _self.tab},
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $SettingsRoute on GoRouteData {
+  static SettingsRoute _fromState(GoRouterState state) =>
+      SettingsRoute(tab: state.uri.queryParameters['tab']);
+
+  SettingsRoute get _self => this as SettingsRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/settings',
     queryParams: {if (_self.tab != null) 'tab': _self.tab},
   );
 

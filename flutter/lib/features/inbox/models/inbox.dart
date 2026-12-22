@@ -211,6 +211,17 @@ sealed class InboxEvent {
         },
       ),
       'deactivated' => const AccountDeactivated(),
+      'sessions' => SessionsChanged(
+        reason: switch (data) {
+          {'reason': 'created'} => SessionsChangeReason.created,
+          _ => SessionsChangeReason.revoked,
+        },
+        device: data is Map<String, dynamic> ? data['device'] as String? : null,
+        location: data is Map<String, dynamic>
+            ? data['location'] as String?
+            : null,
+      ),
+      'sessionRevoked' => const SessionRevoked(),
       _ => null,
     };
   }
@@ -254,6 +265,24 @@ final class PresenceUpdate extends InboxEvent {
 /// The signed-in account was deactivated by its admin: sign out now.
 final class AccountDeactivated extends InboxEvent {
   const AccountDeactivated();
+}
+
+/// Why the signed-in account's session list changed.
+enum SessionsChangeReason { created, revoked }
+
+/// One of the signed-in account's sessions was created (a sign-in on
+/// another device: [device], [location]) or ended: refresh the list.
+final class SessionsChanged extends InboxEvent {
+  const SessionsChanged({required this.reason, this.device, this.location});
+
+  final SessionsChangeReason reason;
+  final String? device;
+  final String? location;
+}
+
+/// This session was ended from another device: sign out now.
+final class SessionRevoked extends InboxEvent {
+  const SessionRevoked();
 }
 
 /// Someone's presence: online now, or when last seen (`null` = unknown).

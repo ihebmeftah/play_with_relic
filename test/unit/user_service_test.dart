@@ -258,6 +258,7 @@ void main() {
       tokenHash: 'h1',
       role: Role.user,
       accountId: user.id,
+      sessionId: 1,
       expiresAt: DateTime.now().add(const Duration(days: 1)),
     );
 
@@ -309,4 +310,7 @@ class _Recorder implements RealtimePublisher, PresenceRegistry {
 
   @override
   bool isOnline(AccountRef account) => online.contains(account);
+
+  @override
+  Set<int> onlineSessions(AccountRef account) => const {};
 }

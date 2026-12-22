@@ -17,6 +17,7 @@ _AccountResponseDto _$AccountResponseDtoFromJson(Map<String, dynamic> json) =>
       updatedAt: json['updatedAt'] == null
           ? null
           : DateTime.parse(json['updatedAt'] as String),
+      avatarUrl: json['avatarUrl'] as String?,
     );
 
 Map<String, dynamic> _$AccountResponseDtoToJson(_AccountResponseDto instance) =>
@@ -28,6 +29,7 @@ Map<String, dynamic> _$AccountResponseDtoToJson(_AccountResponseDto instance) =>
       'adminId': ?instance.adminId,
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt?.toIso8601String(),
+      'avatarUrl': instance.avatarUrl,
     };
 
 const _$RoleEnumMap = {Role.user: 'user', Role.admin: 'admin'};

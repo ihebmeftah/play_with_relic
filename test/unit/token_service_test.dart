@@ -19,8 +19,8 @@ void main() {
   );
 
   test('issue → verify round-trips the claims', () {
-    final claims = tokens.verify(tokens.issue(admin).token);
-    expect(claims, (id: 7, email: 'root@x.io', role: Role.admin));
+    final claims = tokens.verify(tokens.issue(admin, sessionId: 3).token);
+    expect(claims, (id: 7, email: 'root@x.io', role: Role.admin, sessionId: 3));
   });
 
   test('rejects a token signed with another secret', () {
@@ -29,14 +29,14 @@ void main() {
       ttl: const Duration(hours: 1),
     );
     expect(
-      () => tokens.verify(other.issue(admin).token),
+      () => tokens.verify(other.issue(admin, sessionId: 1).token),
       unauthorized('Invalid token'),
     );
   });
 
   test('rejects garbage and tampered tokens', () {
     expect(() => tokens.verify('not-a-jwt'), unauthorized('Invalid token'));
-    final token = tokens.issue(admin).token;
+    final token = tokens.issue(admin, sessionId: 1).token;
     final tampered = '${token.substring(0, token.length - 2)}xx';
     expect(() => tokens.verify(tampered), unauthorized('Invalid token'));
   });

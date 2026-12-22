@@ -1,3 +1,4 @@
+import 'package:play_with_relic/src/core/exceptions/app_exception.dart';
 import 'package:play_with_relic/src/entities/admin.dart';
 import 'package:play_with_relic/src/repositories/admin_repository.dart';
 
@@ -32,7 +33,22 @@ class FakeAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<String?> findPasswordHash(int id) async => _hashes[id];
+
+  @override
   Future<int> count() async => _rows.length;
+
+  @override
+  Future<Admin> update(Admin admin, {String? passwordHash}) async {
+    if (!_rows.containsKey(admin.id)) {
+      throw NotFoundException('Admin ${admin.id} not found');
+    }
+    if (_rows.values.any((a) => a.email == admin.email && a.id != admin.id)) {
+      throw const ConflictException('Email is already in use');
+    }
+    if (passwordHash != null) _hashes[admin.id] = passwordHash;
+    return _rows[admin.id] = admin;
+  }
 
   @override
   Future<Admin> create({

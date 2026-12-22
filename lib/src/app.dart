@@ -1,17 +1,23 @@
+import 'dart:io';
+
 import 'package:relic/relic.dart';
 
 import 'config/app_config.dart';
 import 'controllers/auth_controller.dart';
 import 'controllers/department_controller.dart';
 import 'controllers/inbox_controller.dart';
+import 'controllers/profile_controller.dart';
+import 'controllers/session_controller.dart';
 import 'controllers/project_controller.dart';
 import 'controllers/task_controller.dart';
 import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
 import 'controllers/user_controller.dart';
+import 'core/geo/ip_api_geo_locator.dart';
 import 'core/security/password_hasher.dart';
 import 'core/security/refresh_token_codec.dart';
 import 'core/security/token_service.dart';
+import 'core/storage/file_avatar_storage.dart';
 import 'database/connection.dart';
 import 'entities/admin.dart';
 import 'middleware/cors.dart';
@@ -24,15 +30,20 @@ import 'repositories/department_repository.dart';
 import 'repositories/message_repository.dart';
 import 'repositories/project_repository.dart';
 import 'repositories/refresh_token_repository.dart';
+import 'repositories/session_repository.dart';
 import 'repositories/task_repository.dart';
 import 'repositories/user_repository.dart';
 import 'realtime/realtime_hub.dart';
 import 'routes/api_routes.dart';
 import 'services/auth_service.dart';
 import 'services/department_service.dart';
+import 'services/avatar_storage.dart';
+import 'services/geo_locator.dart';
 import 'services/inbox_service.dart';
 import 'services/presence_service.dart';
+import 'services/profile_service.dart';
 import 'services/project_service.dart';
+import 'services/session_service.dart';
 import 'services/task_service.dart';
 import 'services/user_service.dart';
 import 'services/workspace.dart';
@@ -43,7 +54,16 @@ import 'services/workspace.dart';
 /// Global middleware lives on an outer app that forwards `/**` to the router,
 /// so it also runs for 404/405 responses (Relic skips `use` middleware for
 /// unmatched routes).
-RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
+///
+/// [geoLocator] and [avatarStorage] default to ip-api.com (when
+/// `GEOIP_LOOKUP` is on) and files under `UPLOADS_DIR/avatars`; tests pass
+/// their own.
+RelicApp buildApp(
+  AppConfig config, {
+  required AppDatabase database,
+  GeoLocator? geoLocator,
+  AvatarStorage? avatarStorage,
+}) {
   final admins = OrmAdminRepository(database);
   final users = OrmUserRepository(database);
   final departments = OrmDepartmentRepository(database);
@@ -54,6 +74,7 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     ttl: config.auth.tokenTtl,
   );
   final refreshTokens = OrmRefreshTokenRepository(database);
+  final sessions = OrmSessionRepository(database);
   // Realtime: the hub is the publisher + presence registry of the
   // services; PresenceService decides who may connect and records
   // `lastSeenAt`.
@@ -79,8 +100,30 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     hasher,
     tokens,
     refreshTokens: refreshTokens,
+    sessions: sessions,
     refreshCodec: SecureRefreshTokenCodec(),
     refreshTtl: config.auth.refreshTtl,
+    geo:
+        geoLocator ??
+        (config.geoIpLookup ? IpApiGeoLocator() : const LocalOnlyGeoLocator()),
+    publisher: realtimeHub,
+  );
+  // Sockets of a deactivated account or an ended session are closed too.
+  realtimeHub.ensureActive = authService.ensureActive;
+  final sessionService = SessionService(
+    sessions,
+    publisher: realtimeHub,
+    presence: realtimeHub,
+  );
+  final profileController = ProfileController(
+    ProfileService(
+      admins,
+      users,
+      hasher,
+      avatarStorage ??
+          FileAvatarStorage(Directory('${config.uploadsDir}/avatars')),
+      sessions: sessionService,
+    ),
   );
 
   final router = buildRouter(
@@ -88,7 +131,9 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     ensureActive: authService.ensureActive,
     healthController: HealthController(pingDatabase: database.ping),
     docsController: DocsController(),
-    authController: AuthController(authService),
+    authController: AuthController(authService, trustProxy: config.trustProxy),
+    profileController: profileController,
+    sessionController: SessionController(sessionService),
     userController: UserController(userService),
     departmentController: DepartmentController(DepartmentService(departments)),
     projectController: ProjectController(
@@ -137,6 +182,7 @@ Future<String> bootstrapAdmin(AppConfig config, AppDatabase database) async {
     BcryptPasswordHasher(cost: auth.bcryptCost),
     JwtTokenService(secret: auth.jwtSecret, ttl: auth.tokenTtl),
     refreshTokens: OrmRefreshTokenRepository(database),
+    sessions: OrmSessionRepository(database),
     refreshCodec: SecureRefreshTokenCodec(),
     refreshTtl: auth.refreshTtl,
   );

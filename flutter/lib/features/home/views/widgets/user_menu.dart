@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../app/di/core_providers.dart';
+import '../../../../app/router/routes.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
@@ -91,6 +92,24 @@ class _UserMenuState extends ConsumerState<UserMenu> {
             ),
             const ShadSeparator.horizontal(margin: EdgeInsets.zero),
             Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.xs,
+                AppSpacing.xs,
+                AppSpacing.xs,
+                0,
+              ),
+              child: ShadButton.ghost(
+                width: double.infinity,
+                mainAxisAlignment: MainAxisAlignment.start,
+                leading: const Icon(LucideIcons.settings, size: 16),
+                onPressed: () {
+                  _popover.hide();
+                  const SettingsRoute().go(context);
+                },
+                child: const Text('Settings'),
+              ),
+            ),
+            Padding(
               padding: const EdgeInsets.all(AppSpacing.xs),
               child: ShadButton.ghost(
                 width: double.infinity,
@@ -116,16 +135,17 @@ class _UserMenuState extends ConsumerState<UserMenu> {
   }
 }
 
-/// Initials on the brand gradient.
-class UserAvatar extends StatelessWidget {
+/// The account's photo, or its initials on the brand gradient (also when
+/// the photo can't be loaded).
+class UserAvatar extends ConsumerWidget {
   const UserAvatar({super.key, required this.user, this.size = 36});
 
   final User user;
   final double size;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final initials = Container(
       width: size,
       height: size,
       alignment: Alignment.center,
@@ -140,6 +160,19 @@ class UserAvatar extends StatelessWidget {
           fontWeight: FontWeight.w600,
           fontSize: size * 0.38,
         ),
+      ),
+    );
+    final photo = user.avatarUri(ref.watch(appEnvProvider).apiBaseUrl);
+    if (photo == null) return initials;
+    return ClipOval(
+      child: Image.network(
+        photo.toString(),
+        key: ValueKey(photo),
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        semanticLabel: user.name,
+        errorBuilder: (_, _, _) => initials,
       ),
     );
   }

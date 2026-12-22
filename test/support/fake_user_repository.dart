@@ -71,6 +71,9 @@ class FakeUserRepository implements UserRepository {
   }
 
   @override
+  Future<String?> findPasswordHash(int id) async => _hashes[id];
+
+  @override
   Future<User> create({
     required String name,
     required String email,

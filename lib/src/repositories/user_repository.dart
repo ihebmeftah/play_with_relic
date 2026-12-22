@@ -29,6 +29,9 @@ abstract interface class UserRepository {
   Future<List<User>> findByIds(Iterable<int> ids);
   Future<User?> findByEmail(String email);
   Future<UserCredentials?> findCredentialsByEmail(String email);
+
+  /// The password hash of user [id] (password change), or `null`.
+  Future<String?> findPasswordHash(int id);
   Future<User> create({
     required String name,
     required String email,
@@ -37,11 +40,8 @@ abstract interface class UserRepository {
     int? departmentId,
   });
 
-  /// Saves name/email/departmentId/updatedAt; also replaces the hash if
-  /// given.
-  /// The owner ([User.adminId]) never changes.
-  /// Saves name, email, department, `isActive` and `updatedAt` (and the
-  /// hash when given).
+  /// Saves name, email, department, `isActive`, avatar and `updatedAt`
+  /// (and the hash when given). The owner ([User.adminId]) never changes.
   Future<User> update(User user, {String? passwordHash});
 
   /// Records that the user was connected at [at].
@@ -111,6 +111,10 @@ class OrmUserRepository implements UserRepository {
   }
 
   @override
+  Future<String?> findPasswordHash(int id) async =>
+      (await _db.users.get(id))?.passwordHash;
+
+  @override
   Future<User> create({
     required String name,
     required String email,
@@ -141,6 +145,7 @@ class OrmUserRepository implements UserRepository {
             email: user.email,
             departmentId: user.departmentId,
             isActive: user.isActive,
+            avatar: user.avatar,
             updatedAt: updatedAt,
           )
         : await _db.users.update(
@@ -149,6 +154,7 @@ class OrmUserRepository implements UserRepository {
             email: user.email,
             departmentId: user.departmentId,
             isActive: user.isActive,
+            avatar: user.avatar,
             updatedAt: updatedAt,
             passwordHash: passwordHash,
           );
@@ -195,5 +201,6 @@ extension on UserRow {
     updatedAt: updatedAt,
     isActive: isActive,
     lastSeenAt: lastSeenAt,
+    avatar: avatar,
   );
 }

@@ -2,6 +2,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../entities/account.dart';
 import '../../entities/role.dart';
+import 'avatar_url.dart';
 
 part 'account_response_dto.freezed.dart';
 part 'account_response_dto.g.dart';
@@ -22,6 +23,9 @@ abstract class AccountResponseDto with _$AccountResponseDto {
     @JsonKey(includeIfNull: false) int? adminId,
     required DateTime createdAt,
     DateTime? updatedAt,
+
+    /// Profile photo, relative to the API base (`/api/v1/avatars/...`).
+    String? avatarUrl,
   }) = _AccountResponseDto;
 
   factory AccountResponseDto.fromJson(Map<String, dynamic> json) =>
@@ -38,5 +42,6 @@ abstract class AccountResponseDto with _$AccountResponseDto {
     },
     createdAt: account.createdAt.toUtc(),
     updatedAt: account.updatedAt?.toUtc(),
+    avatarUrl: avatarUrlOf(account.avatar),
   );
 }

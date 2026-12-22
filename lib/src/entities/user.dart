@@ -24,5 +24,8 @@ abstract class User with _$User {
 
     /// Last time the user was connected (realtime). `null` = never.
     DateTime? lastSeenAt,
+
+    /// Profile photo file name in the avatar storage. `null` = none.
+    String? avatar,
   }) = _User;
 }

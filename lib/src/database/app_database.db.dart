@@ -12,6 +12,7 @@ import "../models/models.dart"
         AdminRow,
         UserRow,
         RefreshTokenRow,
+        SessionRow,
         DepartmentRow,
         ProjectRow,
         TaskRow,
@@ -28,6 +29,7 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
         _adminsDefinition,
         _usersDefinition,
         _refreshTokensDefinition,
+        _sessionsDefinition,
         _departmentsDefinition,
         _projectsDefinition,
         _tasksDefinition,
@@ -64,6 +66,9 @@ final class AppDatabase {
 
   /// Typed access to refresh_tokens.
   RefreshTokenRowTable get refreshTokens => session.refreshTokens;
+
+  /// Typed access to sessions.
+  SessionRowTable get sessions => session.sessions;
 
   /// Typed access to departments.
   DepartmentRowTable get departments => session.departments;
@@ -115,6 +120,15 @@ final class AppSession implements Session {
       _session,
       _refreshTokensDefinition,
       _decodeRefreshTokenRow,
+    ),
+  );
+
+  /// Typed access to sessions in this scope.
+  late final SessionRowTable sessions = SessionRowTable._(
+    TableQuery<models.SessionRow>(
+      _session,
+      _sessionsDefinition,
+      _decodeSessionRow,
     ),
   );
 
@@ -217,6 +231,15 @@ const _adminsDefinition = TableDefinition("admins", [
     identity: false,
     unique: false,
   ),
+  ColumnDefinition(
+    name: "avatar",
+    field: "avatar",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
 ]);
 models.AdminRow _decodeAdminRow(List<Object?> row) => models.AdminRow(
   id: decodeValue<int>(row[0]),
@@ -225,6 +248,7 @@ models.AdminRow _decodeAdminRow(List<Object?> row) => models.AdminRow(
   createdAt: decodeValue<DateTime>(row[3]),
   updatedAt: row[4] == null ? null : decodeValue<DateTime>(row[4]),
   passwordHash: decodeValue<String>(row[5]),
+  avatar: row[6] == null ? null : decodeValue<String>(row[6]),
 );
 
 /// An immutable query over the admins table.
@@ -275,6 +299,7 @@ final class AdminRowTable {
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? updatedAt,
     Filter<String>? passwordHash,
+    Filter<String?>? avatar,
   }) => AdminRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -283,6 +308,7 @@ final class AdminRowTable {
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
+      "avatar": ?avatar,
     }),
   );
 
@@ -295,6 +321,7 @@ final class AdminRowTable {
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? updatedAt,
     Filter<String>? passwordHash,
+    Filter<String?>? avatar,
   }) => AdminRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -303,6 +330,7 @@ final class AdminRowTable {
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
+      "avatar": ?avatar,
     }),
   );
 
@@ -314,6 +342,7 @@ final class AdminRowTable {
     Direction? createdAt,
     Direction? updatedAt,
     Direction? passwordHash,
+    Direction? avatar,
   }) => AdminRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -322,6 +351,7 @@ final class AdminRowTable {
       "createdAt": ?createdAt,
       "updatedAt": ?updatedAt,
       "passwordHash": ?passwordHash,
+      "avatar": ?avatar,
     }),
   );
 
@@ -353,6 +383,7 @@ abstract interface class AdminRowCreate {
     required DateTime createdAt,
     DateTime? updatedAt,
     required String passwordHash,
+    String? avatar,
   });
 }
 
@@ -366,12 +397,14 @@ final class _AdminRowCreate implements AdminRowCreate {
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
+    Object? avatar = _absent,
   }) => _query.insert({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
+    if (_provided(avatar)) "avatar": avatar,
   });
 }
 
@@ -385,6 +418,7 @@ abstract interface class AdminRowUpdate {
     DateTime createdAt,
     DateTime? updatedAt,
     String passwordHash,
+    String? avatar,
   });
 }
 
@@ -399,12 +433,14 @@ final class _AdminRowUpdate implements AdminRowUpdate {
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
+    Object? avatar = _absent,
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
+    if (_provided(avatar)) "avatar": avatar,
   });
 }
 
@@ -428,6 +464,7 @@ abstract interface class AdminRowCreateIfAbsent {
     required DateTime createdAt,
     DateTime? updatedAt,
     required String passwordHash,
+    String? avatar,
   });
 }
 
@@ -442,12 +479,14 @@ final class _AdminRowCreateIfAbsent implements AdminRowCreateIfAbsent {
     Object? createdAt = _absent,
     Object? updatedAt = _absent,
     Object? passwordHash = _absent,
+    Object? avatar = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
     if (_provided(passwordHash)) "passwordHash": passwordHash,
+    if (_provided(avatar)) "avatar": avatar,
   }, conflictField: target._field);
 }
 
@@ -545,6 +584,15 @@ const _usersDefinition = TableDefinition("users", [
     identity: false,
     unique: false,
   ),
+  ColumnDefinition(
+    name: "avatar",
+    field: "avatar",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
 ]);
 models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   id: decodeValue<int>(row[0]),
@@ -557,6 +605,7 @@ models.UserRow _decodeUserRow(List<Object?> row) => models.UserRow(
   departmentId: row[7] == null ? null : decodeValue<int>(row[7]),
   isActive: decodeValue<bool>(row[8]),
   lastSeenAt: row[9] == null ? null : decodeValue<DateTime>(row[9]),
+  avatar: row[10] == null ? null : decodeValue<String>(row[10]),
 );
 
 /// An immutable query over the users table.
@@ -611,6 +660,7 @@ final class UserRowTable {
     Filter<int?>? departmentId,
     Filter<bool>? isActive,
     Filter<DateTime?>? lastSeenAt,
+    Filter<String?>? avatar,
   }) => UserRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -623,6 +673,7 @@ final class UserRowTable {
       "departmentId": ?departmentId,
       "isActive": ?isActive,
       "lastSeenAt": ?lastSeenAt,
+      "avatar": ?avatar,
     }),
   );
 
@@ -639,6 +690,7 @@ final class UserRowTable {
     Filter<int?>? departmentId,
     Filter<bool>? isActive,
     Filter<DateTime?>? lastSeenAt,
+    Filter<String?>? avatar,
   }) => UserRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -651,6 +703,7 @@ final class UserRowTable {
       "departmentId": ?departmentId,
       "isActive": ?isActive,
       "lastSeenAt": ?lastSeenAt,
+      "avatar": ?avatar,
     }),
   );
 
@@ -666,6 +719,7 @@ final class UserRowTable {
     Direction? departmentId,
     Direction? isActive,
     Direction? lastSeenAt,
+    Direction? avatar,
   }) => UserRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -678,6 +732,7 @@ final class UserRowTable {
       "departmentId": ?departmentId,
       "isActive": ?isActive,
       "lastSeenAt": ?lastSeenAt,
+      "avatar": ?avatar,
     }),
   );
 
@@ -713,6 +768,7 @@ abstract interface class UserRowCreate {
     int? departmentId,
     bool isActive,
     DateTime? lastSeenAt,
+    String? avatar,
   });
 }
 
@@ -730,6 +786,7 @@ final class _UserRowCreate implements UserRowCreate {
     Object? departmentId = _absent,
     Object? isActive = _absent,
     Object? lastSeenAt = _absent,
+    Object? avatar = _absent,
   }) => _query.insert({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -740,6 +797,7 @@ final class _UserRowCreate implements UserRowCreate {
     if (_provided(departmentId)) "departmentId": departmentId,
     if (_provided(isActive)) "isActive": isActive,
     if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
+    if (_provided(avatar)) "avatar": avatar,
   });
 }
 
@@ -757,6 +815,7 @@ abstract interface class UserRowUpdate {
     int? departmentId,
     bool isActive,
     DateTime? lastSeenAt,
+    String? avatar,
   });
 }
 
@@ -775,6 +834,7 @@ final class _UserRowUpdate implements UserRowUpdate {
     Object? departmentId = _absent,
     Object? isActive = _absent,
     Object? lastSeenAt = _absent,
+    Object? avatar = _absent,
   }) => _query.updateById(key, {
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -785,6 +845,7 @@ final class _UserRowUpdate implements UserRowUpdate {
     if (_provided(departmentId)) "departmentId": departmentId,
     if (_provided(isActive)) "isActive": isActive,
     if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
+    if (_provided(avatar)) "avatar": avatar,
   });
 }
 
@@ -812,6 +873,7 @@ abstract interface class UserRowCreateIfAbsent {
     int? departmentId,
     bool isActive,
     DateTime? lastSeenAt,
+    String? avatar,
   });
 }
 
@@ -830,6 +892,7 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     Object? departmentId = _absent,
     Object? isActive = _absent,
     Object? lastSeenAt = _absent,
+    Object? avatar = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(name)) "name": name,
     if (_provided(email)) "email": email,
@@ -840,6 +903,7 @@ final class _UserRowCreateIfAbsent implements UserRowCreateIfAbsent {
     if (_provided(departmentId)) "departmentId": departmentId,
     if (_provided(isActive)) "isActive": isActive,
     if (_provided(lastSeenAt)) "lastSeenAt": lastSeenAt,
+    if (_provided(avatar)) "avatar": avatar,
   }, conflictField: target._field);
 }
 
@@ -909,6 +973,16 @@ const _refreshTokensDefinition = TableDefinition("refresh_tokens", [
     identity: false,
     unique: false,
   ),
+  ColumnDefinition(
+    name: "session_id",
+    field: "sessionId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("sessions", "id", onDelete: "cascade"),
+  ),
 ]);
 models.RefreshTokenRow _decodeRefreshTokenRow(List<Object?> row) =>
     models.RefreshTokenRow(
@@ -919,6 +993,7 @@ models.RefreshTokenRow _decodeRefreshTokenRow(List<Object?> row) =>
       expiresAt: decodeValue<DateTime>(row[4]),
       createdAt: decodeValue<DateTime>(row[5]),
       revokedAt: row[6] == null ? null : decodeValue<DateTime>(row[6]),
+      sessionId: decodeValue<int>(row[7]),
     );
 
 /// An immutable query over the refresh_tokens table.
@@ -971,6 +1046,7 @@ final class RefreshTokenRowTable {
     Filter<DateTime>? expiresAt,
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? revokedAt,
+    Filter<int>? sessionId,
   }) => RefreshTokenRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -980,6 +1056,7 @@ final class RefreshTokenRowTable {
       "expiresAt": ?expiresAt,
       "createdAt": ?createdAt,
       "revokedAt": ?revokedAt,
+      "sessionId": ?sessionId,
     }),
   );
 
@@ -993,6 +1070,7 @@ final class RefreshTokenRowTable {
     Filter<DateTime>? expiresAt,
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? revokedAt,
+    Filter<int>? sessionId,
   }) => RefreshTokenRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -1002,6 +1080,7 @@ final class RefreshTokenRowTable {
       "expiresAt": ?expiresAt,
       "createdAt": ?createdAt,
       "revokedAt": ?revokedAt,
+      "sessionId": ?sessionId,
     }),
   );
 
@@ -1014,6 +1093,7 @@ final class RefreshTokenRowTable {
     Direction? expiresAt,
     Direction? createdAt,
     Direction? revokedAt,
+    Direction? sessionId,
   }) => RefreshTokenRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -1023,6 +1103,7 @@ final class RefreshTokenRowTable {
       "expiresAt": ?expiresAt,
       "createdAt": ?createdAt,
       "revokedAt": ?revokedAt,
+      "sessionId": ?sessionId,
     }),
   );
 
@@ -1057,6 +1138,7 @@ abstract interface class RefreshTokenRowCreate {
     required DateTime expiresAt,
     required DateTime createdAt,
     DateTime? revokedAt,
+    required int sessionId,
   });
 }
 
@@ -1071,6 +1153,7 @@ final class _RefreshTokenRowCreate implements RefreshTokenRowCreate {
     Object? expiresAt = _absent,
     Object? createdAt = _absent,
     Object? revokedAt = _absent,
+    Object? sessionId = _absent,
   }) => _query.insert({
     if (_provided(tokenHash)) "tokenHash": tokenHash,
     if (_provided(adminId)) "adminId": adminId,
@@ -1078,6 +1161,7 @@ final class _RefreshTokenRowCreate implements RefreshTokenRowCreate {
     if (_provided(expiresAt)) "expiresAt": expiresAt,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(revokedAt)) "revokedAt": revokedAt,
+    if (_provided(sessionId)) "sessionId": sessionId,
   });
 }
 
@@ -1092,6 +1176,7 @@ abstract interface class RefreshTokenRowUpdate {
     DateTime expiresAt,
     DateTime createdAt,
     DateTime? revokedAt,
+    int sessionId,
   });
 }
 
@@ -1107,6 +1192,7 @@ final class _RefreshTokenRowUpdate implements RefreshTokenRowUpdate {
     Object? expiresAt = _absent,
     Object? createdAt = _absent,
     Object? revokedAt = _absent,
+    Object? sessionId = _absent,
   }) => _query.updateById(key, {
     if (_provided(tokenHash)) "tokenHash": tokenHash,
     if (_provided(adminId)) "adminId": adminId,
@@ -1114,6 +1200,7 @@ final class _RefreshTokenRowUpdate implements RefreshTokenRowUpdate {
     if (_provided(expiresAt)) "expiresAt": expiresAt,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(revokedAt)) "revokedAt": revokedAt,
+    if (_provided(sessionId)) "sessionId": sessionId,
   });
 }
 
@@ -1138,6 +1225,7 @@ abstract interface class RefreshTokenRowCreateIfAbsent {
     required DateTime expiresAt,
     required DateTime createdAt,
     DateTime? revokedAt,
+    required int sessionId,
   });
 }
 
@@ -1154,6 +1242,7 @@ final class _RefreshTokenRowCreateIfAbsent
     Object? expiresAt = _absent,
     Object? createdAt = _absent,
     Object? revokedAt = _absent,
+    Object? sessionId = _absent,
   }) => _query.insertIfAbsent({
     if (_provided(tokenHash)) "tokenHash": tokenHash,
     if (_provided(adminId)) "adminId": adminId,
@@ -1161,7 +1250,338 @@ final class _RefreshTokenRowCreateIfAbsent
     if (_provided(expiresAt)) "expiresAt": expiresAt,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(revokedAt)) "revokedAt": revokedAt,
+    if (_provided(sessionId)) "sessionId": sessionId,
   }, conflictField: target._field);
+}
+
+const _sessionsDefinition = TableDefinition("sessions", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "user_id",
+    field: "userId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "user_agent",
+    field: "userAgent",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "ip_address",
+    field: "ipAddress",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "location",
+    field: "location",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "last_active_at",
+    field: "lastActiveAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "expires_at",
+    field: "expiresAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "revoked_at",
+    field: "revokedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.SessionRow _decodeSessionRow(List<Object?> row) => models.SessionRow(
+  id: decodeValue<int>(row[0]),
+  adminId: row[1] == null ? null : decodeValue<int>(row[1]),
+  userId: row[2] == null ? null : decodeValue<int>(row[2]),
+  userAgent: row[3] == null ? null : decodeValue<String>(row[3]),
+  ipAddress: row[4] == null ? null : decodeValue<String>(row[4]),
+  location: row[5] == null ? null : decodeValue<String>(row[5]),
+  createdAt: decodeValue<DateTime>(row[6]),
+  lastActiveAt: decodeValue<DateTime>(row[7]),
+  expiresAt: decodeValue<DateTime>(row[8]),
+  revokedAt: row[9] == null ? null : decodeValue<DateTime>(row[9]),
+);
+
+/// An immutable query over the sessions table.
+final class SessionRowTable {
+  SessionRowTable._(this._query);
+  final TableQuery<models.SessionRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  SessionRowCreate get create => _SessionRowCreate(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  SessionRowUpdate get update => _SessionRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.SessionRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.SessionRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.SessionRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  SessionRowTable where({
+    Filter<int>? id,
+    Filter<int?>? adminId,
+    Filter<int?>? userId,
+    Filter<String?>? userAgent,
+    Filter<String?>? ipAddress,
+    Filter<String?>? location,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime>? lastActiveAt,
+    Filter<DateTime>? expiresAt,
+    Filter<DateTime?>? revokedAt,
+  }) => SessionRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "adminId": ?adminId,
+      "userId": ?userId,
+      "userAgent": ?userAgent,
+      "ipAddress": ?ipAddress,
+      "location": ?location,
+      "createdAt": ?createdAt,
+      "lastActiveAt": ?lastActiveAt,
+      "expiresAt": ?expiresAt,
+      "revokedAt": ?revokedAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  SessionRowTable whereAny({
+    Filter<int>? id,
+    Filter<int?>? adminId,
+    Filter<int?>? userId,
+    Filter<String?>? userAgent,
+    Filter<String?>? ipAddress,
+    Filter<String?>? location,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime>? lastActiveAt,
+    Filter<DateTime>? expiresAt,
+    Filter<DateTime?>? revokedAt,
+  }) => SessionRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "adminId": ?adminId,
+      "userId": ?userId,
+      "userAgent": ?userAgent,
+      "ipAddress": ?ipAddress,
+      "location": ?location,
+      "createdAt": ?createdAt,
+      "lastActiveAt": ?lastActiveAt,
+      "expiresAt": ?expiresAt,
+      "revokedAt": ?revokedAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  SessionRowTable orderBy({
+    Direction? id,
+    Direction? adminId,
+    Direction? userId,
+    Direction? userAgent,
+    Direction? ipAddress,
+    Direction? location,
+    Direction? createdAt,
+    Direction? lastActiveAt,
+    Direction? expiresAt,
+    Direction? revokedAt,
+  }) => SessionRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "adminId": ?adminId,
+      "userId": ?userId,
+      "userAgent": ?userAgent,
+      "ipAddress": ?ipAddress,
+      "location": ?location,
+      "createdAt": ?createdAt,
+      "lastActiveAt": ?lastActiveAt,
+      "expiresAt": ?expiresAt,
+      "revokedAt": ?revokedAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  SessionRowTable limit(int count) => SessionRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  SessionRowTable offset(int count) => SessionRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.SessionRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "sessions.",
+    );
+  }
+}
+
+/// Typed creation arguments for sessions.
+abstract interface class SessionRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.SessionRow> call({
+    int? adminId,
+    int? userId,
+    String? userAgent,
+    String? ipAddress,
+    String? location,
+    required DateTime createdAt,
+    required DateTime lastActiveAt,
+    required DateTime expiresAt,
+    DateTime? revokedAt,
+  });
+}
+
+final class _SessionRowCreate implements SessionRowCreate {
+  _SessionRowCreate(this._query);
+  final TableQuery<models.SessionRow> _query;
+  @override
+  Future<models.SessionRow> call({
+    Object? adminId = _absent,
+    Object? userId = _absent,
+    Object? userAgent = _absent,
+    Object? ipAddress = _absent,
+    Object? location = _absent,
+    Object? createdAt = _absent,
+    Object? lastActiveAt = _absent,
+    Object? expiresAt = _absent,
+    Object? revokedAt = _absent,
+  }) => _query.insert({
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(userId)) "userId": userId,
+    if (_provided(userAgent)) "userAgent": userAgent,
+    if (_provided(ipAddress)) "ipAddress": ipAddress,
+    if (_provided(location)) "location": location,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(lastActiveAt)) "lastActiveAt": lastActiveAt,
+    if (_provided(expiresAt)) "expiresAt": expiresAt,
+    if (_provided(revokedAt)) "revokedAt": revokedAt,
+  });
+}
+
+/// Typed partial update arguments for sessions.
+abstract interface class SessionRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.SessionRow?> call(
+    int key, {
+    int? adminId,
+    int? userId,
+    String? userAgent,
+    String? ipAddress,
+    String? location,
+    DateTime createdAt,
+    DateTime lastActiveAt,
+    DateTime expiresAt,
+    DateTime? revokedAt,
+  });
+}
+
+final class _SessionRowUpdate implements SessionRowUpdate {
+  _SessionRowUpdate(this._query);
+  final TableQuery<models.SessionRow> _query;
+  @override
+  Future<models.SessionRow?> call(
+    int key, {
+    Object? adminId = _absent,
+    Object? userId = _absent,
+    Object? userAgent = _absent,
+    Object? ipAddress = _absent,
+    Object? location = _absent,
+    Object? createdAt = _absent,
+    Object? lastActiveAt = _absent,
+    Object? expiresAt = _absent,
+    Object? revokedAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(userId)) "userId": userId,
+    if (_provided(userAgent)) "userAgent": userAgent,
+    if (_provided(ipAddress)) "ipAddress": ipAddress,
+    if (_provided(location)) "location": location,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(lastActiveAt)) "lastActiveAt": lastActiveAt,
+    if (_provided(expiresAt)) "expiresAt": expiresAt,
+    if (_provided(revokedAt)) "revokedAt": revokedAt,
+  });
 }
 
 const _departmentsDefinition = TableDefinition("departments", [

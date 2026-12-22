@@ -1,3 +1,4 @@
+import 'account_ref.dart';
 import 'admin.dart';
 import 'role.dart';
 import 'user.dart';
@@ -13,6 +14,12 @@ sealed class Account {
   Role get role;
   DateTime get createdAt;
   DateTime? get updatedAt;
+
+  /// Profile photo file name in the avatar storage. `null` = none.
+  String? get avatar;
+
+  /// This account as a [role] + [id] reference.
+  AccountRef get ref => AccountRef(role: role, id: id);
 }
 
 final class AdminAccount extends Account {
@@ -32,6 +39,8 @@ final class AdminAccount extends Account {
   DateTime get createdAt => admin.createdAt;
   @override
   DateTime? get updatedAt => admin.updatedAt;
+  @override
+  String? get avatar => admin.avatar;
 }
 
 final class UserAccount extends Account {
@@ -51,4 +60,6 @@ final class UserAccount extends Account {
   DateTime get createdAt => user.createdAt;
   @override
   DateTime? get updatedAt => user.updatedAt;
+  @override
+  String? get avatar => user.avatar;
 }

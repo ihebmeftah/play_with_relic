@@ -9,6 +9,7 @@ import '../../features/home/views/widgets/app_shell.dart';
 import '../../features/inbox/views/inbox_screen.dart';
 import '../../features/projects/views/project_detail_screen.dart';
 import '../../features/projects/views/projects_screen.dart';
+import '../../features/settings/views/settings_screen.dart';
 import '../../features/tasks/views/tasks_screen.dart';
 import '../../features/team/views/team_screen.dart';
 
@@ -69,6 +70,7 @@ class RegisterRoute extends GoRouteData with $RegisterRoute {
       ],
     ),
     TypedGoRoute<TeamRoute>(path: '/team'),
+    TypedGoRoute<SettingsRoute>(path: '/settings'),
   ],
 )
 class AppShellRoute extends ShellRouteData {
@@ -138,6 +140,18 @@ class TeamRoute extends GoRouteData with $TeamRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       fadePage(state, TeamScreen(tab: TeamTab.parse(tab)));
+}
+
+/// The signed-in account's settings (admins and users). [tab] is
+/// `profile` (default), `password` or `sessions` (`/settings?tab=sessions`).
+class SettingsRoute extends GoRouteData with $SettingsRoute {
+  const SettingsRoute({this.tab});
+
+  final String? tab;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, SettingsScreen(tab: SettingsTab.parse(tab)));
 }
 
 /// Short fade between pages: feels native on the web, no sliding.

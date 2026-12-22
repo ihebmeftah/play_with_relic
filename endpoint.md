@@ -146,6 +146,7 @@ Returned by login, register and `GET /auth/me`.
 | `adminId` | integer | Only for users: the owning admin |
 | `createdAt` | string (date-time) | |
 | `updatedAt` | string (date-time) or `null` | |
+| `avatarUrl` | string or `null` | Profile photo path, relative to the API base (`/api/v1/avatars/<file>`). Team users and inbox contacts carry it too |
 
 #### 401
 
@@ -197,7 +198,63 @@ curl -X POST http://127.0.0.1:8080/api/v1/auth/refresh \
 
 ### `POST /api/v1/auth/logout`
 
-**Public.** Body: `{"refreshToken": "..."}`. Revokes the refresh token and returns **204**. Unknown or already revoked tokens are ignored. The access token stays valid until it expires, so the client must also forget it.
+**Public.** Body: `{"refreshToken": "..."}`. Ends that token's session and returns **204**: its access token gets 401 from then on. Unknown or already revoked tokens are ignored.
+
+Every login/register opens a **session** (one per browser/device). Refreshes rotate the token inside the same session. Access tokens carry the session id (`sid` claim), and every authenticated request checks that the session is still active.
+
+---
+
+## Account settings
+
+Any signed-in account (admin or user), acting on itself.
+
+### `PATCH /api/v1/auth/me`
+
+Body: `{"name"?, "email"?}`, at least one key (same rules as register). **200** `{"data": Account}`. **409** if the email belongs to another admin or user. **422** on validation errors.
+
+### `POST /api/v1/auth/me/password`
+
+Body: `{"currentPassword", "newPassword"}` (`newPassword`: 8–72 chars). **204**. Every **other** session of the account is signed out; the calling one stays signed in. **422** with `details.currentPassword` for a wrong current password, and `details.newPassword` if it is unchanged or invalid.
+
+### `PUT /api/v1/auth/me/avatar` · `DELETE /api/v1/auth/me/avatar`
+
+`PUT`: `multipart/form-data` with one file field named `file`. PNG, JPEG, WebP or GIF (checked from the bytes), at most 2 MiB.
+- **200** `{"data": Account}` with the new `avatarUrl`; the old file is deleted.
+- **422** `details.file` when it is not one of these images.
+- **413** when the file is too large; **400** when there is no file; **415** when the body is not multipart.
+
+`DELETE` removes the photo: **200** `{"data": Account}` with `avatarUrl: null`.
+
+### `GET /api/v1/avatars/:file`
+
+**Public.** The image bytes. Names are random and change on every upload, so the response is cacheable forever. **404** for an unknown file.
+
+### Session object
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | integer | |
+| `current` | boolean | The session making this request |
+| `online` | boolean | Has the realtime socket open right now |
+| `device` | object | `{label: "Chrome on macOS", browser, os, type: "desktop" \| "mobile" \| "tablet" \| "unknown"}`, parsed from the user agent |
+| `ipAddress` | string or `null` | From the latest sign-in or refresh |
+| `location` | string or `null` | `"Paris, France"` (when `GEOIP_LOOKUP` is on), `"Local network"` for private IPs, `null` when unknown |
+| `createdAt` | string (date-time) | Sign-in time |
+| `lastActiveAt` | string (date-time) | Last request (to the minute) or refresh |
+
+### `GET /api/v1/auth/sessions`
+
+**200** `{"data": [Session]}`: the account's active sessions, the current one first, then the most recently active.
+
+### `DELETE /api/v1/auth/sessions/:id`
+
+Force logout of one device. **204**: that session's access token gets 401, its refresh token is refused, and its socket gets `{"type": "sessionRevoked"}` and then closes with **4410**. **400** for the current session (use logout). **404** if it is not one of the caller's active sessions.
+
+### `DELETE /api/v1/auth/sessions`
+
+Signs out every session except the current one. **200** `{"data": {"revoked": 2}}`.
+
+Socket (`/api/v1/inbox/ws`): `{"type": "sessions", "data": {"reason": "created" | "revoked", "device", "location"}}` tells the account's open apps that its session list changed. `created` means a new sign-in on another device.
 
 ---
 

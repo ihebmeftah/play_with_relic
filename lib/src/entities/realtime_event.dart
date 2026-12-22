@@ -67,3 +67,41 @@ final class AccountDeactivated extends RealtimeEvent {
   @override
   Set<AccountRef> get audience => {account};
 }
+
+/// Why [SessionsChanged] was sent.
+enum SessionsChangeReason { created, revoked }
+
+/// [account] signed in on another device ([SessionsChangeReason.created])
+/// or one of its sessions ended: its open apps refresh their session list
+/// (and may tell the person about the new sign-in).
+final class SessionsChanged extends RealtimeEvent {
+  const SessionsChanged(
+    this.account, {
+    required this.reason,
+    this.device,
+    this.location,
+  });
+
+  final AccountRef account;
+  final SessionsChangeReason reason;
+
+  /// "Chrome on macOS", for a new sign-in.
+  final String? device;
+  final String? location;
+
+  @override
+  Set<AccountRef> get audience => {account};
+}
+
+/// Sessions [sessionIds] of [account] were ended (signed out from another
+/// device, or by a password change): sockets opened by them are told,
+/// then closed.
+final class SessionsRevoked extends RealtimeEvent {
+  const SessionsRevoked(this.account, this.sessionIds);
+
+  final AccountRef account;
+  final Set<int> sessionIds;
+
+  @override
+  Set<AccountRef> get audience => {account};
+}

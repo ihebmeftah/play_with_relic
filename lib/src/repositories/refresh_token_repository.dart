@@ -11,6 +11,7 @@ abstract interface class RefreshTokenRepository {
     required String tokenHash,
     required Role role,
     required int accountId,
+    required int sessionId,
     required DateTime expiresAt,
   });
 
@@ -21,7 +22,8 @@ abstract interface class RefreshTokenRepository {
   /// concurrent refreshes with the same token can't both succeed.
   Future<bool> revoke(int id);
 
-  /// Revokes every active refresh token of user [userId] (deactivation).
+  /// Revokes every active refresh token and session of user [userId]
+  /// (deactivation).
   Future<void> revokeAllForUser(int userId);
 }
 
@@ -36,12 +38,14 @@ class OrmRefreshTokenRepository implements RefreshTokenRepository {
     required String tokenHash,
     required Role role,
     required int accountId,
+    required int sessionId,
     required DateTime expiresAt,
   }) async {
     final row = await _db.refreshTokens.create(
       tokenHash: tokenHash,
       adminId: role == Role.admin ? accountId : null,
       userId: role == Role.user ? accountId : null,
+      sessionId: sessionId,
       expiresAt: expiresAt,
       createdAt: DateTime.now(),
     );
@@ -71,6 +75,11 @@ class OrmRefreshTokenRepository implements RefreshTokenRepository {
   @override
   Future<void> revokeAllForUser(int userId) async {
     await _db.session.run(
+      'UPDATE "sessions" SET "revoked_at" = \$1 '
+      'WHERE "user_id" = \$2 AND "revoked_at" IS NULL',
+      parameters: [DateTime.now(), userId],
+    );
+    await _db.session.run(
       'UPDATE "refresh_tokens" SET "revoked_at" = \$1 '
       'WHERE "user_id" = \$2 AND "revoked_at" IS NULL',
       parameters: [DateTime.now(), userId],
@@ -83,6 +92,7 @@ extension on RefreshTokenRow {
     id: id,
     role: adminId != null ? Role.admin : Role.user,
     accountId: adminId ?? userId!,
+    sessionId: sessionId,
     expiresAt: expiresAt,
     revokedAt: revokedAt,
   );

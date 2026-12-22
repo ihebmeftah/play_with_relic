@@ -32,7 +32,7 @@ void main() {
         createdAt: DateTime(2026),
       ),
     ),
-  }).token;
+  }, sessionId: 1).token;
 
   late RelicApp app;
   late Uri base;

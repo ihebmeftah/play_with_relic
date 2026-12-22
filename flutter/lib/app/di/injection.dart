@@ -20,6 +20,9 @@ import '../../features/inbox/data/inbox_repository.dart';
 import '../../features/inbox/data/inbox_socket.dart';
 import '../../features/projects/data/projects_api.dart';
 import '../../features/projects/data/projects_repository.dart';
+import '../../features/settings/data/image_file_picker.dart';
+import '../../features/settings/data/settings_api.dart';
+import '../../features/settings/data/settings_repository.dart';
 import '../../features/tasks/data/tasks_api.dart';
 import '../../features/tasks/data/tasks_repository.dart';
 import '../../features/team/data/team_api.dart';
@@ -89,6 +92,7 @@ Future<void> configureDependencies({AppEnv? env}) async {
     ..registerLazySingleton<ProjectsApi>(() => ProjectsApi(getIt<Dio>()))
     ..registerLazySingleton<TasksApi>(() => TasksApi(getIt<Dio>()))
     ..registerLazySingleton<InboxApi>(() => InboxApi(getIt<Dio>()))
+    ..registerLazySingleton<SettingsApi>(() => SettingsApi(getIt<Dio>()))
     // Repositories
     ..registerLazySingleton<HealthRepository>(
       () => HealthRepository(getIt<HealthApi>()),
@@ -105,6 +109,10 @@ Future<void> configureDependencies({AppEnv? env}) async {
     ..registerLazySingleton<InboxRepository>(
       () => InboxRepository(getIt<InboxApi>()),
     )
+    ..registerLazySingleton<SettingsRepository>(
+      () => SettingsRepository(getIt<SettingsApi>()),
+    )
+    ..registerLazySingleton<ImageFilePicker>(FilePickerImagePicker.new)
     // Realtime
     ..registerLazySingleton<InboxSocket>(
       () => InboxSocket(

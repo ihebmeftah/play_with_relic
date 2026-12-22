@@ -9,6 +9,7 @@ library;
 part 'openapi_projects.dart';
 part 'openapi_tasks.dart';
 part 'openapi_inbox.dart';
+part 'openapi_settings.dart';
 
 const _json = 'application/json';
 
@@ -166,6 +167,12 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           'Status = board column.',
     },
     {
+      'name': 'Settings',
+      'description':
+          'The caller\'s own account: profile, password, photo and '
+          'signed-in devices (admins and users).',
+    },
+    {
       'name': 'Inbox',
       'description':
           'Direct messages inside a workspace (admins and users), unread '
@@ -239,6 +246,27 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'content': _jsonContent(_dataEnvelope(_ref('schemas/Account'))),
           },
           '401': _errorResponse('Unauthorized'),
+        },
+      },
+      'patch': {
+        'tags': ['Settings'],
+        'operationId': 'updateMe',
+        'summary': 'Update my name or email',
+        'description': _settingsScope,
+        'security': _bearer,
+        'requestBody': {
+          'required': true,
+          'content': _jsonContent(_ref('schemas/UpdateProfileRequest')),
+        },
+        'responses': {
+          '200': {
+            'description': 'The updated account.',
+            'content': _jsonContent(_dataEnvelope(_ref('schemas/Account'))),
+          },
+          '400': _errorResponse('BadRequest'),
+          '401': _errorResponse('Unauthorized'),
+          '409': _errorResponse('Conflict'),
+          '422': _errorResponse('ValidationFailed'),
         },
       },
     },
@@ -519,6 +547,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     ..._projectPaths,
     ..._taskPaths,
     ..._inboxPaths,
+    ..._settingsPaths,
   },
   'components': {
     'securitySchemes': {
@@ -533,6 +562,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       ..._projectSchemas,
       ..._taskSchemas,
       ..._inboxSchemas,
+      ..._settingsSchemas,
       'User': {
         'type': 'object',
         'description': 'A row of `users`, owned by one admin.',
@@ -589,6 +619,11 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'type': 'boolean',
             'description': 'Connected right now (open realtime socket).',
           },
+          'avatarUrl': {
+            'type': ['string', 'null'],
+            'description':
+                'Profile photo path, relative to the API base. Null = none.',
+          },
         },
       },
       'Account': {
@@ -617,6 +652,13 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
             'type': ['string', 'null'],
             'format': 'date-time',
             'example': null,
+          },
+          'avatarUrl': {
+            'type': ['string', 'null'],
+            'description':
+                'Profile photo path, relative to the API base '
+                '(`GET /api/v1/avatars/{file}`). Null = none.',
+            'example': '/api/v1/avatars/3f9c2a…e1.png',
           },
         },
       },

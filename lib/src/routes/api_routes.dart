@@ -1,6 +1,8 @@
 import 'package:relic/relic.dart';
 
 import '../controllers/auth_controller.dart';
+import '../controllers/profile_controller.dart';
+import '../controllers/session_controller.dart';
 import '../controllers/department_controller.dart';
 import '../controllers/inbox_controller.dart';
 import '../controllers/project_controller.dart';
@@ -15,6 +17,7 @@ import '../middleware/authenticate.dart';
 import '../middleware/require_role.dart';
 import '../realtime/realtime_hub.dart';
 import 'auth_routes.dart';
+import 'avatar_routes.dart';
 import 'department_routes.dart';
 import 'project_routes.dart';
 import 'task_routes.dart';
@@ -33,6 +36,8 @@ RelicRouter buildRouter({
   required HealthController healthController,
   required DocsController docsController,
   required AuthController authController,
+  required ProfileController profileController,
+  required SessionController sessionController,
   required UserController userController,
   required DepartmentController departmentController,
   required ProjectController projectController,
@@ -54,10 +59,14 @@ RelicRouter buildRouter({
     ..inject(
       AuthRoutes(
         authController,
+        profileController,
+        sessionController,
         authenticated: authenticated,
         adminOnly: adminOnly,
       ),
     )
+    // Public: profile photos (random, unguessable names).
+    ..inject(AvatarRoutes(profileController))
     // Admins only; each admin manages their own users.
     ..inject(UserRoutes(userController, middleware: [authenticated, adminOnly]))
     // Admins only; each admin manages their own departments.

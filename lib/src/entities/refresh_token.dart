@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import 'account_ref.dart';
 import 'role.dart';
 
 part 'refresh_token.freezed.dart';
@@ -14,9 +15,14 @@ abstract class RefreshToken with _$RefreshToken {
     required int id,
     required Role role,
     required int accountId,
+
+    /// The sign-in this token belongs to.
+    required int sessionId,
     required DateTime expiresAt,
     DateTime? revokedAt,
   }) = _RefreshToken;
 
   bool isExpired(DateTime now) => !now.isBefore(expiresAt);
+
+  AccountRef get account => AccountRef(role: role, id: accountId);
 }

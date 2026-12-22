@@ -37,6 +37,10 @@ class InboxSocket {
   /// The account was deactivated: emit [AccountDeactivated], stop.
   static const deactivatedCode = 4403;
 
+  /// This session was ended from another device: emit [SessionRevoked],
+  /// stop.
+  static const sessionRevokedCode = 4410;
+
   final Uri _uri;
   final TokenStorage _tokens;
   final TokenRefresher _refresher;
@@ -129,8 +133,11 @@ class InboxSocket {
       return;
     }
     if (InboxEvent.tryParse(frame) case final event?) {
-      // The close (4403) that follows `deactivated` reports it once.
-      if (event is! AccountDeactivated) _events.add(event);
+      // The close (4403 / 4410) that follows `deactivated` /
+      // `sessionRevoked` reports it, once.
+      if (event is! AccountDeactivated && event is! SessionRevoked) {
+        _events.add(event);
+      }
     }
   }
 
@@ -139,6 +146,11 @@ class InboxSocket {
     if (!_running) return;
     if (code == deactivatedCode) {
       _events.add(const AccountDeactivated());
+      await stop();
+      return;
+    }
+    if (code == sessionRevokedCode) {
+      _events.add(const SessionRevoked());
       await stop();
       return;
     }

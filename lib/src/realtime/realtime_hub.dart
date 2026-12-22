@@ -19,6 +19,10 @@ const wsUnauthorized = 4401;
 /// don't reconnect.
 const wsDeactivated = 4403;
 
+/// Close code for "this session was ended from another device" (or by a
+/// password change): clients sign out and don't reconnect.
+const wsSessionRevoked = 4410;
+
 /// The app's realtime socket: `GET /api/v1/inbox/ws`. Carries inbox
 /// messages, "seen" receipts, presence and deactivation.
 ///
@@ -30,8 +34,10 @@ const wsDeactivated = 4403;
 /// re-checked every [recheckEvery]. `{"type": "ping"}` → `{"type": "pong"}`.
 ///
 /// Server → client: `message`, `read`, `presence` (`{account, online,
-/// lastSeenAt}`) and `deactivated` (then the socket closes with
-/// [wsDeactivated]).
+/// lastSeenAt}`), `deactivated` (then the socket closes with
+/// [wsDeactivated]), `sessions` (`{reason: created|revoked, device,
+/// location}`: the account's session list changed) and `sessionRevoked`
+/// (then the socket closes with [wsSessionRevoked]).
 ///
 /// An account is online while it has at least one open, authenticated
 /// socket; [presence] hears when the first opens and the last closes.
@@ -49,9 +55,18 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
   final Duration recheckEvery;
   final _sockets = <String, Set<RelicWebSocket>>{};
 
+  /// The session each authenticated socket was opened with.
+  final _sessionOf = Expando<int>('sessionId');
+
   /// Presence rules (connect checks, last seen, broadcasts). Set once at
   /// startup; without it every authenticated account may connect.
   PresenceListener? presence;
+
+  /// Per-connection check of the token's account and session
+  /// (`AuthService.ensureActive`), on connect and every [recheckEvery].
+  /// Set once at startup. A [SessionEndedException] closes the socket with
+  /// [wsSessionRevoked], any other 401 with [wsUnauthorized].
+  Future<void> Function(AuthClaims claims)? ensureActive;
 
   /// Open, authenticated sockets (all accounts).
   int get connectionCount =>
@@ -59,6 +74,11 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
 
   @override
   bool isOnline(AccountRef account) => _sockets.containsKey(account.key);
+
+  @override
+  Set<int> onlineSessions(AccountRef account) => {
+    for (final ws in [...?_sockets[account.key]]) ?_sessionOf[ws],
+  };
 
   /// The route handler. Any origin is allowed: authentication is a token
   /// in the first frame, never a cookie, so another site can't ride on a
@@ -108,8 +128,10 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
         await ws.tryClose(wsDeactivated, 'Account deactivated');
         return;
       }
+      if (!await _stillActive(ws, claims)) return;
       if (ws.isClosed) return;
       account = me;
+      _sessionOf[ws] = claims.sessionId;
       authTimer.cancel();
       final set = _sockets[me.key] ??= {};
       final first = set.isEmpty;
@@ -119,7 +141,9 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
           _tokens.verify(token);
         } on UnauthorizedException catch (e) {
           ws.tryClose(wsUnauthorized, e.message);
+          return;
         }
+        unawaited(_stillActive(ws, claims));
       });
       _send(ws, {
         'type': 'ready',
@@ -166,6 +190,15 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
       }
       return;
     }
+    if (event is SessionsRevoked) {
+      final frame = jsonEncode({'type': 'sessionRevoked'});
+      for (final ws in [...?_sockets[event.account.key]]) {
+        if (!event.sessionIds.contains(_sessionOf[ws])) continue;
+        ws.trySendText(frame);
+        ws.tryClose(wsSessionRevoked, 'Session ended');
+      }
+      return;
+    }
     final frame = jsonEncode(switch (event) {
       MessageSent(:final message) => {
         'type': 'message',
@@ -188,13 +221,36 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
           'lastSeenAt': lastSeenAt?.toUtc().toIso8601String(),
         },
       },
-      AccountDeactivated() => throw StateError('handled above'),
+      SessionsChanged(:final reason, :final device, :final location) => {
+        'type': 'sessions',
+        'data': {'reason': reason.name, 'device': device, 'location': location},
+      },
+      AccountDeactivated() ||
+      SessionsRevoked() => throw StateError('handled above'),
     });
     for (final account in event.audience) {
       for (final ws in [...?_sockets[account.key]]) {
         ws.trySendText(frame);
       }
     }
+  }
+
+  /// Runs [ensureActive]; closes [ws] and returns `false` if it refuses.
+  Future<bool> _stillActive(RelicWebSocket ws, AuthClaims claims) async {
+    final check = ensureActive;
+    if (check == null) return true;
+    try {
+      await check(claims);
+      return true;
+    } on SessionEndedException catch (e) {
+      await ws.tryClose(wsSessionRevoked, e.message);
+    } on UnauthorizedException catch (e) {
+      await ws.tryClose(wsUnauthorized, e.message);
+    } catch (_) {
+      // Database hiccup: keep the socket, the next check decides.
+      return true;
+    }
+    return false;
   }
 
   /// Runs a presence callback without letting its errors reach the socket.

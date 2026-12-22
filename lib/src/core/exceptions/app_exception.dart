@@ -32,6 +32,12 @@ class UnauthorizedException extends AppException {
     : super(401, message);
 }
 
+/// The token's session was ended (signed out, signed out from another
+/// device, password changed). Clients must sign in again.
+class SessionEndedException extends UnauthorizedException {
+  const SessionEndedException() : super('Session ended');
+}
+
 /// Authenticated, but not allowed to do this (e.g. not an admin).
 class ForbiddenException extends AppException {
   const ForbiddenException([String message = 'Forbidden'])

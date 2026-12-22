@@ -23,6 +23,11 @@ import 'package:taskflow/features/projects/data/projects_api.dart';
 import 'package:taskflow/features/projects/data/projects_repository.dart';
 import 'package:taskflow/features/projects/models/project.dart';
 import 'package:taskflow/features/projects/models/project_requests.dart';
+import 'package:taskflow/features/settings/data/image_file_picker.dart';
+import 'package:taskflow/features/settings/data/settings_api.dart';
+import 'package:taskflow/features/settings/data/settings_repository.dart';
+import 'package:taskflow/features/settings/models/session.dart';
+import 'package:taskflow/features/settings/models/settings_requests.dart';
 import 'package:taskflow/features/tasks/data/tasks_api.dart';
 import 'package:taskflow/features/tasks/data/tasks_repository.dart';
 import 'package:taskflow/features/tasks/models/task.dart';
@@ -876,4 +881,175 @@ class FakeInboxApi implements InboxApi {
   @override
   Future<void> markRead(String role, int id) async =>
       calls.add('read $role:$id');
+}
+
+// ------------------------------------------------------------- settings
+
+/// A session row (test data helper).
+Session session(
+  int id, {
+  String label = 'Chrome on macOS',
+  DeviceType type = DeviceType.desktop,
+  bool current = false,
+  bool online = false,
+  String? location = 'Paris, France',
+  String? ipAddress = '203.0.113.7',
+}) => Session(
+  id: id,
+  current: current,
+  online: online,
+  device: SessionDevice(label: label, type: type),
+  ipAddress: ipAddress,
+  location: location,
+  createdAt: DateTime.utc(2026, 12, 1),
+  lastActiveAt: DateTime.now().subtract(const Duration(hours: 2)),
+);
+
+/// In-memory [SettingsRepository] for widget tests: profile changes apply
+/// to [user]; [sessions_] is the server's session list.
+class FakeSettingsRepository extends SettingsRepository {
+  FakeSettingsRepository({User? user, List<Session>? sessions})
+    : user = user ?? testUser,
+      sessions_ = [...?sessions],
+      super(_UnusedSettingsApi());
+
+  User user;
+  final List<Session> sessions_;
+
+  /// Thrown by the next call (then cleared).
+  Object? failNext;
+
+  /// Thrown by every `sessions()` call while set.
+  Object? sessionsError;
+  int sessionsCalls = 0;
+  final profileUpdates = <ProfileRequest>[];
+  final passwordChanges = <ChangePasswordRequest>[];
+  final uploads = <PickedImage>[];
+  final revoked = <int>[];
+
+  T _check<T>(T Function() body) {
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
+    }
+    return body();
+  }
+
+  User _copy({
+    String? name,
+    String? email,
+    String? avatarUrl,
+    bool clear = false,
+  }) => User(
+    id: user.id,
+    name: name ?? user.name,
+    email: email ?? user.email,
+    role: user.role,
+    adminId: user.adminId,
+    createdAt: user.createdAt,
+    updatedAt: DateTime.now(),
+    avatarUrl: clear ? null : avatarUrl ?? user.avatarUrl,
+  );
+
+  @override
+  Future<User> updateProfile(ProfileRequest request) async => _check(() {
+    profileUpdates.add(request);
+    return user = _copy(name: request.name, email: request.email);
+  });
+
+  @override
+  Future<void> changePassword(ChangePasswordRequest request) async =>
+      _check(() {
+        passwordChanges.add(request);
+        sessions_.removeWhere((s) => !s.current);
+      });
+
+  @override
+  Future<User> uploadAvatar(PickedImage image) async {
+    // Keep the real client-side checks.
+    if (image.problem != null) return super.uploadAvatar(image);
+    return _check(() {
+      uploads.add(image);
+      return user = _copy(avatarUrl: '/api/v1/avatars/admin-1-abc.png');
+    });
+  }
+
+  @override
+  Future<User> removeAvatar() async => _check(() => user = _copy(clear: true));
+
+  @override
+  Future<List<Session>> sessions() async {
+    sessionsCalls++;
+    if (sessionsError case final error?) throw error;
+    return _check(() => [...sessions_]);
+  }
+
+  @override
+  Future<void> revokeSession(int id) async => _check(() {
+    revoked.add(id);
+    sessions_.removeWhere((s) => s.id == id);
+  });
+
+  @override
+  Future<int> revokeOtherSessions() async => _check(() {
+    final others = sessions_.where((s) => !s.current).toList();
+    revoked.addAll(others.map((s) => s.id));
+    sessions_.removeWhere((s) => !s.current);
+    return others.length;
+  });
+}
+
+class _UnusedSettingsApi implements SettingsApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+/// Scriptable [SettingsApi]: set the `on*` handlers per test.
+class FakeSettingsApi implements SettingsApi {
+  Future<ApiResponse<User>> Function(ProfileRequest body)? onUpdateProfile;
+  Future<void> Function(ChangePasswordRequest body)? onChangePassword;
+  Future<ApiResponse<User>> Function(MultipartFile file)? onUploadAvatar;
+  Future<ApiResponse<List<Session>>> Function()? onSessions;
+  Future<void> Function(int id)? onRevokeSession;
+  Future<ApiResponse<RevokedSessions>> Function()? onRevokeOthers;
+
+  @override
+  Future<ApiResponse<User>> updateProfile(ProfileRequest body) =>
+      onUpdateProfile!(body);
+
+  @override
+  Future<void> changePassword(ChangePasswordRequest body) =>
+      onChangePassword!(body);
+
+  @override
+  Future<ApiResponse<User>> uploadAvatar(MultipartFile file) =>
+      onUploadAvatar!(file);
+
+  @override
+  Future<ApiResponse<User>> removeAvatar() => throw UnimplementedError();
+
+  @override
+  Future<ApiResponse<List<Session>>> sessions() => onSessions!();
+
+  @override
+  Future<void> revokeSession(int id) => onRevokeSession!(id);
+
+  @override
+  Future<ApiResponse<RevokedSessions>> revokeOtherSessions() =>
+      onRevokeOthers!();
+}
+
+/// [ImageFilePicker] that returns [next] (null = the user cancelled).
+class FakeImagePicker implements ImageFilePicker {
+  FakeImagePicker([this.next]);
+
+  PickedImage? next;
+  int calls = 0;
+
+  @override
+  Future<PickedImage?> pick() async {
+    calls++;
+    return next;
+  }
 }

@@ -11,6 +11,7 @@ import 'package:taskflow/features/auth/controllers/session_controller.dart';
 import 'package:taskflow/features/health/controllers/health_controller.dart';
 import 'package:taskflow/features/inbox/controllers/inbox_controllers.dart';
 import 'package:taskflow/features/projects/controllers/projects_controllers.dart';
+import 'package:taskflow/features/settings/controllers/settings_controllers.dart';
 import 'package:taskflow/features/tasks/controllers/tasks_controllers.dart';
 import 'package:taskflow/features/team/controllers/team_controllers.dart';
 
@@ -36,6 +37,8 @@ Future<void> pumpApp(
   FakeTasksRepository? tasks,
   FakeInboxRepository? inbox,
   FakeInboxSocket? socket,
+  FakeSettingsRepository? settings,
+  FakeImagePicker? picker,
   Size size = const Size(1440, 900),
 }) async {
   tester.view
@@ -68,6 +71,10 @@ Future<void> pumpApp(
           inbox ?? FakeInboxRepository(),
         ),
         inboxSocketProvider.overrideWithValue(socket ?? FakeInboxSocket()),
+        settingsRepositoryProvider.overrideWithValue(
+          settings ?? FakeSettingsRepository(),
+        ),
+        imageFilePickerProvider.overrideWithValue(picker ?? FakeImagePicker()),
       ],
       child: const App(),
     ),

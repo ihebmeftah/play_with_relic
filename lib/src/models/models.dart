@@ -18,6 +18,9 @@ final class const AdminRow({
 
   /// bcrypt hash — the plain password is never stored.
   @Column(name: 'password_hash') required final String passwordHash,
+
+  /// Profile photo: a file name in the avatar storage. `null` = none.
+  final String? avatar,
 });
 
 /// `users` table. Every user belongs to one admin (`admin_id`).
@@ -49,6 +52,9 @@ final class const UserRow({
   /// Last time the user was connected to the app (realtime socket opened
   /// or closed). `null` = never.
   @Column(name: 'last_seen_at') final DateTime? lastSeenAt,
+
+  /// Profile photo: a file name in the avatar storage. `null` = none.
+  final String? avatar,
 });
 
 /// `refresh_tokens` table: long-lived, single-use tokens that buy a new
@@ -68,6 +74,42 @@ final class const RefreshTokenRow({
   @Column(name: 'created_at') required final DateTime createdAt,
 
   /// Set when the token is used (rotated) or the session logs out.
+  @Column(name: 'revoked_at') final DateTime? revokedAt,
+
+  /// The sign-in (device) this token belongs to. Rotation keeps it.
+  @Column(name: 'session_id')
+  @References('sessions', onDelete: 'cascade')
+  required final int sessionId,
+});
+
+/// `sessions` table: one row per sign-in (a browser or device). Its refresh
+/// tokens rotate inside it; access tokens carry its id (`sid` claim), so
+/// ending a session ([revokedAt]) cuts that device off at once. Exactly one
+/// of [adminId] / [userId] is set.
+@Table('sessions')
+final class const SessionRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  final int? adminId,
+  @Column(name: 'user_id')
+  @References('users', onDelete: 'cascade')
+  final int? userId,
+
+  /// Raw `User-Agent` of the last sign-in/refresh (parsed when read).
+  @Column(name: 'user_agent') final String? userAgent,
+  @Column(name: 'ip_address') final String? ipAddress,
+
+  /// Human-readable place for [ipAddress] ("Paris, France"), when known.
+  final String? location,
+  @Column(name: 'created_at') required final DateTime createdAt,
+  @Column(name: 'last_active_at') required final DateTime lastActiveAt,
+
+  /// When the latest refresh token runs out.
+  @Column(name: 'expires_at') required final DateTime expiresAt,
+
+  /// Set by sign-out, force sign-out from another device, or a password
+  /// change.
   @Column(name: 'revoked_at') final DateTime? revokedAt,
 });
 

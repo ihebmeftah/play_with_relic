@@ -177,7 +177,7 @@ final class InboxConnectionProvider
   }
 }
 
-String _$inboxConnectionHash() => r'5bb4a7589d94b37b30a2c86a558d98be87ed8f3e';
+String _$inboxConnectionHash() => r'5d044f0d2a1cb2885fd0a2c2f6caf551f43dfe88';
 
 /// Keeps the realtime socket open while someone is signed in (and closes
 /// it on sign-out or account switch). State = connection status.
@@ -349,7 +349,7 @@ final class InboxConversationsProvider
 }
 
 String _$inboxConversationsHash() =>
-    r'6f5885852a3f45aa7dc2a3a412b2dba222472446';
+    r'9f44716537eb27f99620029a05814e971bd0c25e';
 
 /// The inbox list: every contact, most recent conversation first, kept
 /// live by socket events.

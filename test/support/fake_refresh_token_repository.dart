@@ -20,12 +20,14 @@ class FakeRefreshTokenRepository implements RefreshTokenRepository {
     required String tokenHash,
     required Role role,
     required int accountId,
+    required int sessionId,
     required DateTime expiresAt,
   }) async {
     final token = RefreshToken(
       id: _nextId++,
       role: role,
       accountId: accountId,
+      sessionId: sessionId,
       expiresAt: expiresAt,
     );
     _byHash[tokenHash] = token.id;

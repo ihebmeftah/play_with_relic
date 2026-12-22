@@ -36,9 +36,29 @@ class InboxConnection extends _$InboxConnection {
     if (me == null) return InboxSocketStatus.offline;
     socket.start();
     final sub = socket.statusChanges.listen((s) => state = s);
-    final kicked = socket.events
-        .where((e) => e is AccountDeactivated)
-        .listen((_) => unawaited(_signOutDeactivated()));
+    final kicked = socket.events.listen((event) {
+      switch (event) {
+        case AccountDeactivated():
+          unawaited(_signOutDeactivated());
+        case SessionRevoked():
+          unawaited(_signOutRevoked());
+        case SessionsChanged(
+          reason: SessionsChangeReason.created,
+          :final device,
+          :final location,
+        ):
+          ref
+              .read(toasterProvider)
+              .info(
+                'New sign-in',
+                description: [
+                  device ?? 'Unknown device',
+                  ?location,
+                ].join(' · '),
+              );
+        default:
+      }
+    });
     ref.onDispose(() {
       unawaited(sub.cancel());
       unawaited(kicked.cancel());
@@ -55,6 +75,17 @@ class InboxConnection extends _$InboxConnection {
     toaster.error(
       'Your account has been deactivated',
       description: 'Contact your admin to get access again.',
+    );
+  }
+
+  /// This session was ended from another device (Settings → Sessions):
+  /// the server already revoked its tokens, so sign out locally.
+  Future<void> _signOutRevoked() async {
+    final toaster = ref.read(toasterProvider);
+    await ref.read(sessionControllerProvider.notifier).signOut();
+    toaster.warning(
+      'You were signed out',
+      description: 'This session was ended from another device.',
     );
   }
 }
@@ -187,7 +218,10 @@ class InboxConversations extends _$InboxConversations {
             else
               c,
         ]);
-      case PresenceUpdate() || AccountDeactivated():
+      case PresenceUpdate() ||
+          AccountDeactivated() ||
+          SessionsChanged() ||
+          SessionRevoked():
         break; // presence lives in InboxPresence
     }
   }

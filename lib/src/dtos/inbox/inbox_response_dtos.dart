@@ -1,3 +1,5 @@
+import '../auth/avatar_url.dart';
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../entities/account.dart';
@@ -61,6 +63,9 @@ abstract class ContactDto with _$ContactDto {
     @Default(false) bool online,
     DateTime? lastSeenAt,
     @Default(true) bool isActive,
+
+    /// Profile photo, relative to the API base (`/api/v1/avatars/...`).
+    String? avatarUrl,
   }) = _ContactDto;
 
   factory ContactDto.fromJson(Map<String, dynamic> json) =>
@@ -81,6 +86,7 @@ abstract class ContactDto with _$ContactDto {
           UserAccount(:final user) => user.isActive,
           AdminAccount() => true,
         },
+        avatarUrl: avatarUrlOf(a.avatar),
       );
 }
 

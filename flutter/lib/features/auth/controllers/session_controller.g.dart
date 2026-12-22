@@ -93,7 +93,7 @@ final class SessionControllerProvider
   SessionController create() => SessionController();
 }
 
-String _$sessionControllerHash() => r'46a1ded672c530813889bb3c8e2d7fdf9c5943c0';
+String _$sessionControllerHash() => r'79313229a5d1231d143548c4ede8f23d81b7bb9b';
 
 /// The signed-in user: `AsyncData(null)` = signed out,
 /// `AsyncData(user)` = signed in, `AsyncLoading` = restoring on startup,

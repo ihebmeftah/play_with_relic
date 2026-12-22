@@ -212,12 +212,18 @@ final _inboxPaths = <String, Object?>{
           'expired token closes the socket with code **4401**: refresh the '
           'token and reconnect. The server re-checks the token every 30 s. '
           'A deactivated user is closed with **4403**: sign out, don\'t '
-          'reconnect.\n'
+          'reconnect. A token whose session was ended (signed out from '
+          'another device, password changed) is closed with **4410**: '
+          'sign out, don\'t reconnect.\n'
           '2. Server pushes `{"type": "message", "data": <Message>}`, '
           '`{"type": "read", "data": {reader, sender, messageIds, readAt}}`, '
           '`{"type": "presence", "data": {account, online, lastSeenAt}}` (to '
           'the workspace; `lastSeenAt` for users only) and '
-          '`{"type": "deactivated"}` followed by close 4403.\n'
+          '`{"type": "deactivated"}` followed by close 4403, '
+          '`{"type": "sessions", "data": {reason, device, location}}` (the '
+          'account\'s session list changed: `created` = new sign-in on '
+          'another device, `revoked` = one ended) and '
+          '`{"type": "sessionRevoked"}` followed by close 4410.\n'
           '3. `{"type": "ping"}` → `{"type": "pong"}`.',
       'responses': {
         '101': {'description': 'Switching protocols.'},
@@ -275,6 +281,11 @@ final _inboxSchemas = <String, Object?>{
           'isActive': {
             'type': 'boolean',
             'description': '`false` = deactivated user: can\'t be messaged.',
+          },
+          'avatarUrl': {
+            'type': ['string', 'null'],
+            'description':
+                'Profile photo path, relative to the API base. Null = none.',
           },
         },
       },

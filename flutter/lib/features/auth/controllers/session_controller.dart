@@ -36,6 +36,14 @@ class SessionController extends _$SessionController {
   /// Called by the login flow after a successful login.
   void signedIn(User user) => state = AsyncData(user);
 
+  /// Replaces the signed-in user after a profile change (name, email,
+  /// photo) that returned the updated account. Ignored when signed out.
+  void updated(User user) {
+    if (state.value?.id == user.id && state.value?.role == user.role) {
+      state = AsyncData(user);
+    }
+  }
+
   /// Re-fetches `/auth/me` (e.g. after a profile change) without flashing
   /// a loading state.
   Future<void> refreshProfile() async {

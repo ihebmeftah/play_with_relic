@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../../entities/user.dart';
+import '../auth/avatar_url.dart';
 
 part 'user_response_dto.freezed.dart';
 part 'user_response_dto.g.dart';
@@ -25,6 +26,9 @@ abstract class UserResponseDto with _$UserResponseDto {
 
     /// Connected right now (an open realtime socket).
     @Default(false) bool online,
+
+    /// Profile photo, relative to the API base (`/api/v1/avatars/...`).
+    String? avatarUrl,
   }) = _UserResponseDto;
 
   factory UserResponseDto.fromJson(Map<String, dynamic> json) =>
@@ -42,5 +46,6 @@ abstract class UserResponseDto with _$UserResponseDto {
         isActive: user.isActive,
         lastSeenAt: user.lastSeenAt?.toUtc(),
         online: online,
+        avatarUrl: avatarUrlOf(user.avatar),
       );
 }

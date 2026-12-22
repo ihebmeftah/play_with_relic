@@ -14,12 +14,19 @@ abstract interface class AdminRepository {
   Future<Admin?> findById(int id);
   Future<Admin?> findByEmail(String email);
   Future<AdminCredentials?> findCredentialsByEmail(String email);
+
+  /// The password hash of admin [id] (password change), or `null`.
+  Future<String?> findPasswordHash(int id);
   Future<int> count();
   Future<Admin> create({
     required String name,
     required String email,
     required String passwordHash,
   });
+
+  /// Saves name, email, avatar and `updatedAt` (and the hash when given).
+  /// 409 if the email is taken, 404 if the admin is gone.
+  Future<Admin> update(Admin admin, {String? passwordHash});
 }
 
 /// PostgreSQL implementation using `package:orm`.
@@ -45,6 +52,10 @@ class OrmAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<String?> findPasswordHash(int id) async =>
+      (await _db.admins.get(id))?.passwordHash;
+
+  @override
   Future<int> count() => _db.admins.count();
 
   @override
@@ -67,6 +78,34 @@ class OrmAdminRepository implements AdminRepository {
     }
   }
 
+  @override
+  Future<Admin> update(Admin admin, {String? passwordHash}) async {
+    try {
+      final updatedAt = admin.updatedAt ?? DateTime.now();
+      // Generated `update` treats an omitted argument as "unchanged".
+      final row = passwordHash == null
+          ? await _db.admins.update(
+              admin.id,
+              name: admin.name,
+              email: admin.email,
+              avatar: admin.avatar,
+              updatedAt: updatedAt,
+            )
+          : await _db.admins.update(
+              admin.id,
+              name: admin.name,
+              email: admin.email,
+              avatar: admin.avatar,
+              updatedAt: updatedAt,
+              passwordHash: passwordHash,
+            );
+      if (row == null) throw NotFoundException('Admin ${admin.id} not found');
+      return row.toEntity();
+    } on UniqueViolationException {
+      throw const ConflictException('Email is already in use');
+    }
+  }
+
   Future<AdminRow?> _rowByEmail(String email) async {
     final rows = await _db.admins.where(email: eq(email)).limit(1).all();
     return rows.isEmpty ? null : rows.single;
@@ -80,5 +119,6 @@ extension on AdminRow {
     email: email,
     createdAt: createdAt,
     updatedAt: updatedAt,
+    avatar: avatar,
   );
 }

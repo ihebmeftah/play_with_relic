@@ -10,6 +10,9 @@ abstract interface class RealtimePublisher {
 /// Who is connected right now (implemented by the WebSocket hub).
 abstract interface class PresenceRegistry {
   bool isOnline(AccountRef account);
+
+  /// The sessions of [account] with an open socket right now.
+  Set<int> onlineSessions(AccountRef account);
 }
 
 /// What the hub asks and tells about connections (implemented by
@@ -39,4 +42,7 @@ class NoPresence implements PresenceRegistry {
 
   @override
   bool isOnline(AccountRef account) => false;
+
+  @override
+  Set<int> onlineSessions(AccountRef account) => const {};
 }

@@ -28,6 +28,7 @@ class User {
     this.adminId,
     required this.createdAt,
     this.updatedAt,
+    this.avatarUrl,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
@@ -43,6 +44,20 @@ class User {
   final int? adminId;
   final DateTime createdAt;
   final DateTime? updatedAt;
+
+  /// Profile photo, as a path relative to the API base URL
+  /// (`/api/v1/avatars/...`); `null` = no photo (initials are shown).
+  final String? avatarUrl;
+
+  /// Absolute URL of the photo on the API at [apiBaseUrl], or `null`.
+  Uri? avatarUri(String apiBaseUrl) {
+    final path = avatarUrl;
+    if (path == null || path.isEmpty) return null;
+    final base = apiBaseUrl.endsWith('/')
+        ? apiBaseUrl.substring(0, apiBaseUrl.length - 1)
+        : apiBaseUrl;
+    return Uri.tryParse('$base$path');
+  }
 
   bool get isAdmin => role == UserRole.admin;
 

@@ -4,13 +4,18 @@ import 'package:play_with_relic/src/core/security/token_service.dart';
 import 'package:play_with_relic/src/dtos/auth/login_dto.dart';
 import 'package:play_with_relic/src/dtos/auth/register_dto.dart';
 import 'package:play_with_relic/src/entities/account.dart';
+import 'package:play_with_relic/src/entities/account_ref.dart';
+import 'package:play_with_relic/src/entities/realtime_event.dart';
 import 'package:play_with_relic/src/entities/role.dart';
 import 'package:play_with_relic/src/services/auth_service.dart';
+import 'package:play_with_relic/src/services/geo_locator.dart';
+import 'package:play_with_relic/src/services/realtime.dart';
 import 'package:test/test.dart';
 
 import '../support/fake_admin_repository.dart';
 import '../support/fake_password_hasher.dart';
 import '../support/fake_refresh_token_repository.dart';
+import '../support/fake_session_repository.dart';
 import '../support/fake_user_repository.dart';
 
 void main() {
@@ -19,6 +24,8 @@ void main() {
   late FakePasswordHasher hasher;
   late JwtTokenService tokens;
   late FakeRefreshTokenRepository refreshTokens;
+  late FakeSessionRepository sessions;
+  late _Publisher publisher;
   late AuthService service;
 
   setUp(() {
@@ -30,12 +37,17 @@ void main() {
       ttl: const Duration(minutes: 5),
     );
     refreshTokens = FakeRefreshTokenRepository();
+    sessions = FakeSessionRepository();
+    publisher = _Publisher();
     service = AuthService(
       admins,
       users,
       hasher,
       tokens,
       refreshTokens: refreshTokens,
+      sessions: sessions,
+      geo: const _MapGeo({'8.8.8.8': 'Mountain View, United States'}),
+      publisher: publisher,
       refreshCodec: SecureRefreshTokenCodec(),
       refreshTtl: const Duration(days: 30),
     );
@@ -223,18 +235,25 @@ void main() {
       id: 1,
       email: 'ada@x.io',
       role: Role.user,
+      sessionId: null,
     ));
     expect(asUser.name, 'Ada');
     final asAdmin = await service.me((
       id: 1,
       email: 'root@x.io',
       role: Role.admin,
+      sessionId: null,
     ));
     expect(asAdmin.name, 'Root');
 
     await users.delete(1);
     expect(
-      () => service.me((id: 1, email: 'ada@x.io', role: Role.user)),
+      () => service.me((
+        id: 1,
+        email: 'ada@x.io',
+        role: Role.user,
+        sessionId: null,
+      )),
       throwsA(isA<UnauthorizedException>()),
     );
   });
@@ -309,4 +328,134 @@ void main() {
       );
     });
   });
+
+  group('sessions', () {
+    const chromeMac =
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+    Future<SignedIn> loginUser({String ip = '8.8.8.8'}) async {
+      if (await users.findById(1) == null) await seedUser();
+      return service.login(
+        const LoginDto(email: 'ada@x.io', password: 'secret123'),
+        client: (userAgent: chromeMac, ipAddress: ip),
+      );
+    }
+
+    test('login opens a session with device, IP and location', () async {
+      final result = await loginUser();
+      final session = sessions.all.single;
+      expect(session.account, const AccountRef(role: Role.user, id: 1));
+      expect(session.userAgent, chromeMac);
+      expect(session.ipAddress, '8.8.8.8');
+      expect(session.location, 'Mountain View, United States');
+      expect(tokens.verify(result.token.token).sessionId, session.id);
+      expect(refreshTokens.all.single.sessionId, session.id);
+      final event = publisher.events.single as SessionsChanged;
+      expect(event.reason, SessionsChangeReason.created);
+      expect(event.device, 'Chrome on macOS');
+      expect(event.location, 'Mountain View, United States');
+    });
+
+    test('each login is its own session', () async {
+      await loginUser();
+      await loginUser(ip: '10.0.0.2');
+      expect(sessions.all, hasLength(2));
+      expect(sessions[2].location, localNetworkLabel);
+    });
+
+    test('refresh stays in the session and follows a new IP', () async {
+      final login = await loginUser();
+      final result = await service.refresh(
+        login.refresh.token,
+        client: (userAgent: chromeMac, ipAddress: '10.1.2.3'),
+      );
+      expect(sessions.all, hasLength(1));
+      expect(tokens.verify(result.token.token).sessionId, 1);
+      expect(sessions[1].ipAddress, '10.1.2.3');
+      expect(sessions[1].location, localNetworkLabel);
+    });
+
+    test('refresh fails once the session was ended', () async {
+      final login = await loginUser();
+      await sessions.revoke(1);
+      expect(
+        () => service.refresh(login.refresh.token),
+        throwsA(isA<SessionEndedException>()),
+      );
+    });
+
+    test('logout ends the session and tells the other devices', () async {
+      final login = await loginUser();
+      publisher.events.clear();
+      await service.logout(login.refresh.token);
+      expect(sessions[1].revokedAt, isNotNull);
+      expect(
+        (publisher.events.single as SessionsChanged).reason,
+        SessionsChangeReason.revoked,
+      );
+    });
+
+    group('ensureActive', () {
+      test('passes for a live session and records activity', () async {
+        final login = await loginUser();
+        sessions.put(sessions[1].copyWith(lastActiveAt: DateTime(2020)));
+        await service.ensureActive(tokens.verify(login.token.token));
+        expect(sessions[1].lastActiveAt.year, greaterThan(2020));
+      });
+
+      test('401 for an ended session', () async {
+        final login = await loginUser();
+        await sessions.revoke(1);
+        expect(
+          () => service.ensureActive(tokens.verify(login.token.token)),
+          throwsA(isA<SessionEndedException>()),
+        );
+      });
+
+      test('401 for a token without a session', () async {
+        await seedUser();
+        expect(
+          () => service.ensureActive((
+            id: 1,
+            email: 'ada@x.io',
+            role: Role.user,
+            sessionId: null,
+          )),
+          throwsA(isA<SessionEndedException>()),
+        );
+      });
+
+      test("401 for another account's session", () async {
+        await loginUser();
+        await seedAdmin();
+        expect(
+          () => service.ensureActive((
+            id: 1,
+            email: 'root@x.io',
+            role: Role.admin,
+            sessionId: 1,
+          )),
+          throwsA(isA<SessionEndedException>()),
+        );
+      });
+    });
+  });
+}
+
+class _Publisher implements RealtimePublisher {
+  final events = <RealtimeEvent>[];
+
+  @override
+  void publish(RealtimeEvent event) => events.add(event);
+}
+
+class _MapGeo implements GeoLocator {
+  const _MapGeo(this.places);
+
+  final Map<String, String> places;
+
+  @override
+  Future<String?> locate(String ipAddress) async =>
+      places[ipAddress] ?? const LocalOnlyGeoLocator().locate(ipAddress);
 }

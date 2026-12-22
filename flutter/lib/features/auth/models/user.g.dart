@@ -20,6 +20,7 @@ User _$UserFromJson(Map<String, dynamic> json) => User(
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
+  avatarUrl: json['avatarUrl'] as String?,
 );
 
 Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
@@ -30,6 +31,7 @@ Map<String, dynamic> _$UserToJson(User instance) => <String, dynamic>{
   'adminId': ?instance.adminId,
   'createdAt': instance.createdAt.toIso8601String(),
   'updatedAt': ?instance.updatedAt?.toIso8601String(),
+  'avatarUrl': ?instance.avatarUrl,
 };
 
 const _$UserRoleEnumMap = {

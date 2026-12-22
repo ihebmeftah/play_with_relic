@@ -12,5 +12,8 @@ abstract class Admin with _$Admin {
     required String email,
     required DateTime createdAt,
     DateTime? updatedAt,
+
+    /// Profile photo file name in the avatar storage. `null` = none.
+    String? avatar,
   }) = _Admin;
 }
