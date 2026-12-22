@@ -131,3 +131,33 @@ final class const TaskRow({
   @Column(name: 'created_at') required final DateTime createdAt,
   @Column(name: 'updated_at') final DateTime? updatedAt,
 });
+
+/// `messages` table: direct messages between two accounts of the same
+/// workspace ([orgAdminId] = the admin who owns it). Exactly one of
+/// `sender_admin_id` / `sender_user_id` is set, and likewise for the
+/// recipient. [conversationKey] is the sorted pair of account keys
+/// (`admin:1|user:5`), so one conversation is one equality lookup.
+/// [readAt] is set when the recipient sees it.
+@Table('messages')
+final class const MessageRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  @Column(name: 'org_admin_id')
+  @References('admins', onDelete: 'cascade')
+  required final int orgAdminId,
+  @Column(name: 'conversation_key') required final String conversationKey,
+  @Column(name: 'sender_admin_id')
+  @References('admins', onDelete: 'cascade')
+  final int? senderAdminId,
+  @Column(name: 'sender_user_id')
+  @References('users', onDelete: 'cascade')
+  final int? senderUserId,
+  @Column(name: 'recipient_admin_id')
+  @References('admins', onDelete: 'cascade')
+  final int? recipientAdminId,
+  @Column(name: 'recipient_user_id')
+  @References('users', onDelete: 'cascade')
+  final int? recipientUserId,
+  required final String body,
+  @Column(name: 'created_at') required final DateTime createdAt,
+  @Column(name: 'read_at') final DateTime? readAt,
+});

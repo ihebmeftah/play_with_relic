@@ -2,6 +2,7 @@ import 'package:relic/relic.dart';
 
 import '../controllers/auth_controller.dart';
 import '../controllers/department_controller.dart';
+import '../controllers/inbox_controller.dart';
 import '../controllers/project_controller.dart';
 import '../controllers/task_controller.dart';
 import '../controllers/docs_controller.dart';
@@ -12,12 +13,14 @@ import '../core/security/token_service.dart';
 import '../entities/role.dart';
 import '../middleware/authenticate.dart';
 import '../middleware/require_role.dart';
+import '../realtime/inbox_hub.dart';
 import 'auth_routes.dart';
 import 'department_routes.dart';
 import 'project_routes.dart';
 import 'task_routes.dart';
 import 'docs_routes.dart';
 import 'health_routes.dart';
+import 'inbox_routes.dart';
 import 'user_routes.dart';
 
 /// Builds the application router: every route and route-scoped middleware.
@@ -33,6 +36,8 @@ RelicRouter buildRouter({
   required DepartmentController departmentController,
   required ProjectController projectController,
   required TaskController taskController,
+  required InboxController inboxController,
+  required InboxHub inboxHub,
 }) {
   // Reusable access rules.
   final authenticated = authenticate(tokens); // 401 without a valid token
@@ -66,8 +71,11 @@ RelicRouter buildRouter({
     )
     // Admins only; each admin manages their own tasks (with or without a
     // project).
+    ..inject(TaskRoutes(taskController, middleware: [authenticated, adminOnly]))
+    // Any signed-in account: direct messages inside the workspace, plus
+    // the realtime socket (authenticated by its first frame).
     ..inject(
-      TaskRoutes(taskController, middleware: [authenticated, adminOnly]),
+      InboxRoutes(inboxController, inboxHub, authenticated: authenticated),
     );
 
   router.fallback = respondWith(

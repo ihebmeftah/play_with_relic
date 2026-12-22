@@ -474,3 +474,50 @@ Any subset of the create fields (at least one). `null` clears `description`, `du
 ### `DELETE /api/v1/tasks/:id`
 
 **204**. **404** if missing or another admin's.
+
+## Inbox
+
+Direct messages between the accounts of one **workspace**: an admin and all of that admin's users. Every `/api/v1/inbox` REST endpoint needs a token of **either role**. A contact outside the caller's workspace, the caller themselves, or an unknown `:role` returns `404`. Ids repeat across admins and users, so a contact is always `:role` (`admin` | `user`) + `:contactId`.
+
+### Message object
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `id` | integer | increases over time |
+| `sender` | `{role, id}` | |
+| `recipient` | `{role, id}` | |
+| `body` | string | 1–4000 characters after trimming |
+| `createdAt` | string (date-time) | |
+| `readAt` | string (date-time) or `null` | when the recipient saw it; `null` = not seen |
+
+### `GET /api/v1/inbox/conversations`
+
+`{"data": [{"contact": {role, id, name, email}, "lastMessage": <Message> | null, "unreadCount": 2}]}`: every contact, most recent conversation first, then contacts never messaged, by name.
+
+### `GET /api/v1/inbox/unread-count`
+
+`{"data": {"count": 3}}`: messages sent to the caller and not seen yet (the sidebar badge).
+
+### `GET /api/v1/inbox/conversations/:role/:contactId/messages`
+
+Oldest first: `{"data": [<Message>], "meta": {"hasMore": true}}`. Query: `limit` (default 50, max 100; outside → **422**) and `beforeId` (older pages: pass the first id you have). **404** as above.
+
+### `POST /api/v1/inbox/conversations/:role/:contactId/messages`
+
+Body `{"body": "..."}`. **201** `{"data": <Message>}`, also pushed over the WebSocket. **422** for a blank or too long body, **404** as above.
+
+### `POST /api/v1/inbox/conversations/:role/:contactId/read`
+
+No body. Marks every unseen message the contact sent to the caller as seen. **200** `{"data": {"messageIds": [3, 4], "readAt": "..."}}` (`messageIds` may be empty). If any changed, a `read` event goes out over the WebSocket.
+
+### `GET /api/v1/inbox/ws` (WebSocket)
+
+Any origin. Browsers can't set headers on a WebSocket and a token in the URL would end up in logs, so the client authenticates with its **first frame**:
+
+1. Client → `{"type": "auth", "token": "<accessToken>"}` within 10 s; server → `{"type": "ready", "data": {"role": "admin", "id": 1}}`.
+2. A missing, invalid or expired token closes the socket with code **4401**. The server re-checks the token every 30 s, so an access token expiring mid-session also closes with 4401: refresh it and reconnect.
+3. Server → `{"type": "message", "data": <Message>}` to the recipient **and** the sender (their other tabs).
+4. Server → `{"type": "read", "data": {"reader": {role, id}, "sender": {role, id}, "messageIds": [..], "readAt": "..."}}` to both: the sender's "seen" receipts, and the reader's other tabs clear their badges.
+5. Client → `{"type": "ping"}`; server → `{"type": "pong"}`.
+
+Connections are kept in memory: run the API in a single isolate (the default).

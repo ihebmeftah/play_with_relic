@@ -8,6 +8,7 @@ library;
 
 part 'openapi_projects.dart';
 part 'openapi_tasks.dart';
+part 'openapi_inbox.dart';
 
 const _json = 'application/json';
 
@@ -163,6 +164,12 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       'description':
           'CRUD on the calling admin\'s tasks, with or without a project. '
           'Status = board column.',
+    },
+    {
+      'name': 'Inbox',
+      'description':
+          'Direct messages inside a workspace (admins and users), unread '
+          'counts, "seen" receipts and a realtime WebSocket.',
     },
   ],
   'paths': {
@@ -506,6 +513,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     },
     ..._projectPaths,
     ..._taskPaths,
+    ..._inboxPaths,
   },
   'components': {
     'securitySchemes': {
@@ -519,6 +527,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     'schemas': {
       ..._projectSchemas,
       ..._taskSchemas,
+      ..._inboxSchemas,
       'User': {
         'type': 'object',
         'description': 'A row of `users`, owned by one admin.',

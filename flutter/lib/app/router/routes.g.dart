@@ -117,6 +117,11 @@ RouteBase get $appShellRoute => ShellRouteData.$route(
       factory: $TasksRoute._fromState,
     ),
     GoRouteData.$route(
+      path: '/inbox',
+      hasOverriddenOnExit: false,
+      factory: $InboxRoute._fromState,
+    ),
+    GoRouteData.$route(
       path: '/projects',
       hasOverriddenOnExit: false,
       factory: $ProjectsRoute._fromState,
@@ -165,6 +170,32 @@ mixin $TasksRoute on GoRouteData {
 
   @override
   String get location => GoRouteData.$location('/tasks');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $InboxRoute on GoRouteData {
+  static InboxRoute _fromState(GoRouterState state) =>
+      InboxRoute(contact: state.uri.queryParameters['contact']);
+
+  InboxRoute get _self => this as InboxRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/inbox',
+    queryParams: {if (_self.contact != null) 'contact': _self.contact},
+  );
 
   @override
   void go(BuildContext context) => context.go(location);

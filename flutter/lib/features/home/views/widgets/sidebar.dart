@@ -1,10 +1,13 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/app_logo.dart';
+import '../../../inbox/controllers/inbox_controllers.dart';
+import '../../../inbox/views/widgets/contact_avatar.dart';
 import 'nav_items.dart';
 
 /// App navigation. [collapsed] shows icons only (medium screens).
@@ -134,7 +137,7 @@ class _Section extends StatelessWidget {
   }
 }
 
-class _NavTile extends StatelessWidget {
+class _NavTile extends ConsumerWidget {
   const _NavTile({
     required this.item,
     required this.selected,
@@ -148,8 +151,12 @@ class _NavTile extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
+    final count = switch (item.badge) {
+      NavBadge.inboxUnread => ref.watch(inboxUnreadProvider).value ?? 0,
+      null => 0,
+    };
     final fg = selected
         ? colors.primary
         : item.available
@@ -171,7 +178,27 @@ class _NavTile extends StatelessWidget {
       foregroundColor: fg,
       hoverForegroundColor: selected ? colors.primary : colors.foreground,
       expands: !collapsed,
-      leading: Icon(item.icon, size: 18),
+      leading: collapsed && count > 0
+          ? Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(item.icon, size: 18),
+                Positioned(
+                  right: -3,
+                  top: -3,
+                  child: Container(
+                    key: const ValueKey('nav-badge-dot'),
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Icon(item.icon, size: 18),
       child: collapsed
           ? null
           : Row(
@@ -184,6 +211,11 @@ class _NavTile extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (count > 0)
+                  CountBadge(
+                    key: ValueKey('nav-badge-${item.label}'),
+                    count: count,
+                  ),
                 if (!item.available)
                   ShadBadge.secondary(
                     padding: const EdgeInsets.symmetric(
@@ -201,8 +233,13 @@ class _NavTile extends StatelessWidget {
 
     if (!collapsed && item.available) return tile;
     return ShadTooltip(
-      builder: (_) =>
-          Text(item.available ? item.label : '${item.label} · coming soon'),
+      builder: (_) => Text(
+        !item.available
+            ? '${item.label} · coming soon'
+            : count > 0
+            ? '${item.label} · $count unread'
+            : item.label,
+      ),
       child: tile,
     );
   }

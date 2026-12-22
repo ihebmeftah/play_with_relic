@@ -15,6 +15,9 @@ import '../../features/auth/data/auth_api.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/health/data/health_api.dart';
 import '../../features/health/data/health_repository.dart';
+import '../../features/inbox/data/inbox_api.dart';
+import '../../features/inbox/data/inbox_repository.dart';
+import '../../features/inbox/data/inbox_socket.dart';
 import '../../features/projects/data/projects_api.dart';
 import '../../features/projects/data/projects_repository.dart';
 import '../../features/tasks/data/tasks_api.dart';
@@ -85,6 +88,7 @@ Future<void> configureDependencies({AppEnv? env}) async {
     ..registerLazySingleton<TeamApi>(() => TeamApi(getIt<Dio>()))
     ..registerLazySingleton<ProjectsApi>(() => ProjectsApi(getIt<Dio>()))
     ..registerLazySingleton<TasksApi>(() => TasksApi(getIt<Dio>()))
+    ..registerLazySingleton<InboxApi>(() => InboxApi(getIt<Dio>()))
     // Repositories
     ..registerLazySingleton<HealthRepository>(
       () => HealthRepository(getIt<HealthApi>()),
@@ -97,6 +101,19 @@ Future<void> configureDependencies({AppEnv? env}) async {
     )
     ..registerLazySingleton<TasksRepository>(
       () => TasksRepository(getIt<TasksApi>()),
+    )
+    ..registerLazySingleton<InboxRepository>(
+      () => InboxRepository(getIt<InboxApi>()),
+    )
+    // Realtime
+    ..registerLazySingleton<InboxSocket>(
+      () => InboxSocket(
+        apiBaseUrl: getIt<AppEnv>().apiBaseUrl,
+        tokens: getIt<TokenStorage>(),
+        refresher: getIt<TokenRefresher>(),
+        logger: getIt<Logger>(),
+      ),
+      dispose: (s) => s.dispose(),
     )
     ..registerLazySingleton<AuthRepository>(
       () => AuthRepository(

@@ -1,0 +1,285 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../../app/di/injection.dart';
+import '../../auth/controllers/session_controller.dart';
+import '../data/inbox_repository.dart';
+import '../data/inbox_socket.dart';
+import '../models/inbox.dart';
+
+part 'inbox_controllers.g.dart';
+
+@Riverpod(keepAlive: true)
+InboxRepository inboxRepository(Ref ref) => getIt<InboxRepository>();
+
+@Riverpod(keepAlive: true)
+InboxSocket inboxSocket(Ref ref) => getIt<InboxSocket>();
+
+/// The signed-in account, or `null` when signed out.
+@Riverpod(keepAlive: true)
+AccountRef? inboxMe(Ref ref) {
+  final user = ref.watch(sessionControllerProvider).value;
+  return user == null ? null : AccountRef.of(user);
+}
+
+/// Keeps the realtime socket open while someone is signed in (and closes
+/// it on sign-out or account switch). State = connection status.
+@Riverpod(keepAlive: true)
+class InboxConnection extends _$InboxConnection {
+  @override
+  InboxSocketStatus build() {
+    final socket = ref.watch(inboxSocketProvider);
+    final me = ref.watch(inboxMeProvider);
+    if (me == null) return InboxSocketStatus.offline;
+    socket.start();
+    final sub = socket.statusChanges.listen((s) => state = s);
+    ref.onDispose(() {
+      unawaited(sub.cancel());
+      unawaited(socket.stop());
+    });
+    return socket.status;
+  }
+}
+
+/// Calls [onReconnect] whenever the socket comes back live after a drop:
+/// events sent meanwhile were missed, so state must be refetched.
+void _refetchOnReconnect(Ref ref, void Function() onReconnect) {
+  ref.listen(inboxConnectionProvider, (previous, next) {
+    if (previous == InboxSocketStatus.connecting &&
+        next == InboxSocketStatus.live) {
+      onReconnect();
+    }
+  });
+}
+
+/// Unseen messages for the signed-in account (sidebar badge), kept live by
+/// socket events.
+@Riverpod(keepAlive: true)
+class InboxUnread extends _$InboxUnread {
+  @override
+  Future<int> build() async {
+    final me = ref.watch(inboxMeProvider);
+    if (me == null) return 0;
+    _refetchOnReconnect(ref, ref.invalidateSelf);
+    final sub = ref.watch(inboxSocketProvider).events.listen((event) {
+      final count = state.value;
+      if (count == null) return;
+      switch (event) {
+        case MessageReceived(:final message)
+            when message.recipient == me && !message.seen:
+          state = AsyncData(count + 1);
+        case MessagesSeen(:final reader, :final messageIds) when reader == me:
+          state = AsyncData(math.max(0, count - messageIds.length));
+        default:
+      }
+    });
+    ref.onDispose(sub.cancel);
+    return ref.read(inboxRepositoryProvider).unreadCount();
+  }
+}
+
+/// The inbox list: every contact, most recent conversation first, kept
+/// live by socket events.
+@riverpod
+class InboxConversations extends _$InboxConversations {
+  @override
+  Future<List<Conversation>> build() async {
+    final me = ref.watch(inboxMeProvider);
+    if (me == null) return const [];
+    _refetchOnReconnect(ref, ref.invalidateSelf);
+    final sub = ref
+        .watch(inboxSocketProvider)
+        .events
+        .listen((e) => _apply(me, e));
+    ref.onDispose(sub.cancel);
+    return ref.read(inboxRepositoryProvider).conversations();
+  }
+
+  void _apply(AccountRef me, InboxEvent event) {
+    final rows = state.value;
+    if (rows == null) return;
+    switch (event) {
+      case MessageReceived(:final message):
+        final other = message.other(me);
+        final i = rows.indexWhere((c) => c.contact.ref == other);
+        if (i < 0) {
+          ref.invalidateSelf(); // someone new joined the workspace
+          return;
+        }
+        final row = rows[i];
+        final incoming = message.sender == other && !message.seen;
+        state = AsyncData([
+          row.copyWith(
+            lastMessage: message,
+            unreadCount: row.unreadCount + (incoming ? 1 : 0),
+          ),
+          for (final (j, c) in rows.indexed)
+            if (j != i) c,
+        ]);
+      case MessagesSeen(:final reader, :final sender, :final messageIds):
+        state = AsyncData([
+          for (final c in rows)
+            if (reader == me && c.contact.ref == sender)
+              Conversation(
+                contact: c.contact,
+                lastMessage: _seen(c.lastMessage, messageIds, event.readAt),
+                unreadCount: math.max(0, c.unreadCount - messageIds.length),
+              )
+            else if (sender == me && c.contact.ref == reader)
+              Conversation(
+                contact: c.contact,
+                lastMessage: _seen(c.lastMessage, messageIds, event.readAt),
+                unreadCount: c.unreadCount,
+              )
+            else
+              c,
+        ]);
+    }
+  }
+
+  static Message? _seen(Message? m, Set<int> ids, DateTime at) =>
+      m != null && ids.contains(m.id) ? m.seenAt(at) : m;
+}
+
+/// An open conversation: oldest first, plus whether older pages exist.
+class ThreadState {
+  const ThreadState({
+    required this.messages,
+    required this.hasMore,
+    this.loadingOlder = false,
+  });
+
+  final List<Message> messages;
+  final bool hasMore;
+  final bool loadingOlder;
+
+  ThreadState copyWith({
+    List<Message>? messages,
+    bool? hasMore,
+    bool? loadingOlder,
+  }) => ThreadState(
+    messages: messages ?? this.messages,
+    hasMore: hasMore ?? this.hasMore,
+    loadingOlder: loadingOlder ?? this.loadingOlder,
+  );
+}
+
+/// The conversation with [contact] while it is on screen. Marks the
+/// contact's messages as seen when it opens and as new ones arrive.
+@riverpod
+class InboxThread extends _$InboxThread {
+  var _marking = false;
+  var _markAgain = false;
+
+  @override
+  Future<ThreadState> build(AccountRef contact) async {
+    final me = ref.watch(inboxMeProvider);
+    if (me == null) throw StateError('Signed out');
+    _refetchOnReconnect(ref, ref.invalidateSelf);
+    final sub = ref
+        .watch(inboxSocketProvider)
+        .events
+        .listen((e) => _apply(me, e));
+    ref.onDispose(sub.cancel);
+
+    final page = await ref.read(inboxRepositoryProvider).messages(contact);
+    if (page.messages.any((m) => m.sender == contact && !m.seen)) {
+      unawaited(_markRead());
+    }
+    return ThreadState(messages: page.messages, hasMore: page.hasMore);
+  }
+
+  void _apply(AccountRef me, InboxEvent event) {
+    final thread = state.value;
+    if (thread == null) return;
+    switch (event) {
+      case MessageReceived(:final message) when message.other(me) == contact:
+        state = AsyncData(thread.copyWith(messages: _merge(thread, message)));
+        if (message.sender == contact) unawaited(_markRead());
+      case MessagesSeen(:final reader, :final sender, :final messageIds)
+          when {reader, sender}.containsAll({me, contact}):
+        state = AsyncData(
+          thread.copyWith(
+            messages: [
+              for (final m in thread.messages)
+                messageIds.contains(m.id) ? m.seenAt(event.readAt) : m,
+            ],
+          ),
+        );
+      default:
+    }
+  }
+
+  /// Sends [body]. Returns `null` on success, or the error to show.
+  Future<Object?> send(String body) async {
+    try {
+      final message = await ref
+          .read(inboxRepositoryProvider)
+          .send(contact, body);
+      if (!ref.mounted) return null;
+      final thread = state.value;
+      if (thread != null) {
+        state = AsyncData(thread.copyWith(messages: _merge(thread, message)));
+      }
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
+  /// Prepends the previous page. Returns the error to show, if any.
+  Future<Object?> loadOlder() async {
+    final thread = state.value;
+    if (thread == null || !thread.hasMore || thread.loadingOlder) return null;
+    state = AsyncData(thread.copyWith(loadingOlder: true));
+    try {
+      final page = await ref
+          .read(inboxRepositoryProvider)
+          .messages(contact, beforeId: thread.messages.first.id);
+      if (!ref.mounted) return null;
+      final current = state.value ?? thread;
+      state = AsyncData(
+        current.copyWith(
+          messages: [...page.messages, ...current.messages],
+          hasMore: page.hasMore,
+          loadingOlder: false,
+        ),
+      );
+      return null;
+    } catch (e) {
+      if (ref.mounted) {
+        state = AsyncData(
+          (state.value ?? thread).copyWith(loadingOlder: false),
+        );
+      }
+      return e;
+    }
+  }
+
+  /// One mark-read call at a time; a request during one runs once after.
+  /// Failures are ignored: the next open or message retries.
+  Future<void> _markRead() async {
+    if (_marking) {
+      _markAgain = true;
+      return;
+    }
+    _marking = true;
+    try {
+      do {
+        _markAgain = false;
+        await ref.read(inboxRepositoryProvider).markRead(contact);
+      } while (_markAgain && ref.mounted);
+    } catch (_) {
+      // Ignored (see above).
+    } finally {
+      _marking = false;
+    }
+  }
+
+  static List<Message> _merge(ThreadState thread, Message message) {
+    if (thread.messages.any((m) => m.id == message.id)) return thread.messages;
+    return [...thread.messages, message]..sort((a, b) => a.id.compareTo(b.id));
+  }
+}

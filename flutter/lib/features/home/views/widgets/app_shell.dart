@@ -9,6 +9,7 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../health/views/widgets/health_indicator.dart';
+import '../../../inbox/controllers/inbox_controllers.dart';
 import 'sidebar.dart';
 import 'user_menu.dart';
 
@@ -79,9 +80,31 @@ class _TopBar extends ConsumerWidget {
       child: Row(
         children: [
           if (showMenu) ...[
-            ShadIconButton.ghost(
-              icon: const Icon(LucideIcons.menu, size: 20),
-              onPressed: () => _openMenu(context),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                ShadIconButton.ghost(
+                  icon: const Icon(LucideIcons.menu, size: 20),
+                  onPressed: () => _openMenu(context),
+                ),
+                // Unread messages: the sidebar (and its badge) is hidden.
+                if ((ref.watch(inboxUnreadProvider).value ?? 0) > 0)
+                  Positioned(
+                    right: 6,
+                    top: 6,
+                    child: IgnorePointer(
+                      child: Container(
+                        key: const ValueKey('menu-unread-dot'),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: colors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
             Gap.sm,
             const AppLogo(size: 26),

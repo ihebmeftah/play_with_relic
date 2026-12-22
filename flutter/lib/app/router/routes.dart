@@ -6,6 +6,7 @@ import '../../features/auth/views/register_screen.dart';
 import '../../features/auth/views/splash_screen.dart';
 import '../../features/home/views/home_screen.dart';
 import '../../features/home/views/widgets/app_shell.dart';
+import '../../features/inbox/views/inbox_screen.dart';
 import '../../features/projects/views/project_detail_screen.dart';
 import '../../features/projects/views/projects_screen.dart';
 import '../../features/tasks/views/tasks_screen.dart';
@@ -60,6 +61,7 @@ class RegisterRoute extends GoRouteData with $RegisterRoute {
   routes: <TypedRoute<RouteData>>[
     TypedGoRoute<HomeRoute>(path: '/'),
     TypedGoRoute<TasksRoute>(path: '/tasks'),
+    TypedGoRoute<InboxRoute>(path: '/inbox'),
     TypedGoRoute<ProjectsRoute>(
       path: '/projects',
       routes: <TypedRoute<RouteData>>[
@@ -112,6 +114,18 @@ class TasksRoute extends GoRouteData with $TasksRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       fadePage(state, const TasksScreen());
+}
+
+/// Direct messages (admins and users). [contact] (`user:5`) is the open
+/// conversation, kept in the URL (`/inbox?contact=user:5`).
+class InboxRoute extends GoRouteData with $InboxRoute {
+  const InboxRoute({this.contact});
+
+  final String? contact;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, InboxScreen(contactKey: contact));
 }
 
 /// Team: users and departments (admins only). [tab] is `users` (default)

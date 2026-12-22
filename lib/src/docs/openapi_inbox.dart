@@ -1,0 +1,271 @@
+part of 'openapi_spec.dart';
+
+// Inbox section of the OpenAPI spec: spread into `paths` and
+// `components.schemas` by `buildOpenApiSpec`.
+
+const _inboxScope =
+    'Any signed-in account (admin or user). Contacts are the caller\'s '
+    'workspace: its admin and all of that admin\'s users. Anyone else, or '
+    'the caller themselves, is 404.';
+
+const _threadParameters = [
+  {
+    'name': 'role',
+    'in': 'path',
+    'required': true,
+    'description': 'The contact\'s role (ids repeat across roles).',
+    'schema': {
+      'type': 'string',
+      'enum': ['admin', 'user'],
+    },
+  },
+  {
+    'name': 'contactId',
+    'in': 'path',
+    'required': true,
+    'schema': {'type': 'integer', 'format': 'int64', 'minimum': 1},
+  },
+];
+
+const _inboxResponses = {
+  '400': {r'$ref': '#/components/responses/BadRequest'},
+  '401': {r'$ref': '#/components/responses/Unauthorized'},
+};
+
+final _inboxPaths = <String, Object?>{
+  '/api/v1/inbox/conversations': {
+    'get': {
+      'tags': ['Inbox'],
+      'operationId': 'listConversations',
+      'summary': 'My conversations',
+      'description':
+          'One row per contact, with the last message exchanged and how '
+          'many of their messages the caller hasn\'t seen. Most recent '
+          'conversation first, then contacts never messaged, by name. '
+          '$_inboxScope',
+      'security': _bearer,
+      'responses': {
+        '200': {
+          'description': 'Every contact.',
+          'content': _jsonContent({
+            'type': 'object',
+            'required': ['data'],
+            'properties': {
+              'data': {'type': 'array', 'items': _ref('schemas/Conversation')},
+            },
+          }),
+        },
+        ..._inboxResponses,
+      },
+    },
+  },
+  '/api/v1/inbox/unread-count': {
+    'get': {
+      'tags': ['Inbox'],
+      'operationId': 'getUnreadCount',
+      'summary': 'Unread messages (badge)',
+      'description':
+          'How many messages sent to the caller are not seen yet. '
+          '$_inboxScope',
+      'security': _bearer,
+      'responses': {
+        '200': {
+          'description': 'The count.',
+          'content': _jsonContent(
+            _dataEnvelope({
+              'type': 'object',
+              'required': ['count'],
+              'properties': {
+                'count': {'type': 'integer', 'example': 3},
+              },
+            }),
+          ),
+        },
+        ..._inboxResponses,
+      },
+    },
+  },
+  '/api/v1/inbox/conversations/{role}/{contactId}/messages': {
+    'parameters': _threadParameters,
+    'get': {
+      'tags': ['Inbox'],
+      'operationId': 'listMessages',
+      'summary': 'Messages with a contact',
+      'description':
+          'Oldest first: the newest `limit` messages, or those older than '
+          '`beforeId` (load more upwards). `meta.hasMore` says whether older '
+          'ones exist. $_inboxScope',
+      'security': _bearer,
+      'parameters': [
+        _queryInt('beforeId', 'Only messages older than this id.', minimum: 1),
+        _queryInt(
+          'limit',
+          'Messages per page.',
+          minimum: 1,
+          maximum: 100,
+          defaultValue: 50,
+        ),
+      ],
+      'responses': {
+        '200': {
+          'description': 'One page of the conversation.',
+          'content': _jsonContent({
+            'type': 'object',
+            'required': ['data', 'meta'],
+            'properties': {
+              'data': {'type': 'array', 'items': _ref('schemas/Message')},
+              'meta': {
+                'type': 'object',
+                'required': ['hasMore'],
+                'properties': {
+                  'hasMore': {'type': 'boolean'},
+                },
+              },
+            },
+          }),
+        },
+        ..._inboxResponses,
+        '404': _errorResponse('NotFound'),
+        '422': _errorResponse('ValidationFailed'),
+      },
+    },
+    'post': {
+      'tags': ['Inbox'],
+      'operationId': 'sendMessage',
+      'summary': 'Send a message',
+      'description':
+          'Also pushed over the WebSocket to the recipient and to the '
+          'sender\'s other tabs (`{"type": "message"}`). $_inboxScope',
+      'security': _bearer,
+      'requestBody': {
+        'required': true,
+        'content': _jsonContent({
+          'type': 'object',
+          'required': ['body'],
+          'properties': {
+            'body': {
+              'type': 'string',
+              'maxLength': 4000,
+              'description': 'Not blank; trimmed.',
+              'example': 'Can you review the brief today?',
+            },
+          },
+        }),
+      },
+      'responses': {
+        '201': {
+          'description': 'The message.',
+          'content': _jsonContent(_dataEnvelope(_ref('schemas/Message'))),
+        },
+        ..._inboxResponses,
+        '404': _errorResponse('NotFound'),
+        '422': _errorResponse('ValidationFailed'),
+      },
+    },
+  },
+  '/api/v1/inbox/conversations/{role}/{contactId}/read': {
+    'parameters': _threadParameters,
+    'post': {
+      'tags': ['Inbox'],
+      'operationId': 'markConversationRead',
+      'summary': 'Mark a conversation as seen',
+      'description':
+          'Sets `readAt` on every unseen message the contact sent to the '
+          'caller. If any changed, the contact gets a "seen" receipt over '
+          'the WebSocket (`{"type": "read"}`). No body. $_inboxScope',
+      'security': _bearer,
+      'responses': {
+        '200': {
+          'description': 'The ids now marked seen (possibly none).',
+          'content': _jsonContent(
+            _dataEnvelope({
+              'type': 'object',
+              'required': ['messageIds', 'readAt'],
+              'properties': {
+                'messageIds': {
+                  'type': 'array',
+                  'items': {'type': 'integer', 'format': 'int64'},
+                },
+                'readAt': {'type': 'string', 'format': 'date-time'},
+              },
+            }),
+          ),
+        },
+        ..._inboxResponses,
+        '404': _errorResponse('NotFound'),
+      },
+    },
+  },
+  '/api/v1/inbox/ws': {
+    'get': {
+      'tags': ['Inbox'],
+      'operationId': 'inboxSocket',
+      'summary': 'Realtime inbox (WebSocket)',
+      'description':
+          'WebSocket upgrade (any origin). Not usable from Swagger UI.\n\n'
+          '1. Send `{"type": "auth", "token": "<accessToken>"}` within 10 s '
+          '→ `{"type": "ready", "data": {role, id}}`. A missing, invalid or '
+          'expired token closes the socket with code **4401**: refresh the '
+          'token and reconnect. The server re-checks the token every 30 s.\n'
+          '2. Server pushes `{"type": "message", "data": <Message>}` and '
+          '`{"type": "read", "data": {reader, sender, messageIds, readAt}}`.\n'
+          '3. `{"type": "ping"}` → `{"type": "pong"}`.',
+      'responses': {
+        '101': {'description': 'Switching protocols.'},
+      },
+    },
+  },
+};
+
+const _accountRefSchema = {
+  'type': 'object',
+  'required': ['role', 'id'],
+  'properties': {
+    'role': {
+      'type': 'string',
+      'enum': ['admin', 'user'],
+    },
+    'id': {'type': 'integer', 'format': 'int64'},
+  },
+};
+
+final _inboxSchemas = <String, Object?>{
+  'Message': {
+    'type': 'object',
+    'required': ['id', 'sender', 'recipient', 'body', 'createdAt', 'readAt'],
+    'properties': {
+      'id': {'type': 'integer', 'format': 'int64', 'example': 42},
+      'sender': _accountRefSchema,
+      'recipient': _accountRefSchema,
+      'body': {'type': 'string', 'example': 'Can you review the brief?'},
+      'createdAt': {'type': 'string', 'format': 'date-time'},
+      'readAt': {
+        'type': ['string', 'null'],
+        'format': 'date-time',
+        'description': 'When the recipient saw it; `null` = not seen.',
+      },
+    },
+  },
+  'Conversation': {
+    'type': 'object',
+    'required': ['contact', 'lastMessage', 'unreadCount'],
+    'properties': {
+      'contact': {
+        'type': 'object',
+        'required': ['role', 'id', 'name', 'email'],
+        'properties': {
+          ...(_accountRefSchema['properties']! as Map<String, Object?>),
+          'name': {'type': 'string', 'example': 'Ada Lovelace'},
+          'email': {'type': 'string', 'format': 'email'},
+        },
+      },
+      'lastMessage': {
+        'oneOf': [
+          _ref('schemas/Message'),
+          {'type': 'null'},
+        ],
+      },
+      'unreadCount': {'type': 'integer', 'example': 2},
+    },
+  },
+};

@@ -3,12 +3,24 @@ import 'package:shadcn_ui/shadcn_ui.dart';
 
 /// A sidebar entry. [path] `null` = not built yet (shown with a "Soon"
 /// badge). When a page ships, give it a route and set its path here.
+/// A live counter shown next to a [NavItem].
+enum NavBadge {
+  /// Unread inbox messages.
+  inboxUnread,
+}
+
 class NavItem {
-  const NavItem({required this.label, required this.icon, this.path});
+  const NavItem({
+    required this.label,
+    required this.icon,
+    this.path,
+    this.badge,
+  });
 
   final String label;
   final IconData icon;
   final String? path;
+  final NavBadge? badge;
 
   bool get available => path != null;
 
@@ -24,7 +36,12 @@ const mainNavItems = <NavItem>[
   NavItem(label: 'Tasks', icon: LucideIcons.squareCheckBig, path: '/tasks'),
   NavItem(label: 'Projects', icon: LucideIcons.folderKanban, path: '/projects'),
   NavItem(label: 'Calendar', icon: LucideIcons.calendarDays),
-  NavItem(label: 'Inbox', icon: LucideIcons.inbox),
+  NavItem(
+    label: 'Inbox',
+    icon: LucideIcons.inbox,
+    path: '/inbox',
+    badge: NavBadge.inboxUnread,
+  ),
 ];
 
 const workspaceNavItems = <NavItem>[

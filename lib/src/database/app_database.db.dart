@@ -8,7 +8,14 @@ import 'package:orm/schema.dart';
 
 import "../models/models.dart"
     as models
-    show AdminRow, UserRow, RefreshTokenRow, DepartmentRow, ProjectRow, TaskRow;
+    show
+        AdminRow,
+        UserRow,
+        RefreshTokenRow,
+        DepartmentRow,
+        ProjectRow,
+        TaskRow,
+        MessageRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
@@ -24,6 +31,7 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
         _departmentsDefinition,
         _projectsDefinition,
         _tasksDefinition,
+        _messagesDefinition,
       ],
     ),
   );
@@ -65,6 +73,9 @@ final class AppDatabase {
 
   /// Typed access to tasks.
   TaskRowTable get tasks => session.tasks;
+
+  /// Typed access to messages.
+  MessageRowTable get messages => session.messages;
 
   /// Commits successful work and rolls back callback or SQL failures.
   ///
@@ -128,6 +139,15 @@ final class AppSession implements Session {
   /// Typed access to tasks in this scope.
   late final TaskRowTable tasks = TaskRowTable._(
     TableQuery<models.TaskRow>(_session, _tasksDefinition, _decodeTaskRow),
+  );
+
+  /// Typed access to messages in this scope.
+  late final MessageRowTable messages = MessageRowTable._(
+    TableQuery<models.MessageRow>(
+      _session,
+      _messagesDefinition,
+      _decodeMessageRow,
+    ),
   );
   @override
   Engine get engine => _session.engine;
@@ -2062,5 +2082,338 @@ final class _TaskRowUpdate implements TaskRowUpdate {
     if (_provided(adminId)) "adminId": adminId,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+const _messagesDefinition = TableDefinition("messages", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "org_admin_id",
+    field: "orgAdminId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "conversation_key",
+    field: "conversationKey",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "sender_admin_id",
+    field: "senderAdminId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "sender_user_id",
+    field: "senderUserId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "recipient_admin_id",
+    field: "recipientAdminId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "recipient_user_id",
+    field: "recipientUserId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "body",
+    field: "body",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "read_at",
+    field: "readAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.MessageRow _decodeMessageRow(List<Object?> row) => models.MessageRow(
+  id: decodeValue<int>(row[0]),
+  orgAdminId: decodeValue<int>(row[1]),
+  conversationKey: decodeValue<String>(row[2]),
+  senderAdminId: row[3] == null ? null : decodeValue<int>(row[3]),
+  senderUserId: row[4] == null ? null : decodeValue<int>(row[4]),
+  recipientAdminId: row[5] == null ? null : decodeValue<int>(row[5]),
+  recipientUserId: row[6] == null ? null : decodeValue<int>(row[6]),
+  body: decodeValue<String>(row[7]),
+  createdAt: decodeValue<DateTime>(row[8]),
+  readAt: row[9] == null ? null : decodeValue<DateTime>(row[9]),
+);
+
+/// An immutable query over the messages table.
+final class MessageRowTable {
+  MessageRowTable._(this._query);
+  final TableQuery<models.MessageRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  MessageRowCreate get create => _MessageRowCreate(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  MessageRowUpdate get update => _MessageRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.MessageRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.MessageRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.MessageRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  MessageRowTable where({
+    Filter<int>? id,
+    Filter<int>? orgAdminId,
+    Filter<String>? conversationKey,
+    Filter<int?>? senderAdminId,
+    Filter<int?>? senderUserId,
+    Filter<int?>? recipientAdminId,
+    Filter<int?>? recipientUserId,
+    Filter<String>? body,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? readAt,
+  }) => MessageRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "orgAdminId": ?orgAdminId,
+      "conversationKey": ?conversationKey,
+      "senderAdminId": ?senderAdminId,
+      "senderUserId": ?senderUserId,
+      "recipientAdminId": ?recipientAdminId,
+      "recipientUserId": ?recipientUserId,
+      "body": ?body,
+      "createdAt": ?createdAt,
+      "readAt": ?readAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  MessageRowTable whereAny({
+    Filter<int>? id,
+    Filter<int>? orgAdminId,
+    Filter<String>? conversationKey,
+    Filter<int?>? senderAdminId,
+    Filter<int?>? senderUserId,
+    Filter<int?>? recipientAdminId,
+    Filter<int?>? recipientUserId,
+    Filter<String>? body,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? readAt,
+  }) => MessageRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "orgAdminId": ?orgAdminId,
+      "conversationKey": ?conversationKey,
+      "senderAdminId": ?senderAdminId,
+      "senderUserId": ?senderUserId,
+      "recipientAdminId": ?recipientAdminId,
+      "recipientUserId": ?recipientUserId,
+      "body": ?body,
+      "createdAt": ?createdAt,
+      "readAt": ?readAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  MessageRowTable orderBy({
+    Direction? id,
+    Direction? orgAdminId,
+    Direction? conversationKey,
+    Direction? senderAdminId,
+    Direction? senderUserId,
+    Direction? recipientAdminId,
+    Direction? recipientUserId,
+    Direction? body,
+    Direction? createdAt,
+    Direction? readAt,
+  }) => MessageRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "orgAdminId": ?orgAdminId,
+      "conversationKey": ?conversationKey,
+      "senderAdminId": ?senderAdminId,
+      "senderUserId": ?senderUserId,
+      "recipientAdminId": ?recipientAdminId,
+      "recipientUserId": ?recipientUserId,
+      "body": ?body,
+      "createdAt": ?createdAt,
+      "readAt": ?readAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  MessageRowTable limit(int count) => MessageRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  MessageRowTable offset(int count) => MessageRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.MessageRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "messages.",
+    );
+  }
+}
+
+/// Typed creation arguments for messages.
+abstract interface class MessageRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.MessageRow> call({
+    required int orgAdminId,
+    required String conversationKey,
+    int? senderAdminId,
+    int? senderUserId,
+    int? recipientAdminId,
+    int? recipientUserId,
+    required String body,
+    required DateTime createdAt,
+    DateTime? readAt,
+  });
+}
+
+final class _MessageRowCreate implements MessageRowCreate {
+  _MessageRowCreate(this._query);
+  final TableQuery<models.MessageRow> _query;
+  @override
+  Future<models.MessageRow> call({
+    Object? orgAdminId = _absent,
+    Object? conversationKey = _absent,
+    Object? senderAdminId = _absent,
+    Object? senderUserId = _absent,
+    Object? recipientAdminId = _absent,
+    Object? recipientUserId = _absent,
+    Object? body = _absent,
+    Object? createdAt = _absent,
+    Object? readAt = _absent,
+  }) => _query.insert({
+    if (_provided(orgAdminId)) "orgAdminId": orgAdminId,
+    if (_provided(conversationKey)) "conversationKey": conversationKey,
+    if (_provided(senderAdminId)) "senderAdminId": senderAdminId,
+    if (_provided(senderUserId)) "senderUserId": senderUserId,
+    if (_provided(recipientAdminId)) "recipientAdminId": recipientAdminId,
+    if (_provided(recipientUserId)) "recipientUserId": recipientUserId,
+    if (_provided(body)) "body": body,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(readAt)) "readAt": readAt,
+  });
+}
+
+/// Typed partial update arguments for messages.
+abstract interface class MessageRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.MessageRow?> call(
+    int key, {
+    int orgAdminId,
+    String conversationKey,
+    int? senderAdminId,
+    int? senderUserId,
+    int? recipientAdminId,
+    int? recipientUserId,
+    String body,
+    DateTime createdAt,
+    DateTime? readAt,
+  });
+}
+
+final class _MessageRowUpdate implements MessageRowUpdate {
+  _MessageRowUpdate(this._query);
+  final TableQuery<models.MessageRow> _query;
+  @override
+  Future<models.MessageRow?> call(
+    int key, {
+    Object? orgAdminId = _absent,
+    Object? conversationKey = _absent,
+    Object? senderAdminId = _absent,
+    Object? senderUserId = _absent,
+    Object? recipientAdminId = _absent,
+    Object? recipientUserId = _absent,
+    Object? body = _absent,
+    Object? createdAt = _absent,
+    Object? readAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(orgAdminId)) "orgAdminId": orgAdminId,
+    if (_provided(conversationKey)) "conversationKey": conversationKey,
+    if (_provided(senderAdminId)) "senderAdminId": senderAdminId,
+    if (_provided(senderUserId)) "senderUserId": senderUserId,
+    if (_provided(recipientAdminId)) "recipientAdminId": recipientAdminId,
+    if (_provided(recipientUserId)) "recipientUserId": recipientUserId,
+    if (_provided(body)) "body": body,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(readAt)) "readAt": readAt,
   });
 }

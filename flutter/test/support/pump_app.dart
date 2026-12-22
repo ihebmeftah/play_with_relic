@@ -9,6 +9,7 @@ import 'package:taskflow/core/feedback/app_toaster.dart';
 import 'package:taskflow/core/network/auth_events.dart';
 import 'package:taskflow/features/auth/controllers/session_controller.dart';
 import 'package:taskflow/features/health/controllers/health_controller.dart';
+import 'package:taskflow/features/inbox/controllers/inbox_controllers.dart';
 import 'package:taskflow/features/projects/controllers/projects_controllers.dart';
 import 'package:taskflow/features/tasks/controllers/tasks_controllers.dart';
 import 'package:taskflow/features/team/controllers/team_controllers.dart';
@@ -33,6 +34,8 @@ Future<void> pumpApp(
   FakeTeamRepository? team,
   FakeProjectsRepository? projects,
   FakeTasksRepository? tasks,
+  FakeInboxRepository? inbox,
+  FakeInboxSocket? socket,
   Size size = const Size(1440, 900),
 }) async {
   tester.view
@@ -61,6 +64,10 @@ Future<void> pumpApp(
         tasksRepositoryProvider.overrideWithValue(
           tasks ?? FakeTasksRepository(),
         ),
+        inboxRepositoryProvider.overrideWithValue(
+          inbox ?? FakeInboxRepository(),
+        ),
+        inboxSocketProvider.overrideWithValue(socket ?? FakeInboxSocket()),
       ],
       child: const App(),
     ),

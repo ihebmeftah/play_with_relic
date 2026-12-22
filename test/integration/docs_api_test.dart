@@ -78,7 +78,10 @@ void main() {
     const methods = {'get', 'post', 'put', 'patch', 'delete'};
 
     for (final MapEntry(key: path, value: item) in paths.entries) {
-      final concrete = path.replaceAll('{id}', '1');
+      final concrete = path
+          .replaceAll('{id}', '1')
+          .replaceAll('{role}', 'user')
+          .replaceAll('{contactId}', '1');
       for (final method in (item! as Map<String, Object?>).keys) {
         if (!methods.contains(method)) continue;
         final (status, text, _) = await send(method.toUpperCase(), concrete);

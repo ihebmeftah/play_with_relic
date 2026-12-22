@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:taskflow/core/network/api_exception.dart';
@@ -13,6 +15,10 @@ import 'package:taskflow/features/auth/models/user.dart';
 import 'package:taskflow/features/health/data/health_api.dart';
 import 'package:taskflow/features/health/data/health_repository.dart';
 import 'package:taskflow/features/health/models/health_status.dart';
+import 'package:taskflow/features/inbox/data/inbox_api.dart';
+import 'package:taskflow/features/inbox/data/inbox_repository.dart';
+import 'package:taskflow/features/inbox/data/inbox_socket.dart';
+import 'package:taskflow/features/inbox/models/inbox.dart';
 import 'package:taskflow/features/projects/data/projects_api.dart';
 import 'package:taskflow/features/projects/data/projects_repository.dart';
 import 'package:taskflow/features/projects/models/project.dart';
@@ -615,4 +621,214 @@ class FakeTasksApi implements TasksApi {
 
   @override
   Future<void> delete(int id) => onDelete!(id);
+}
+
+// ----------------------------------------------------------------- inbox
+
+/// The signed-in [testUser] (admin 1) as an inbox account.
+final testMe = AccountRef(role: UserRole.admin, id: testUser.id);
+
+Contact contact(int id, {String? name, UserRole role = UserRole.user}) =>
+    Contact(
+      role: role,
+      id: id,
+      name: name ?? 'User $id',
+      email: 'user$id@example.com',
+    );
+
+/// In-memory [InboxRepository] for widget tests. [contacts] are the
+/// workspace; messages are kept per contact in [threads].
+class FakeInboxRepository extends InboxRepository {
+  FakeInboxRepository({
+    List<Contact>? contacts,
+    Map<AccountRef, List<Message>>? threads,
+  }) : contacts = [...?contacts],
+       threads = {...?threads},
+       super(_UnusedInboxApi());
+
+  final List<Contact> contacts;
+  final Map<AccountRef, List<Message>> threads;
+  var _nextId = 1000;
+
+  /// Thrown by the next call (then cleared).
+  Object? failNext;
+  final sent = <(AccountRef, String)>[];
+  final marked = <AccountRef>[];
+
+  T _check<T>(T Function() body) {
+    final error = failNext;
+    if (error != null) {
+      failNext = null;
+      throw error;
+    }
+    return body();
+  }
+
+  /// A message [from] → [to] (test data helper).
+  Message message(
+    int id,
+    AccountRef from,
+    AccountRef to,
+    String body, {
+    bool seen = false,
+  }) => Message(
+    id: id,
+    sender: from,
+    recipient: to,
+    body: body,
+    createdAt: DateTime.now(),
+    readAt: seen ? DateTime.now() : null,
+  );
+
+  @override
+  Future<List<Conversation>> conversations() async => _check(() {
+    final rows = [
+      for (final c in contacts)
+        Conversation(
+          contact: c,
+          lastMessage: threads[c.ref]?.lastOrNull,
+          unreadCount: (threads[c.ref] ?? const [])
+              .where((m) => m.sender == c.ref && !m.seen)
+              .length,
+        ),
+    ];
+    rows.sort(
+      (a, b) => (b.lastMessage?.id ?? 0).compareTo(a.lastMessage?.id ?? 0),
+    );
+    return rows;
+  });
+
+  @override
+  Future<int> unreadCount() async => _check(
+    () => threads.entries.fold<int>(
+      0,
+      (n, e) => n + e.value.where((m) => m.sender == e.key && !m.seen).length,
+    ),
+  );
+
+  @override
+  Future<MessagePage> messages(AccountRef contact, {int? beforeId}) async =>
+      _check(() {
+        final all = threads[contact] ?? const <Message>[];
+        final older = [
+          for (final m in all)
+            if (beforeId == null || m.id < beforeId) m,
+        ];
+        const size = InboxRepository.pageSize;
+        return MessagePage(
+          messages: older.length > size
+              ? older.sublist(older.length - size)
+              : older,
+          hasMore: older.length > size,
+        );
+      });
+
+  @override
+  Future<Message> send(AccountRef contact, String body) async => _check(() {
+    sent.add((contact, body));
+    final m = message(_nextId++, testMe, contact, body.trim());
+    (threads[contact] ??= []).add(m);
+    return m;
+  });
+
+  @override
+  Future<void> markRead(AccountRef contact) async => _check(() {
+    marked.add(contact);
+    final list = threads[contact];
+    if (list == null) return;
+    for (final (i, m) in list.indexed) {
+      if (m.sender == contact && !m.seen) list[i] = m.seenAt(DateTime.now());
+    }
+  });
+}
+
+class _UnusedInboxApi implements InboxApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+/// Scriptable [InboxSocket]: tests [emit] events and set the [status].
+class FakeInboxSocket implements InboxSocket {
+  final _events = StreamController<InboxEvent>.broadcast();
+  final _status = StreamController<InboxSocketStatus>.broadcast();
+  var _current = InboxSocketStatus.offline;
+  int starts = 0;
+  int stops = 0;
+
+  void emit(InboxEvent event) => _events.add(event);
+
+  void setStatus(InboxSocketStatus s) {
+    _current = s;
+    _status.add(s);
+  }
+
+  @override
+  Stream<InboxEvent> get events => _events.stream;
+
+  @override
+  Stream<InboxSocketStatus> get statusChanges => _status.stream;
+
+  @override
+  InboxSocketStatus get status => _current;
+
+  @override
+  void start() {
+    starts++;
+    setStatus(InboxSocketStatus.live);
+  }
+
+  @override
+  Future<void> stop() async {
+    stops++;
+    setStatus(InboxSocketStatus.offline);
+  }
+
+  @override
+  Future<void> dispose() async {}
+}
+
+/// Scriptable [InboxApi] for repository unit tests.
+class FakeInboxApi implements InboxApi {
+  final calls = <String>[];
+  Future<MessagePage> Function(Map<String, Object?> args)? onMessages;
+  Future<ApiResponse<Message>> Function(String body)? onSend;
+
+  @override
+  Future<ApiResponse<List<Conversation>>> conversations() async {
+    calls.add('conversations');
+    return const ApiResponse(data: []);
+  }
+
+  @override
+  Future<ApiResponse<UnreadCount>> unreadCount() async {
+    calls.add('unreadCount');
+    return const ApiResponse(data: UnreadCount(count: 4));
+  }
+
+  @override
+  Future<MessagePage> messages(
+    String role,
+    int id, {
+    int? beforeId,
+    int? limit,
+  }) => onMessages!({
+    'role': role,
+    'id': id,
+    'beforeId': beforeId,
+    'limit': limit,
+  });
+
+  @override
+  Future<ApiResponse<Message>> send(
+    String role,
+    int id,
+    SendMessageRequest body,
+  ) {
+    calls.add('send $role:$id');
+    return onSend!(body.body);
+  }
+
+  @override
+  Future<void> markRead(String role, int id) async =>
+      calls.add('read $role:$id');
 }

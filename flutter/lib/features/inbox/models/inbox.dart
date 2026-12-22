@@ -1,0 +1,220 @@
+import 'package:json_annotation/json_annotation.dart';
+
+import '../../auth/models/user.dart';
+
+part 'inbox.g.dart';
+
+/// One account: ids repeat across admins and users, so it is always
+/// [role] + [id]. Value-equal (keys providers, compares senders).
+@JsonSerializable(createToJson: false)
+class AccountRef {
+  const AccountRef({required this.role, required this.id});
+
+  factory AccountRef.fromJson(Map<String, dynamic> json) =>
+      _$AccountRefFromJson(json);
+
+  /// The signed-in [user] as an account.
+  factory AccountRef.of(User user) => AccountRef(role: user.role, id: user.id);
+
+  /// Parses [key] (`user:5`); `null` if malformed.
+  static AccountRef? tryParse(String? key) {
+    final parts = key?.split(':');
+    if (parts == null || parts.length != 2) return null;
+    final role = switch (parts[0]) {
+      'admin' => UserRole.admin,
+      'user' => UserRole.user,
+      _ => null,
+    };
+    final id = int.tryParse(parts[1]);
+    return role == null || id == null ? null : AccountRef(role: role, id: id);
+  }
+
+  @JsonKey(unknownEnumValue: UserRole.unknown)
+  final UserRole role;
+  final int id;
+
+  /// `admin:1` / `user:5` (URL `?contact=` value).
+  String get key => '${role.name}:$id';
+
+  @override
+  bool operator ==(Object other) =>
+      other is AccountRef && other.role == role && other.id == id;
+
+  @override
+  int get hashCode => Object.hash(role, id);
+
+  @override
+  String toString() => key;
+}
+
+/// Someone the signed-in account can message.
+@JsonSerializable(createToJson: false)
+class Contact {
+  const Contact({
+    required this.role,
+    required this.id,
+    required this.name,
+    required this.email,
+  });
+
+  factory Contact.fromJson(Map<String, dynamic> json) =>
+      _$ContactFromJson(json);
+
+  @JsonKey(unknownEnumValue: UserRole.unknown)
+  final UserRole role;
+  final int id;
+  final String name;
+  final String email;
+
+  AccountRef get ref => AccountRef(role: role, id: id);
+
+  String get initials => name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((p) => p.isNotEmpty)
+      .take(2)
+      .map((p) => p[0].toUpperCase())
+      .join();
+}
+
+/// A direct message. [readAt] `null` = the recipient hasn't seen it.
+@JsonSerializable(createToJson: false)
+class Message {
+  const Message({
+    required this.id,
+    required this.sender,
+    required this.recipient,
+    required this.body,
+    required this.createdAt,
+    this.readAt,
+  });
+
+  factory Message.fromJson(Map<String, dynamic> json) =>
+      _$MessageFromJson(json);
+
+  final int id;
+  final AccountRef sender;
+  final AccountRef recipient;
+  final String body;
+  final DateTime createdAt;
+  final DateTime? readAt;
+
+  bool get seen => readAt != null;
+
+  /// The other side of this message, seen from [me].
+  AccountRef other(AccountRef me) => sender == me ? recipient : sender;
+
+  Message seenAt(DateTime at) => Message(
+    id: id,
+    sender: sender,
+    recipient: recipient,
+    body: body,
+    createdAt: createdAt,
+    readAt: at,
+  );
+}
+
+/// One inbox row: a contact, the last message exchanged and how many of
+/// their messages the signed-in account hasn't seen.
+@JsonSerializable(createToJson: false)
+class Conversation {
+  const Conversation({
+    required this.contact,
+    this.lastMessage,
+    required this.unreadCount,
+  });
+
+  factory Conversation.fromJson(Map<String, dynamic> json) =>
+      _$ConversationFromJson(json);
+
+  final Contact contact;
+  final Message? lastMessage;
+  final int unreadCount;
+
+  Conversation copyWith({Message? lastMessage, int? unreadCount}) =>
+      Conversation(
+        contact: contact,
+        lastMessage: lastMessage ?? this.lastMessage,
+        unreadCount: unreadCount ?? this.unreadCount,
+      );
+}
+
+/// A page of a conversation (oldest first) and whether older ones exist.
+class MessagePage {
+  const MessagePage({required this.messages, required this.hasMore});
+
+  factory MessagePage.fromJson(Map<String, dynamic> json) => MessagePage(
+    messages: [
+      for (final m in json['data'] as List)
+        Message.fromJson(m as Map<String, dynamic>),
+    ],
+    hasMore: (json['meta'] as Map<String, dynamic>)['hasMore'] as bool,
+  );
+
+  final List<Message> messages;
+  final bool hasMore;
+}
+
+/// `{count}` of `GET /inbox/unread-count`.
+@JsonSerializable(createToJson: false)
+class UnreadCount {
+  const UnreadCount({required this.count});
+
+  factory UnreadCount.fromJson(Map<String, dynamic> json) =>
+      _$UnreadCountFromJson(json);
+
+  final int count;
+}
+
+/// Body of `POST .../messages`.
+class SendMessageRequest {
+  const SendMessageRequest(this.body);
+
+  final String body;
+
+  Map<String, dynamic> toJson() => {'body': body};
+}
+
+/// Something pushed by the realtime socket.
+sealed class InboxEvent {
+  const InboxEvent();
+
+  /// Parses a server frame; `null` for frames the app ignores.
+  static InboxEvent? tryParse(Map<String, dynamic> frame) {
+    final data = frame['data'];
+    return switch (frame['type']) {
+      'message' when data is Map<String, dynamic> => MessageReceived(
+        Message.fromJson(data),
+      ),
+      'read' when data is Map<String, dynamic> => MessagesSeen(
+        reader: AccountRef.fromJson(data['reader'] as Map<String, dynamic>),
+        sender: AccountRef.fromJson(data['sender'] as Map<String, dynamic>),
+        messageIds: {for (final id in data['messageIds'] as List) id as int},
+        readAt: DateTime.parse(data['readAt'] as String),
+      ),
+      _ => null,
+    };
+  }
+}
+
+/// A message was sent (to or by the signed-in account).
+final class MessageReceived extends InboxEvent {
+  const MessageReceived(this.message);
+
+  final Message message;
+}
+
+/// [reader] saw [messageIds], sent to them by [sender].
+final class MessagesSeen extends InboxEvent {
+  const MessagesSeen({
+    required this.reader,
+    required this.sender,
+    required this.messageIds,
+    required this.readAt,
+  });
+
+  final AccountRef reader;
+  final AccountRef sender;
+  final Set<int> messageIds;
+  final DateTime readAt;
+}

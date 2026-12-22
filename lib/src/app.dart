@@ -3,6 +3,7 @@ import 'package:relic/relic.dart';
 import 'config/app_config.dart';
 import 'controllers/auth_controller.dart';
 import 'controllers/department_controller.dart';
+import 'controllers/inbox_controller.dart';
 import 'controllers/project_controller.dart';
 import 'controllers/task_controller.dart';
 import 'controllers/docs_controller.dart';
@@ -20,13 +21,16 @@ import 'middleware/request_logger.dart';
 import 'core/exceptions/app_exception.dart';
 import 'repositories/admin_repository.dart';
 import 'repositories/department_repository.dart';
+import 'repositories/message_repository.dart';
 import 'repositories/project_repository.dart';
 import 'repositories/refresh_token_repository.dart';
 import 'repositories/task_repository.dart';
 import 'repositories/user_repository.dart';
+import 'realtime/inbox_hub.dart';
 import 'routes/api_routes.dart';
 import 'services/auth_service.dart';
 import 'services/department_service.dart';
+import 'services/inbox_service.dart';
 import 'services/project_service.dart';
 import 'services/task_service.dart';
 import 'services/user_service.dart';
@@ -58,6 +62,8 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     refreshTtl: config.auth.refreshTtl,
   );
 
+  final inboxHub = InboxHub(tokens);
+
   final router = buildRouter(
     tokens: tokens,
     healthController: HealthController(pingDatabase: database.ping),
@@ -71,6 +77,15 @@ RelicApp buildApp(AppConfig config, {required AppDatabase database}) {
     taskController: TaskController(
       TaskService(OrmTaskRepository(database), projects, users),
     ),
+    inboxController: InboxController(
+      InboxService(
+        OrmMessageRepository(database),
+        admins,
+        users,
+        publisher: inboxHub,
+      ),
+    ),
+    inboxHub: inboxHub,
   );
 
   // Order: first `use` registered on the same path is outermost.
