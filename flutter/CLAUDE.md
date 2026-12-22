@@ -1,6 +1,6 @@
 # taskflow (Flutter web)
 
-Advanced task-management **web-only** client for the Relic API in the repository root (`../`, contract in `../endpoint.md`). Flutter 3.50 / Dart 3.14.
+Advanced task-management **web-only** client for the Relic API in the repository root (`../`, contract: Swagger UI at `/docs`, spec in `../lib/src/docs/openapi_*.dart`). Flutter 3.50 / Dart 3.14.
 
 Stack: **shadcn_ui** (UI) · **go_router + go_router_builder** (typed routes) · **get_it** (DI) · **Riverpod 3 + riverpod_generator** (state) · **dio + retrofit** (HTTP) · **json_serializable** (models) · **flutter_secure_storage** (tokens) · `.env` via `--dart-define-from-file`.
 
@@ -48,7 +48,7 @@ Request flow: **View** → `ref.read(xControllerProvider.notifier).action()` →
 - **Layers:** views never touch repositories/APIs/Dio; controllers never import `package:shadcn_ui`/widgets; repositories never import Riverpod or Flutter UI. `core/` never imports `features/`.
 - **DI split:** get_it builds infrastructure (`injection.dart`); Riverpod holds state. Bridge each repository with a `@Riverpod(keepAlive: true) XRepository xRepository(Ref ref) => getIt<XRepository>();` so tests override the provider, not get_it.
 - **Errors never block the user.** Repositories convert everything to `ApiException` (`ApiException.from(e)`). Views show inline `ErrorView` (with retry) for a failed region, toasts via `AppToaster` for action results. No blocking dialogs or full-screen spinners for actions. Disable only the button that is submitting (`LoadingButton(loading: ...)`).
-- **Forms:** `ShadForm` + `AppTextField`/`EmailField`/`PasswordField`; field `id` = API JSON key. Validate with `Validators.*` (keep in sync with `../endpoint.md`). Map server errors with the `ServerFormErrors` mixin: `ShadForm(onChanged: clearServerErrors)`, call `clearServerErrors()` before `saveAndValidate()`, `showSubmitError(error, ...)` on failure. A field error set by the server sticks until cleared, and until then the form can never re-submit.
+- **Forms:** `ShadForm` + `AppTextField`/`EmailField`/`PasswordField`; field `id` = API JSON key. Validate with `Validators.*` (keep in sync with the API's request schemas, `../lib/src/dtos/*/*_schemas.dart`). Map server errors with the `ServerFormErrors` mixin: `ShadForm(onChanged: clearServerErrors)`, call `clearServerErrors()` before `saveAndValidate()`, `showSubmitError(error, ...)` on failure. A field error set by the server sticks until cleared, and until then the form can never re-submit.
 - **Submit pattern:** a per-form `@riverpod` controller with `FutureOr<void> build() {}` and `Future<bool> submit(...)` using `AsyncValue.guard`, checking `ref.mounted` after awaits. The view `ref.listen`s for `AsyncError` → `showSubmitError`.
 - **Navigation:** typed routes only (`const HomeRoute().go(context)`), no string paths. Sign-in/out never navigates manually: update `SessionController`, and `authRedirect` moves the user. New authenticated pages go under `AppShellRoute` in `routes.dart` and get a `NavItem.path` in `nav_items.dart`.
 - **Security:** tokens only via `TokenStorage` (secure storage). Never log headers/bodies (LoggingInterceptor logs method/path/status only). Never put secrets in `.env`: it is compiled into public JS. Requests that must not carry the token: `@Extra({AuthInterceptor.authKey: false})`.

@@ -4,7 +4,7 @@ import 'package:taskflow/features/auth/models/auth_requests.dart';
 import 'package:taskflow/features/auth/models/auth_token.dart';
 import 'package:taskflow/features/auth/models/user.dart';
 
-/// Fixtures copied from real Relic API responses (see `endpoint.md`).
+/// Fixtures copied from real Relic API responses (see the Swagger UI at `/docs`).
 void main() {
   const loginJson = {
     'data': {

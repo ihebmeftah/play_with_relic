@@ -30,7 +30,6 @@ It currently exposes one resource, `users`, built so that new resources can copy
 | Read this | When you want to |
 | --- | --- |
 | **Swagger UI**: <http://127.0.0.1:8080/docs> (spec: `/openapi.json`) | Browse and try every endpoint (start the server with `make serve`) |
-| [endpoint.md](endpoint.md) | Read the full HTTP reference: bodies, rules, status codes, examples |
 | [docs/adding-a-feature.md](docs/adding-a-feature.md) | Add a new resource, file by file (model → migration → … → tests → Swagger) |
 | [docs/adding-middleware.md](docs/adding-middleware.md) | Write, register (global / group / single route) and test middleware |
 | [docs/authentication-and-authorization.md](docs/authentication-and-authorization.md) | Understand login, JWT and roles, 401 vs 403, and protect an endpoint |
@@ -227,7 +226,6 @@ play_with_relic/
 │   ├── adding-middleware.md
 │   ├── authentication-and-authorization.md
 │   └── database-migrations.md
-├── endpoint.md                     # HTTP reference of every endpoint
 ├── docker/
 │   ├── postgres/init/              # creates the test database on first start
 │   └── pgadmin/servers.json        # pre-registers the server in pgAdmin
@@ -334,7 +332,7 @@ All responses are JSON. Successful payloads are wrapped in `{"data": ...}`; erro
 | PUT / PATCH | `/api/v1/users/:id` | admin | 200 (partial update) | 400, 401, 403, 404, 409 (incl. last admin), 422 |
 | DELETE | `/api/v1/users/:id` | admin | 204 | 401, 403, 404, 409 last admin |
 
-Full details (bodies, rules, examples): [endpoint.md](endpoint.md).
+Full details (bodies, rules, examples): Swagger UI at <http://127.0.0.1:8080/docs>.
 
 Unknown routes return a JSON 404. A wrong method on a known route returns 405 with an `allow` header.
 

@@ -302,7 +302,7 @@ authenticate → requireRole → other checks (require JSON, rate limit, ...) �
 1. Pick the rule (Recipe A or B). Use a service rule if it depends on data (Recipe D).
 2. Document it in Swagger (`lib/src/docs/openapi_spec.dart`): set `'security': _bearer` on the operation and list the `401` response (`_errorResponse('Unauthorized')`). Add `403` (`'Forbidden'`) for admin-only operations. For a public operation inside `/api/v1`, set `'security': <Object>[]`, like login.
 3. Integration test (`test/integration/`): the endpoint returns 401 without a token, 403 with a `user` token (if admin-only), and 2xx with the right token. If data is owned, also check that another admin gets 404. See `users_api_test.dart` for the `login()` / `createUser()` helpers.
-4. Update the summary tables in `endpoint.md` and `README.md` (Auth column).
+4. Update the operation in `lib/src/docs/openapi_spec.dart` (`security` + 401/403 responses) and the summary table in `README.md` (Auth column).
 
 ---
 

@@ -9,7 +9,7 @@ import '../models/user.dart';
 
 part 'auth_api.g.dart';
 
-/// `/api/v1/auth/*` endpoints. See `endpoint.md` in the repository root.
+/// `/api/v1/auth/*` endpoints. See the API's Swagger UI (`/docs`).
 @RestApi()
 abstract class AuthApi {
   factory AuthApi(Dio dio, {String? baseUrl}) = _AuthApi;

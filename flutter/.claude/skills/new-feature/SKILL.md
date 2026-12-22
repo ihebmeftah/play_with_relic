@@ -9,7 +9,7 @@ Reference implementation: `lib/features/auth/` (data + controllers + views) and 
 
 ## 1. Contract first
 
-Read the endpoint in `../endpoint.md` (or `../lib/src/docs/openapi_spec.dart`). Note: path, auth (public / any token / admin), request body rules, response shape, error codes (`422 details` keys!).
+Read the endpoint in the Swagger UI (`/docs`) or `../lib/src/docs/openapi_*.dart`. Note: path, auth (public / any token / admin), request body rules, response shape, error codes (`422 details` keys!).
 
 ## 2. Files (in this order)
 

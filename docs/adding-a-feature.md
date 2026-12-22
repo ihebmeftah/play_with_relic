@@ -27,8 +27,7 @@ Every snippet below comes from a real dry run: it compiles, `dart analyze` is cl
 | 17 | `test/unit/product_service_test.dart` | Test | Service + validation tests |
 | 18 | `test/integration/products_api_test.dart` | Test | Real HTTP + real Postgres |
 | 19 | `lib/src/docs/openapi_spec.dart` | Docs | Swagger / OpenAPI spec |
-| 20 | `endpoint.md` | Docs | Documents the endpoints |
-| 21 | Run the checks | — | analyze, test, serve |
+| 20 | Run the checks | — | analyze, test, serve |
 
 The dependency rule: each layer only imports the layers **below** it (routes → controllers → services → repositories → models/entities). Services, entities and DTOs never import `package:relic` or `package:orm`.
 
@@ -971,11 +970,7 @@ The spec is written by hand. Add the new paths, schemas and responses so they sh
 
 `test/integration/docs_api_test.dart` calls every documented operation and fails if one doesn't match a real route. It can't tell if you forgot an endpoint, so check `/docs` after `make serve`.
 
-## 20. Document it: `endpoint.md`
-
-Add a row per endpoint to the summary table at the top, then a `## Products` section with the object fields, body rules, an example request and the possible responses, following the `## Users` section.
-
-## 21. Run the checks
+## 20. Run the checks
 
 ```bash
 make db-up          # Postgres must be running

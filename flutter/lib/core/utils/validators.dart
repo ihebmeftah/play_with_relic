@@ -1,9 +1,9 @@
 /// Form validators matching the `String? Function(String)` signature that
 /// `ShadInputFormField.validator` expects. Return `null` when valid.
 ///
-/// Rules mirror the Relic API (`endpoint.md`) so users see errors before a
-/// round trip; the server stays the source of truth (422 `details` are
-/// mapped back onto fields).
+/// Rules mirror the Relic API request schemas (Swagger UI at `/docs`), so
+/// users see errors before a round trip; the server stays the source of
+/// truth (422 `details` are mapped back onto fields).
 typedef Validator = String? Function(String value);
 
 abstract final class Validators {

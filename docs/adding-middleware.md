@@ -517,7 +517,7 @@ Check that the middleware is really wired in the app (added to `test/integration
 5. Add a unit test in `test/unit/middleware_test.dart` and an integration assertion for the wiring.
 6. If it adds a config option, add the key to `.env.example` and `AppConfig._fromLookup`.
 7. Run `dart format .`, `dart analyze` (no issues) and `dart test` (all pass).
-8. If clients can see the behavior (new status codes or headers), document it in `endpoint.md` under *Conventions*.
+8. If clients can see the behavior (new status codes or headers), document it in `lib/src/docs/openapi_spec.dart` (the Swagger UI at `/docs`).
 
 ## Troubleshooting
 
