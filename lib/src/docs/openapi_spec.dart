@@ -6,6 +6,7 @@
 /// that every documented path exists).
 library;
 
+part 'openapi_attachments.dart';
 part 'openapi_projects.dart';
 part 'openapi_tasks.dart';
 part 'openapi_inbox.dart';
@@ -159,6 +160,10 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       'name': 'Auth',
       'description':
           'Admin sign-up, login (admins and users), current account.',
+    },
+    {
+      'name': 'Attachments',
+      'description': 'Uploads for projects, tasks and messages.',
     },
     {'name': 'Users', 'description': 'CRUD on the calling admin\'s users.'},
     {
@@ -563,6 +568,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
         },
       },
     },
+    ..._attachmentPaths,
     ..._projectPaths,
     ..._taskPaths,
     ..._inboxPaths,
@@ -579,6 +585,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       },
     },
     'schemas': {
+      ..._attachmentSchemas,
       ..._projectSchemas,
       ..._taskSchemas,
       ..._inboxSchemas,

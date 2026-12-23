@@ -342,7 +342,7 @@ final class InboxUnreadProvider
   InboxUnread create() => InboxUnread();
 }
 
-String _$inboxUnreadHash() => r'30003e9ba6afa609ff936b064ebca7ddeac453a7';
+String _$inboxUnreadHash() => r'4012584af5f7ca590f9fe6cd9213dd9c1e951852';
 
 /// Unseen messages for the signed-in account (sidebar badge), kept live by
 /// socket events.
@@ -397,7 +397,7 @@ final class InboxConversationsProvider
 }
 
 String _$inboxConversationsHash() =>
-    r'e5b79ba52f26f675d6c6704ae4881a3456ddb690';
+    r'20671ffaa0d223783f5a6d6b6958cc60a6c09a4d';
 
 /// The inbox list: every contact, most recent conversation first, kept
 /// live by socket events.
@@ -469,7 +469,7 @@ final class InboxThreadProvider
   }
 }
 
-String _$inboxThreadHash() => r'89c0e0d2dcc7636c5cd30de7be9eeee4f9f3a275';
+String _$inboxThreadHash() => r'15060868151a8f8b90e6311dc5e9b7274bf87318';
 
 /// The conversation with [contact] while it is on screen. Marks the
 /// contact's messages as seen when it opens and as new ones arrive.

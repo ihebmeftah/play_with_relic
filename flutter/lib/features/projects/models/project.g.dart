@@ -48,6 +48,11 @@ Project _$ProjectFromJson(Map<String, dynamic> json) => Project(
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
+  attachments:
+      (json['attachments'] as List<dynamic>?)
+          ?.map((e) => Attachment.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
 );
 
 const _$ProjectStatusEnumMap = {

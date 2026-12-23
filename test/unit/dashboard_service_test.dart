@@ -8,6 +8,7 @@ import 'package:play_with_relic/src/services/dashboard_service.dart';
 import 'package:play_with_relic/src/services/realtime.dart';
 import 'package:test/test.dart';
 
+import '../support/fake_attachments.dart';
 import '../support/fake_project_repository.dart';
 import '../support/fake_task_repository.dart';
 import '../support/fake_user_repository.dart';
@@ -83,7 +84,13 @@ void main() {
       passwordHash: 'h',
       adminId: 1,
     );
-    service = DashboardService(tasks, projects, users, _OnlinePresence({ada}));
+    service = DashboardService(
+      tasks,
+      projects,
+      users,
+      _OnlinePresence({ada}),
+      fakeAttachments(),
+    );
   });
 
   test('counters, focus order and project progress', () async {

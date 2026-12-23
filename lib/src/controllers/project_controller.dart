@@ -1,6 +1,7 @@
 import 'package:relic/relic.dart';
 
 import '../core/exceptions/app_exception.dart';
+import '../core/http/attachment_response.dart';
 import '../core/http/json_response.dart';
 import '../core/http/pagination.dart';
 import '../core/http/path_params.dart';
@@ -10,6 +11,7 @@ import '../dtos/project/project_response_dto.dart';
 import '../dtos/project/update_project_dto.dart';
 import '../entities/project_enums.dart';
 import '../entities/permission.dart';
+import '../middleware/authenticate.dart';
 import '../middleware/require_permission.dart';
 import '../services/project_service.dart';
 
@@ -53,7 +55,12 @@ class ProjectController {
     final dto = CreateProjectDto.validated(await req.readJsonObject());
     return JsonResponse.created({
       'data': _json(
-        await _service.create(req.orgId, dto, visibleTo: _visibleTo(req)),
+        await _service.create(
+          req.orgId,
+          dto,
+          by: req.account.ref,
+          visibleTo: _visibleTo(req),
+        ),
       ),
     });
   }
@@ -64,7 +71,13 @@ class ProjectController {
     final dto = UpdateProjectDto.validated(await req.readJsonObject());
     return JsonResponse.ok({
       'data': _json(
-        await _service.update(req.orgId, id, dto, visibleTo: _visibleTo(req)),
+        await _service.update(
+          req.orgId,
+          id,
+          dto,
+          by: req.account.ref,
+          visibleTo: _visibleTo(req),
+        ),
       ),
     });
   }
@@ -78,6 +91,16 @@ class ProjectController {
     );
     return JsonResponse.noContent();
   }
+
+  /// GET /api/v1/projects/:id/attachments/:attachmentId — the file.
+  Future<Response> attachment(Request req) async => attachmentResponse(
+    await _service.attachment(
+      req.orgId,
+      req.pathParameters.get(idParam),
+      req.pathParameters.get(attachmentIdParam),
+      visibleTo: _visibleTo(req),
+    ),
+  );
 
   static int? _visibleTo(Request req) =>
       req.visibleTo(Permission.projectsViewAll);
@@ -104,5 +127,6 @@ class ProjectController {
         v.project,
         department: v.department,
         lead: v.lead,
+        attachments: v.attachments,
       ).toJson();
 }

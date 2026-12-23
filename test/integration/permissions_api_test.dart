@@ -342,14 +342,21 @@ void main() {
     final contacts = [
       for (final c in body!['data'] as List) c['contact']['email'],
     ];
-    expect(contacts, ['admin@test.io']);
+    // Still listed, with presence: only messaging is off.
+    expect(contacts, unorderedEquals(['admin@test.io', 'bob@test.io']));
+    final bobRow = (body['data'] as List)
+        .map((c) => c['contact'] as Map<String, dynamic>)
+        .firstWhere((c) => c['email'] == 'bob@test.io');
+    expect(bobRow['canMessage'], isFalse);
+    expect(bobRow['online'], isTrue);
+    expect(bobRow['lastSeenAt'], isNotNull);
     (status, _) = await send(
       'POST',
       '/api/v1/inbox/conversations/user/$bob/messages',
       json: {'body': 'hi'},
       token: adaToken,
     );
-    expect(status, 404);
+    expect(status, 409);
     expect(ada, isNot(bob));
     await ws.close();
   });

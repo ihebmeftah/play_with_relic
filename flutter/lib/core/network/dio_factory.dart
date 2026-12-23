@@ -9,15 +9,26 @@ import 'interceptors/auth_interceptor.dart';
 import 'interceptors/logging_interceptor.dart';
 import 'token_refresher.dart';
 
-/// Builds the shared [Dio] client used by every Retrofit API.
+/// Longest a file upload or download may take.
+const transferTimeout = Duration(minutes: 5);
+
+/// Builds the shared [Dio] client used by every Retrofit API. [transfers]
+/// = the one for file uploads and downloads: on web the timeouts cap the
+/// whole request, so the normal ones would cut big files off.
 Dio createDio({
   required AppEnv env,
   required TokenStorage tokens,
   required AuthEventBus events,
   required TokenRefresher refresher,
   required Logger logger,
+  bool transfers = false,
 }) {
   final dio = createBareDio(env: env, logger: logger);
+  if (transfers) {
+    dio.options
+      ..connectTimeout = transferTimeout
+      ..receiveTimeout = transferTimeout;
+  }
   // Auth first, so it sees the request before logging and errors after.
   dio.interceptors.insert(0, AuthInterceptor(tokens, events, refresher));
   return dio;

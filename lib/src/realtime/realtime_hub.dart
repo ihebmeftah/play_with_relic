@@ -36,7 +36,7 @@ const wsSessionRevoked = 4410;
 /// [wsUnauthorized]; a deactivated account → [wsDeactivated]. The token is
 /// re-checked every [recheckEvery]. `{"type": "ping"}` → `{"type": "pong"}`.
 ///
-/// Server → client: `message`, `read`, `presence` (`{account, online,
+/// Server → client: `message`, `messageDeleted`, `read`, `presence` (`{account, online,
 /// lastSeenAt}`), `deactivated` (then the socket closes with
 /// [wsDeactivated]), `sessions` (`{reason: created|revoked, device,
 /// location}`: the account's session list changed) and `sessionRevoked`
@@ -257,6 +257,10 @@ class RealtimeHub implements RealtimePublisher, PresenceRegistry {
   static Map<String, Object?> _frame(RealtimeEvent event) => switch (event) {
     MessageSent(:final message) => {
       'type': 'message',
+      'data': MessageResponseDto.fromEntity(message).toJson(),
+    },
+    MessageDeleted(:final message) => {
+      'type': 'messageDeleted',
       'data': MessageResponseDto.fromEntity(message).toJson(),
     },
     MessagesRead(:final reader, :final sender, :final messageIds) => {

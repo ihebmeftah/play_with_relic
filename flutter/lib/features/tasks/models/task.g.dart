@@ -42,6 +42,11 @@ Task _$TaskFromJson(Map<String, dynamic> json) => Task(
   updatedAt: json['updatedAt'] == null
       ? null
       : DateTime.parse(json['updatedAt'] as String),
+  attachments:
+      (json['attachments'] as List<dynamic>?)
+          ?.map((e) => Attachment.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
 );
 
 const _$TaskStatusEnumMap = {

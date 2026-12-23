@@ -19,6 +19,11 @@ _CreateTaskDto _$CreateTaskDtoFromJson(Map<String, dynamic> json) =>
       dueDate: json['dueDate'] as String?,
       projectId: (json['projectId'] as num?)?.toInt(),
       assigneeId: (json['assigneeId'] as num?)?.toInt(),
+      attachmentIds:
+          (json['attachmentIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const <int>[],
     );
 
 Map<String, dynamic> _$CreateTaskDtoToJson(_CreateTaskDto instance) =>
@@ -30,6 +35,7 @@ Map<String, dynamic> _$CreateTaskDtoToJson(_CreateTaskDto instance) =>
       'dueDate': instance.dueDate,
       'projectId': instance.projectId,
       'assigneeId': instance.assigneeId,
+      'attachmentIds': instance.attachmentIds,
     };
 
 const _$TaskStatusEnumMap = {

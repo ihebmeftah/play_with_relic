@@ -1,3 +1,4 @@
+import '../entities/account.dart';
 import '../entities/account_ref.dart';
 import '../entities/realtime_event.dart';
 import '../entities/role.dart';

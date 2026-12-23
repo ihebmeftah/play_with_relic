@@ -3,6 +3,9 @@ import 'package:relic/relic.dart';
 /// Shared typed path parameters. Declare once, reuse across routes.
 const idParam = IntPathParam(#id);
 
+/// `:attachmentId` of a project, task or message.
+const attachmentIdParam = IntPathParam(#attachmentId);
+
 /// `?departmentId=` filter on `GET /users`.
 const departmentIdQueryParam = IntQueryParam('departmentId');
 

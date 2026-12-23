@@ -2,6 +2,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/di/injection.dart';
 import '../../../core/network/paged_response.dart';
+import '../../attachments/controllers/attachments_controllers.dart';
+import '../../attachments/models/attachment.dart';
 import '../../auth/controllers/session_controller.dart';
 import '../../team/controllers/team_controllers.dart';
 import '../../team/models/team_member.dart';
@@ -52,17 +54,34 @@ class ProjectFormController extends _$ProjectFormController {
   @override
   FutureOr<void> build() {}
 
-  Future<bool> create(ProjectRequest request) =>
-      _run((repo) => repo.create(request));
+  /// Uploads [files] first, then creates the project with them.
+  Future<bool> create(
+    ProjectRequest request, {
+    List<DraftFile> files = const [],
+  }) => _run(files, (repo, ids) => repo.create(request.withFiles(create: ids)));
 
-  Future<bool> edit(int id, ProjectRequest request) =>
-      _run((repo) => repo.update(id, request));
+  /// Uploads [files] first, then saves; [removed] attachments are deleted.
+  Future<bool> edit(
+    int id,
+    ProjectRequest request, {
+    List<DraftFile> files = const [],
+    Set<int> removed = const {},
+  }) => _run(
+    files,
+    (repo, ids) =>
+        repo.update(id, request.withFiles(add: ids, remove: removed.toList())),
+  );
 
-  Future<bool> _run(Future<Object?> Function(ProjectsRepository) action) async {
+  Future<bool> _run(
+    List<DraftFile> files,
+    Future<Object?> Function(ProjectsRepository repo, List<int> ids) action,
+  ) async {
     if (state.isLoading) return false;
+    final repo = ref.read(projectsRepositoryProvider);
+    final attachments = ref.read(attachmentsRepositoryProvider);
     state = const AsyncLoading();
     final result = await AsyncValue.guard(
-      () => action(ref.read(projectsRepositoryProvider)),
+      () async => action(repo, await attachments.uploadAll(files)),
     );
     if (!ref.mounted) return false;
     state = switch (result) {

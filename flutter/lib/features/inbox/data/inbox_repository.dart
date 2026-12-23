@@ -25,11 +25,19 @@ class InboxRepository {
     ),
   );
 
-  Future<Message> send(AccountRef contact, String body) => _guard(
+  Future<Message> deleteMessage(int id) =>
+      _guard(() async => (await _api.deleteMessage(id)).data);
+
+  /// [attachmentIds]: files uploaded with `AttachmentsRepository`.
+  Future<Message> send(
+    AccountRef contact,
+    String body, {
+    List<int> attachmentIds = const [],
+  }) => _guard(
     () async => (await _api.send(
       contact.role.name,
       contact.id,
-      SendMessageRequest(body.trim()),
+      SendMessageRequest(body.trim(), attachmentIds: attachmentIds),
     )).data,
   );
 

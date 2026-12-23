@@ -47,6 +47,14 @@ _TaskResponseDto _$TaskResponseDtoFromJson(Map<String, dynamic> json) =>
       updatedAt: json['updatedAt'] == null
           ? null
           : DateTime.parse(json['updatedAt'] as String),
+      attachments:
+          (json['attachments'] as List<dynamic>?)
+              ?.map(
+                (e) =>
+                    AttachmentResponseDto.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const <AttachmentResponseDto>[],
     );
 
 Map<String, dynamic> _$TaskResponseDtoToJson(_TaskResponseDto instance) =>
@@ -61,6 +69,7 @@ Map<String, dynamic> _$TaskResponseDtoToJson(_TaskResponseDto instance) =>
       'assignee': instance.assignee?.toJson(),
       'createdAt': instance.createdAt.toIso8601String(),
       'updatedAt': instance.updatedAt?.toIso8601String(),
+      'attachments': instance.attachments.map((e) => e.toJson()).toList(),
     };
 
 const _$TaskStatusEnumMap = {

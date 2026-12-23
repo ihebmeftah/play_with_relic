@@ -1,5 +1,6 @@
 import 'package:acanthis/acanthis.dart';
 
+import '../attachment/attachment_schemas.dart';
 import '../../entities/task_enums.dart';
 import '../project/project_schemas.dart' show projectDateSchema;
 
@@ -32,33 +33,45 @@ final taskPrioritySchema = string().enumerated(
 
 final taskRefSchema = number().integer().positive().nullable();
 
+final _taskFields = <String, AcanthisType<dynamic>>{
+  'title': taskTitleSchema,
+  'description': taskDescriptionSchema,
+  'status': taskStatusSchema,
+  'priority': taskPrioritySchema,
+  'dueDate': projectDateSchema,
+  'projectId': taskRefSchema,
+  'assigneeId': taskRefSchema,
+};
+
+const _taskOptionals = [
+  'description',
+  'status',
+  'priority',
+  'dueDate',
+  'projectId',
+  'assigneeId',
+];
+
 /// Everything but `title` is optional; `status` defaults to `todo`,
 /// `priority` to `medium`, `projectId` to none (a standalone task).
-final createTaskSchema =
-    object({
-      'title': taskTitleSchema,
-      'description': taskDescriptionSchema,
-      'status': taskStatusSchema,
-      'priority': taskPrioritySchema,
-      'dueDate': projectDateSchema,
-      'projectId': taskRefSchema,
-      'assigneeId': taskRefSchema,
-    }).optionals([
-      'description',
-      'status',
-      'priority',
-      'dueDate',
-      'projectId',
-      'assigneeId',
-    ]);
+final createTaskSchema = object({
+  ..._taskFields,
+  'attachmentIds': attachmentIdsSchema,
+}).optionals([..._taskOptionals, 'attachmentIds']);
 
 /// PATCH semantics: every field optional, but at least one required.
 /// `null` clears a nullable field; an absent key leaves it unchanged. A
 /// drag-and-drop move on the board sends only `{"status": ...}`.
-final updateTaskSchema = createTaskSchema.partial().refine(
-  onCheck: (m) => m.isNotEmpty,
-  error:
-      'Provide at least one of: title, description, status, priority, '
-      'dueDate, projectId, assigneeId',
-  name: 'notEmpty',
-);
+final updateTaskSchema =
+    object({
+      ..._taskFields,
+      'addAttachmentIds': attachmentIdsSchema,
+      'removeAttachmentIds': attachmentIdsSchema,
+    }).partial().refine(
+      onCheck: (m) => m.isNotEmpty,
+      error:
+          'Provide at least one of: title, description, status, priority, '
+          'dueDate, projectId, assigneeId, addAttachmentIds, '
+          'removeAttachmentIds',
+      name: 'notEmpty',
+    );

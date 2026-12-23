@@ -7,6 +7,7 @@ import 'package:taskflow/app/di/injection.dart';
 import 'package:taskflow/core/config/app_env.dart';
 import 'package:taskflow/core/feedback/app_toaster.dart';
 import 'package:taskflow/core/network/auth_events.dart';
+import 'package:taskflow/features/attachments/controllers/attachments_controllers.dart';
 import 'package:taskflow/features/auth/controllers/session_controller.dart';
 import 'package:taskflow/features/health/controllers/health_controller.dart';
 import 'package:taskflow/features/home/controllers/dashboard_controllers.dart';
@@ -41,6 +42,11 @@ Future<void> pumpApp(
   FakeSettingsRepository? settings,
   FakeImagePicker? picker,
   FakeDashboardRepository? dashboard,
+  FakeAttachmentsRepository? attachments,
+  FakeAttachmentPicker? files,
+  FakeVoiceRecorder? recorder,
+  FakeClipPlayer? player,
+  FakeFileSaver? saver,
   Size size = const Size(1440, 900),
 }) async {
   tester.view
@@ -77,6 +83,17 @@ Future<void> pumpApp(
           settings ?? FakeSettingsRepository(),
         ),
         imageFilePickerProvider.overrideWithValue(picker ?? FakeImagePicker()),
+        attachmentsRepositoryProvider.overrideWithValue(
+          attachments ?? FakeAttachmentsRepository(),
+        ),
+        attachmentPickerProvider.overrideWithValue(
+          files ?? FakeAttachmentPicker(),
+        ),
+        voiceRecorderProvider.overrideWithValue(
+          recorder ?? FakeVoiceRecorder(),
+        ),
+        clipPlayerProvider.overrideWithValue(player ?? FakeClipPlayer()),
+        fileSaverProvider.overrideWithValue(saver ?? FakeFileSaver()),
         dashboardRepositoryProvider.overrideWithValue(
           dashboard ?? FakeDashboardRepository(),
         ),

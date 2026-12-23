@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$CreateProjectDto {
 
- String get name; String? get description; ProjectStatus get status; ProjectPriority get priority; String? get startDate; String? get dueDate; int? get departmentId; int? get leadId;
+ String get name; String? get description; ProjectStatus get status; ProjectPriority get priority; String? get startDate; String? get dueDate; int? get departmentId; int? get leadId;/// The caller's staged uploads to attach.
+ List<int> get attachmentIds;
 /// Create a copy of CreateProjectDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +31,20 @@ $CreateProjectDtoCopyWith<CreateProjectDto> get copyWith => _$CreateProjectDtoCo
 @override
 bool operator ==(Object other) {
   final _this = this as CreateProjectDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateProjectDto&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.startDate, _this.startDate) || other.startDate == _this.startDate)&&(identical(other.dueDate, _this.dueDate) || other.dueDate == _this.dueDate)&&(identical(other.departmentId, _this.departmentId) || other.departmentId == _this.departmentId)&&(identical(other.leadId, _this.leadId) || other.leadId == _this.leadId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CreateProjectDto&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.description, _this.description) || other.description == _this.description)&&(identical(other.status, _this.status) || other.status == _this.status)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&(identical(other.startDate, _this.startDate) || other.startDate == _this.startDate)&&(identical(other.dueDate, _this.dueDate) || other.dueDate == _this.dueDate)&&(identical(other.departmentId, _this.departmentId) || other.departmentId == _this.departmentId)&&(identical(other.leadId, _this.leadId) || other.leadId == _this.leadId)&&const DeepCollectionEquality().equals(other.attachmentIds, _this.attachmentIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as CreateProjectDto;
-  return Object.hash(runtimeType,_this.name,_this.description,_this.status,_this.priority,_this.startDate,_this.dueDate,_this.departmentId,_this.leadId);
+  return Object.hash(runtimeType,_this.name,_this.description,_this.status,_this.priority,_this.startDate,_this.dueDate,_this.departmentId,_this.leadId,const DeepCollectionEquality().hash(_this.attachmentIds));
 }
 
 @override
 String toString() {
   final _this = this as CreateProjectDto;
-  return 'CreateProjectDto(name: ${_this.name}, description: ${_this.description}, status: ${_this.status}, priority: ${_this.priority}, startDate: ${_this.startDate}, dueDate: ${_this.dueDate}, departmentId: ${_this.departmentId}, leadId: ${_this.leadId})';
+  return 'CreateProjectDto(name: ${_this.name}, description: ${_this.description}, status: ${_this.status}, priority: ${_this.priority}, startDate: ${_this.startDate}, dueDate: ${_this.dueDate}, departmentId: ${_this.departmentId}, leadId: ${_this.leadId}, attachmentIds: ${_this.attachmentIds})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $CreateProjectDtoCopyWith<$Res>  {
   factory $CreateProjectDtoCopyWith(CreateProjectDto value, $Res Function(CreateProjectDto) _then) = _$CreateProjectDtoCopyWithImpl;
 @useResult
 $Res call({
- String name, String? description, ProjectStatus status, ProjectPriority priority, String? startDate, String? dueDate, int? departmentId, int? leadId
+ String name, String? description, ProjectStatus status, ProjectPriority priority, String? startDate, String? dueDate, int? departmentId, int? leadId, List<int> attachmentIds
 });
 
 
@@ -71,7 +72,7 @@ class _$CreateProjectDtoCopyWithImpl<$Res>
 
 /// Create a copy of CreateProjectDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? description = freezed,Object? status = null,Object? priority = null,Object? startDate = freezed,Object? dueDate = freezed,Object? departmentId = freezed,Object? leadId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? description = freezed,Object? status = null,Object? priority = null,Object? startDate = freezed,Object? dueDate = freezed,Object? departmentId = freezed,Object? leadId = freezed,Object? attachmentIds = null,}) {
   return _then(CreateProjectDto(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
@@ -81,7 +82,8 @@ as ProjectPriority,startDate: freezed == startDate ? _self.startDate : startDate
 as String?,dueDate: freezed == dueDate ? _self.dueDate : dueDate // ignore: cast_nullable_to_non_nullable
 as String?,departmentId: freezed == departmentId ? _self.departmentId : departmentId // ignore: cast_nullable_to_non_nullable
 as int?,leadId: freezed == leadId ? _self.leadId : leadId // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,attachmentIds: null == attachmentIds ? _self.attachmentIds : attachmentIds // ignore: cast_nullable_to_non_nullable
+as List<int>,
   ));
 }
 
@@ -166,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String? description,  ProjectStatus status,  ProjectPriority priority,  String? startDate,  String? dueDate,  int? departmentId,  int? leadId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String name,  String? description,  ProjectStatus status,  ProjectPriority priority,  String? startDate,  String? dueDate,  int? departmentId,  int? leadId,  List<int> attachmentIds)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _CreateProjectDto() when $default != null:
-return $default(_that.name,_that.description,_that.status,_that.priority,_that.startDate,_that.dueDate,_that.departmentId,_that.leadId);case _:
+return $default(_that.name,_that.description,_that.status,_that.priority,_that.startDate,_that.dueDate,_that.departmentId,_that.leadId,_that.attachmentIds);case _:
   return orElse();
 
 }
@@ -187,10 +189,10 @@ return $default(_that.name,_that.description,_that.status,_that.priority,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String? description,  ProjectStatus status,  ProjectPriority priority,  String? startDate,  String? dueDate,  int? departmentId,  int? leadId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String name,  String? description,  ProjectStatus status,  ProjectPriority priority,  String? startDate,  String? dueDate,  int? departmentId,  int? leadId,  List<int> attachmentIds)  $default,) {final _that = this;
 switch (_that) {
 case _CreateProjectDto():
-return $default(_that.name,_that.description,_that.status,_that.priority,_that.startDate,_that.dueDate,_that.departmentId,_that.leadId);case _:
+return $default(_that.name,_that.description,_that.status,_that.priority,_that.startDate,_that.dueDate,_that.departmentId,_that.leadId,_that.attachmentIds);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -207,10 +209,10 @@ return $default(_that.name,_that.description,_that.status,_that.priority,_that.s
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String? description,  ProjectStatus status,  ProjectPriority priority,  String? startDate,  String? dueDate,  int? departmentId,  int? leadId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String name,  String? description,  ProjectStatus status,  ProjectPriority priority,  String? startDate,  String? dueDate,  int? departmentId,  int? leadId,  List<int> attachmentIds)?  $default,) {final _that = this;
 switch (_that) {
 case _CreateProjectDto() when $default != null:
-return $default(_that.name,_that.description,_that.status,_that.priority,_that.startDate,_that.dueDate,_that.departmentId,_that.leadId);case _:
+return $default(_that.name,_that.description,_that.status,_that.priority,_that.startDate,_that.dueDate,_that.departmentId,_that.leadId,_that.attachmentIds);case _:
   return null;
 
 }
@@ -222,7 +224,7 @@ return $default(_that.name,_that.description,_that.status,_that.priority,_that.s
 @JsonSerializable()
 
 class _CreateProjectDto implements CreateProjectDto {
-  const _CreateProjectDto({required this.name, this.description, this.status = ProjectStatus.planning, this.priority = ProjectPriority.medium, this.startDate, this.dueDate, this.departmentId, this.leadId});
+  const _CreateProjectDto({required this.name, this.description, this.status = ProjectStatus.planning, this.priority = ProjectPriority.medium, this.startDate, this.dueDate, this.departmentId, this.leadId,  List<int> attachmentIds = const <int>[]}): _attachmentIds = attachmentIds;
   factory _CreateProjectDto.fromJson(Map<String, dynamic> json) => _$CreateProjectDtoFromJson(json);
 
 @override final  String name;
@@ -233,6 +235,15 @@ class _CreateProjectDto implements CreateProjectDto {
 @override final  String? dueDate;
 @override final  int? departmentId;
 @override final  int? leadId;
+/// The caller's staged uploads to attach.
+ final  List<int> _attachmentIds;
+/// The caller's staged uploads to attach.
+@override@JsonKey() List<int> get attachmentIds {
+  if (_attachmentIds is EqualUnmodifiableListView) return _attachmentIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_attachmentIds);
+}
+
 
 /// Create a copy of CreateProjectDto
 /// with the given fields replaced by the non-null parameter values.
@@ -247,18 +258,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateProjectDto&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.status, status) || other.status == status)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate)&&(identical(other.departmentId, departmentId) || other.departmentId == departmentId)&&(identical(other.leadId, leadId) || other.leadId == leadId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _CreateProjectDto&&(identical(other.name, name) || other.name == name)&&(identical(other.description, description) || other.description == description)&&(identical(other.status, status) || other.status == status)&&(identical(other.priority, priority) || other.priority == priority)&&(identical(other.startDate, startDate) || other.startDate == startDate)&&(identical(other.dueDate, dueDate) || other.dueDate == dueDate)&&(identical(other.departmentId, departmentId) || other.departmentId == departmentId)&&(identical(other.leadId, leadId) || other.leadId == leadId)&&const DeepCollectionEquality().equals(other.attachmentIds, _attachmentIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,name,description,status,priority,startDate,dueDate,departmentId,leadId);
+    return Object.hash(runtimeType,name,description,status,priority,startDate,dueDate,departmentId,leadId,const DeepCollectionEquality().hash(_attachmentIds));
 }
 
 @override
 String toString() {
-    return 'CreateProjectDto(name: $name, description: $description, status: $status, priority: $priority, startDate: $startDate, dueDate: $dueDate, departmentId: $departmentId, leadId: $leadId)';
+    return 'CreateProjectDto(name: $name, description: $description, status: $status, priority: $priority, startDate: $startDate, dueDate: $dueDate, departmentId: $departmentId, leadId: $leadId, attachmentIds: $attachmentIds)';
 }
 
 
@@ -269,7 +280,7 @@ abstract mixin class _$CreateProjectDtoCopyWith<$Res> implements $CreateProjectD
   factory _$CreateProjectDtoCopyWith(_CreateProjectDto value, $Res Function(_CreateProjectDto) _then) = __$CreateProjectDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String? description, ProjectStatus status, ProjectPriority priority, String? startDate, String? dueDate, int? departmentId, int? leadId
+ String name, String? description, ProjectStatus status, ProjectPriority priority, String? startDate, String? dueDate, int? departmentId, int? leadId, List<int> attachmentIds
 });
 
 
@@ -286,7 +297,7 @@ class __$CreateProjectDtoCopyWithImpl<$Res>
 
 /// Create a copy of CreateProjectDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? description = freezed,Object? status = null,Object? priority = null,Object? startDate = freezed,Object? dueDate = freezed,Object? departmentId = freezed,Object? leadId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? description = freezed,Object? status = null,Object? priority = null,Object? startDate = freezed,Object? dueDate = freezed,Object? departmentId = freezed,Object? leadId = freezed,Object? attachmentIds = null,}) {
   return _then(_CreateProjectDto(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
@@ -296,7 +307,8 @@ as ProjectPriority,startDate: freezed == startDate ? _self.startDate : startDate
 as String?,dueDate: freezed == dueDate ? _self.dueDate : dueDate // ignore: cast_nullable_to_non_nullable
 as String?,departmentId: freezed == departmentId ? _self.departmentId : departmentId // ignore: cast_nullable_to_non_nullable
 as int?,leadId: freezed == leadId ? _self.leadId : leadId // ignore: cast_nullable_to_non_nullable
-as int?,
+as int?,attachmentIds: null == attachmentIds ? _self._attachmentIds : attachmentIds // ignore: cast_nullable_to_non_nullable
+as List<int>,
   ));
 }
 

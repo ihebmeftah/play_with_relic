@@ -1,10 +1,13 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../entities/attachment.dart';
 import '../../entities/department.dart';
 import '../../entities/project.dart';
 import '../../entities/project_enums.dart';
 import '../../entities/user.dart';
 import 'project_schemas.dart';
+
+import '../attachment/attachment_response_dto.dart';
 
 part 'project_response_dto.freezed.dart';
 part 'project_response_dto.g.dart';
@@ -50,6 +53,7 @@ abstract class ProjectResponseDto with _$ProjectResponseDto {
     ProjectLeadDto? lead,
     required DateTime createdAt,
     DateTime? updatedAt,
+    @Default(<AttachmentResponseDto>[]) List<AttachmentResponseDto> attachments,
   }) = _ProjectResponseDto;
 
   factory ProjectResponseDto.fromJson(Map<String, dynamic> json) =>
@@ -59,6 +63,7 @@ abstract class ProjectResponseDto with _$ProjectResponseDto {
     Project p, {
     Department? department,
     User? lead,
+    List<Attachment> attachments = const [],
   }) => ProjectResponseDto(
     id: p.id,
     name: p.name,
@@ -75,5 +80,8 @@ abstract class ProjectResponseDto with _$ProjectResponseDto {
         : ProjectLeadDto(id: lead.id, name: lead.name, email: lead.email),
     createdAt: p.createdAt.toUtc(),
     updatedAt: p.updatedAt?.toUtc(),
+    attachments: [
+      for (final a in attachments) AttachmentResponseDto.fromEntity(a),
+    ],
   );
 }

@@ -88,7 +88,7 @@ class FocusCard extends ConsumerWidget {
                       const ShadSeparator.horizontal(margin: EdgeInsets.zero),
                     _FocusRow(
                       task: focus[i],
-                      onTap: canOpen
+                      onTap: canOpen || focus[i].attachments.isNotEmpty
                           ? () => openTaskFromDashboard(
                               context,
                               ref,

@@ -43,6 +43,9 @@ class ProjectRequest {
     this.dueDate,
     this.departmentId,
     this.leadId,
+    this.attachmentIds = const [],
+    this.addAttachmentIds = const [],
+    this.removeAttachmentIds = const [],
   });
 
   /// From `ShadFormState.value` (ids = API keys; dates are `DateTime?`,
@@ -71,6 +74,33 @@ class ProjectRequest {
   final int? departmentId;
   final int? leadId;
 
+  /// Create only: uploaded files to attach.
+  final List<int> attachmentIds;
+
+  /// Edit only: uploaded files to attach, and attachments to delete.
+  final List<int> addAttachmentIds;
+  final List<int> removeAttachmentIds;
+
+  /// The same request with files: [create] for a new project, [add] / [remove]
+  /// for an edit.
+  ProjectRequest withFiles({
+    List<int> create = const [],
+    List<int> add = const [],
+    List<int> remove = const [],
+  }) => ProjectRequest(
+    name: name,
+    description: description,
+    status: status,
+    priority: priority,
+    startDate: startDate,
+    dueDate: dueDate,
+    departmentId: departmentId,
+    leadId: leadId,
+    attachmentIds: create,
+    addAttachmentIds: add,
+    removeAttachmentIds: remove,
+  );
+
   Map<String, dynamic> toJson() => {
     'name': name,
     'description': description,
@@ -80,5 +110,9 @@ class ProjectRequest {
     'dueDate': dueDate == null ? null : formatApiDate(dueDate!),
     'departmentId': departmentId,
     'leadId': leadId,
+    if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
+    if (addAttachmentIds.isNotEmpty) 'addAttachmentIds': addAttachmentIds,
+    if (removeAttachmentIds.isNotEmpty)
+      'removeAttachmentIds': removeAttachmentIds,
   };
 }

@@ -112,6 +112,7 @@ abstract class DashboardResponseDto with _$DashboardResponseDto {
               f.task,
               project: f.project,
               assignee: f.assignee,
+              attachments: f.attachments,
             ),
         ],
         activeProjects: [

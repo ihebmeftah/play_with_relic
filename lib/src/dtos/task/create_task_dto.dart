@@ -19,6 +19,9 @@ abstract class CreateTaskDto with _$CreateTaskDto {
     String? dueDate,
     int? projectId,
     int? assigneeId,
+
+    /// The caller's staged uploads to attach.
+    @Default(<int>[]) List<int> attachmentIds,
   }) = _CreateTaskDto;
 
   /// Raw mapping only — no validation. Use [CreateTaskDto.validated].

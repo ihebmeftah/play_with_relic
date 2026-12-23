@@ -1,5 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import '../../attachments/models/attachment.dart';
+
 part 'project.g.dart';
 
 /// Lifecycle of a project (API `status`). [unknown] = a value this client
@@ -80,6 +82,7 @@ class Project {
     this.lead,
     required this.createdAt,
     this.updatedAt,
+    this.attachments = const [],
   });
 
   factory Project.fromJson(Map<String, dynamic> json) =>
@@ -98,6 +101,10 @@ class Project {
   final ProjectLead? lead;
   final DateTime createdAt;
   final DateTime? updatedAt;
+
+  /// Its files, in the order they were added.
+  @JsonKey(defaultValue: <Attachment>[])
+  final List<Attachment> attachments;
 
   bool get isClosed =>
       status == ProjectStatus.completed || status == ProjectStatus.cancelled;

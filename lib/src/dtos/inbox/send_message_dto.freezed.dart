@@ -16,7 +16,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SendMessageDto {
 
- String get body;
+ String get body;/// The sender's staged uploads.
+ List<int> get attachmentIds;
 /// Create a copy of SendMessageDto
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -30,20 +31,20 @@ $SendMessageDtoCopyWith<SendMessageDto> get copyWith => _$SendMessageDtoCopyWith
 @override
 bool operator ==(Object other) {
   final _this = this as SendMessageDto;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SendMessageDto&&(identical(other.body, _this.body) || other.body == _this.body));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SendMessageDto&&(identical(other.body, _this.body) || other.body == _this.body)&&const DeepCollectionEquality().equals(other.attachmentIds, _this.attachmentIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as SendMessageDto;
-  return Object.hash(runtimeType,_this.body);
+  return Object.hash(runtimeType,_this.body,const DeepCollectionEquality().hash(_this.attachmentIds));
 }
 
 @override
 String toString() {
   final _this = this as SendMessageDto;
-  return 'SendMessageDto(body: ${_this.body})';
+  return 'SendMessageDto(body: ${_this.body}, attachmentIds: ${_this.attachmentIds})';
 }
 
 
@@ -54,7 +55,7 @@ abstract mixin class $SendMessageDtoCopyWith<$Res>  {
   factory $SendMessageDtoCopyWith(SendMessageDto value, $Res Function(SendMessageDto) _then) = _$SendMessageDtoCopyWithImpl;
 @useResult
 $Res call({
- String body
+ String body, List<int> attachmentIds
 });
 
 
@@ -71,10 +72,11 @@ class _$SendMessageDtoCopyWithImpl<$Res>
 
 /// Create a copy of SendMessageDto
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? body = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? body = null,Object? attachmentIds = null,}) {
   return _then(SendMessageDto(
 body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
-as String,
+as String,attachmentIds: null == attachmentIds ? _self.attachmentIds : attachmentIds // ignore: cast_nullable_to_non_nullable
+as List<int>,
   ));
 }
 
@@ -159,10 +161,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String body)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String body,  List<int> attachmentIds)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SendMessageDto() when $default != null:
-return $default(_that.body);case _:
+return $default(_that.body,_that.attachmentIds);case _:
   return orElse();
 
 }
@@ -180,10 +182,10 @@ return $default(_that.body);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String body)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String body,  List<int> attachmentIds)  $default,) {final _that = this;
 switch (_that) {
 case _SendMessageDto():
-return $default(_that.body);case _:
+return $default(_that.body,_that.attachmentIds);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -200,10 +202,10 @@ return $default(_that.body);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String body)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String body,  List<int> attachmentIds)?  $default,) {final _that = this;
 switch (_that) {
 case _SendMessageDto() when $default != null:
-return $default(_that.body);case _:
+return $default(_that.body,_that.attachmentIds);case _:
   return null;
 
 }
@@ -215,10 +217,19 @@ return $default(_that.body);case _:
 @JsonSerializable()
 
 class _SendMessageDto implements SendMessageDto {
-  const _SendMessageDto({required this.body});
+  const _SendMessageDto({this.body = '',  List<int> attachmentIds = const <int>[]}): _attachmentIds = attachmentIds;
   factory _SendMessageDto.fromJson(Map<String, dynamic> json) => _$SendMessageDtoFromJson(json);
 
-@override final  String body;
+@override@JsonKey() final  String body;
+/// The sender's staged uploads.
+ final  List<int> _attachmentIds;
+/// The sender's staged uploads.
+@override@JsonKey() List<int> get attachmentIds {
+  if (_attachmentIds is EqualUnmodifiableListView) return _attachmentIds;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_attachmentIds);
+}
+
 
 /// Create a copy of SendMessageDto
 /// with the given fields replaced by the non-null parameter values.
@@ -233,18 +244,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SendMessageDto&&(identical(other.body, body) || other.body == body));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SendMessageDto&&(identical(other.body, body) || other.body == body)&&const DeepCollectionEquality().equals(other.attachmentIds, _attachmentIds));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,body);
+    return Object.hash(runtimeType,body,const DeepCollectionEquality().hash(_attachmentIds));
 }
 
 @override
 String toString() {
-    return 'SendMessageDto(body: $body)';
+    return 'SendMessageDto(body: $body, attachmentIds: $attachmentIds)';
 }
 
 
@@ -255,7 +266,7 @@ abstract mixin class _$SendMessageDtoCopyWith<$Res> implements $SendMessageDtoCo
   factory _$SendMessageDtoCopyWith(_SendMessageDto value, $Res Function(_SendMessageDto) _then) = __$SendMessageDtoCopyWithImpl;
 @override @useResult
 $Res call({
- String body
+ String body, List<int> attachmentIds
 });
 
 
@@ -272,10 +283,11 @@ class __$SendMessageDtoCopyWithImpl<$Res>
 
 /// Create a copy of SendMessageDto
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? body = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? body = null,Object? attachmentIds = null,}) {
   return _then(_SendMessageDto(
 body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
-as String,
+as String,attachmentIds: null == attachmentIds ? _self._attachmentIds : attachmentIds // ignore: cast_nullable_to_non_nullable
+as List<int>,
   ));
 }
 

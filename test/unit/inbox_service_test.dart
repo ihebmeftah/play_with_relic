@@ -2,10 +2,13 @@ import 'package:play_with_relic/src/core/exceptions/app_exception.dart';
 import 'package:play_with_relic/src/entities/account_ref.dart';
 import 'package:play_with_relic/src/entities/realtime_event.dart';
 import 'package:play_with_relic/src/entities/role.dart';
+import 'package:play_with_relic/src/entities/attachment.dart';
+import 'package:play_with_relic/src/services/attachment_service.dart';
 import 'package:play_with_relic/src/services/realtime.dart';
 import 'package:play_with_relic/src/services/inbox_service.dart';
 import 'package:test/test.dart';
 
+import '../support/fake_attachments.dart';
 import '../support/fake_admin_repository.dart';
 import '../support/fake_message_repository.dart';
 import '../support/fake_user_repository.dart';
@@ -21,6 +24,7 @@ void main() {
   late FakeAdminRepository admins;
   late FakeUserRepository users;
   late RecordingPublisher published;
+  late AttachmentService attachments;
   late InboxService service;
   late AccountRef boss; // admin 1
   late AccountRef ada; // user of admin 1
@@ -34,10 +38,12 @@ void main() {
     admins = FakeAdminRepository();
     users = FakeUserRepository();
     published = RecordingPublisher();
+    attachments = fakeAttachments();
     service = InboxService(
       FakeMessageRepository(),
       admins,
       users,
+      attachments,
       publisher: published,
     );
     final a1 = await admins.create(
@@ -144,6 +150,43 @@ void main() {
       () => service.messages(stranger, boss),
       throwsA(isA<NotFoundException>()),
     );
+  });
+
+  test('delete: a marker for both sides, unread drops, sender only', () async {
+    final file = await attachments.upload(
+      ada,
+      1,
+      bytes: [1, 2],
+      kind: AttachmentKind.file,
+      fileName: 'a.txt',
+    );
+    final m = await service.send(ada, bob, '', attachmentIds: [file.id]);
+    expect(m.attachments.single.fileName, 'a.txt');
+    expect((await service.attachment(bob, m.id, file.id)).bytes, [1, 2]);
+    expect(
+      () => service.attachment(boss, m.id, file.id),
+      throwsA(isA<NotFoundException>()),
+    );
+    expect(() => service.delete(bob, m.id), throwsA(isA<ForbiddenException>()));
+    expect(() => service.delete(boss, m.id), throwsA(isA<NotFoundException>()));
+    expect(await service.unreadCount(bob), 1);
+    published.events.clear();
+
+    expect((await service.delete(ada, m.id)).isDeleted, isTrue);
+    expect(published.events.single, isA<MessageDeleted>());
+    expect(published.events.single.audience, {ada, bob});
+    expect(await service.unreadCount(bob), 0);
+    expect((await service.markRead(bob, ada)).messageIds, isEmpty);
+    final page = await service.messages(bob, ada);
+    expect(page.messages.single.isDeleted, isTrue);
+    expect(page.messages.single.attachments, isEmpty);
+    expect(
+      () => service.attachment(ada, m.id, file.id),
+      throwsA(isA<NotFoundException>()),
+    );
+
+    await service.delete(ada, m.id); // again: no second event
+    expect(published.events, hasLength(1));
   });
 
   test('a deleted account is 401', () async {

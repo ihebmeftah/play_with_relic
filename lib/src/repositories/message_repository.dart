@@ -1,5 +1,6 @@
 import 'package:orm/query.dart';
 
+import '../core/exceptions/app_exception.dart';
 import '../database/connection.dart';
 import '../entities/account_ref.dart';
 import '../entities/message.dart';
@@ -10,6 +11,11 @@ import '../models/models.dart';
 abstract interface class MessageRepository {
   /// Inserts [message] (its `id` is ignored).
   Future<Message> create(Message message);
+
+  Future<Message?> findById(int id);
+
+  /// Marks message [id] as deleted at [at] (the row and its content stay).
+  Future<Message> markDeleted(int id, DateTime at);
 
   /// Up to [limit] messages of conversation [conversationKey], newest
   /// first, older than [beforeId] when given.
@@ -22,7 +28,8 @@ abstract interface class MessageRepository {
   /// The newest message of every conversation [account] takes part in.
   Future<List<Message>> lastOfEachConversation(AccountRef account);
 
-  /// Every message sent to [account] that it hasn't seen.
+  /// Every message sent to [account] that it hasn't seen (deleted ones
+  /// don't count).
   Future<List<Message>> findUnreadFor(AccountRef account);
 
   /// Marks the unseen messages of [conversationKey] sent to [recipient] as
@@ -53,6 +60,17 @@ class OrmMessageRepository implements MessageRepository {
       body: m.body,
       createdAt: DateTime.now(),
     );
+    return row.toEntity();
+  }
+
+  @override
+  Future<Message?> findById(int id) async =>
+      (await _db.messages.get(id))?.toEntity();
+
+  @override
+  Future<Message> markDeleted(int id, DateTime at) async {
+    final row = await _db.messages.update(id, deletedAt: at);
+    if (row == null) throw NotFoundException('Message $id not found');
     return row.toEntity();
   }
 
@@ -95,10 +113,12 @@ class OrmMessageRepository implements MessageRepository {
                 ? _db.messages.where(
                     recipientAdminId: eq<int?>(account.id),
                     readAt: eq<DateTime?>(null),
+                    deletedAt: eq<DateTime?>(null),
                   )
                 : _db.messages.where(
                     recipientUserId: eq<int?>(account.id),
                     readAt: eq<DateTime?>(null),
+                    deletedAt: eq<DateTime?>(null),
                   ))
             .all();
     return rows.map((r) => r.toEntity()).toList();
@@ -114,7 +134,7 @@ class OrmMessageRepository implements MessageRepository {
     final result = await _db.session.run(
       'UPDATE "messages" SET "read_at" = \$1 '
       'WHERE "conversation_key" = \$2 AND "$column" = \$3 '
-      'AND "read_at" IS NULL RETURNING "id"',
+      'AND "read_at" IS NULL AND "deleted_at" IS NULL RETURNING "id"',
       parameters: [readAt, conversationKey, recipient.id],
     );
     return [for (final row in result.rows) (row[0] as num).toInt()]..sort();
@@ -139,5 +159,6 @@ extension on MessageRow {
     body: body,
     createdAt: createdAt,
     readAt: readAt,
+    deletedAt: deletedAt,
   );
 }

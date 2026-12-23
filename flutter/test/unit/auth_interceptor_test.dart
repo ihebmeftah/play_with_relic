@@ -107,6 +107,24 @@ void main() {
     expect(emitted, isEmpty);
   });
 
+  test('an upload is sent again after a refresh', () async {
+    build(
+      api: (b) => b == 'Bearer new-access' ? ok('saved') : expired,
+      refresh: refreshed,
+    );
+
+    final res = await dio.post<Map<String, dynamic>>(
+      '/items',
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes([1, 2], filename: 'a.pdf'),
+      }),
+    );
+
+    expect(res.data!['data'], 'saved');
+    final retried = adapter.sent.last.data as FormData;
+    expect(retried.files.single.value.filename, 'a.pdf');
+  });
+
   test('refresh rejected → session expired, original error', () async {
     build(
       api: (_) => expired,

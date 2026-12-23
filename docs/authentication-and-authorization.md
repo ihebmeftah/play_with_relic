@@ -201,7 +201,8 @@ The current map:
 | `/api/v1/users` | `authenticated` + `requirePermissions` (`users.view/create/update/delete`; reads also for project/task editors), scoped to the workspace in `UserService` |
 | `/api/v1/departments` | writes `adminOnly`; reads like `/users` |
 | `/api/v1/projects`, `/api/v1/tasks` | reads: any account (restricted users see only their own unless `*.viewAll`); writes: `projects.*` / `tasks.*` |
-| `/api/v1/inbox/*` | `authenticated` + `requirePermission(Permission.inbox)` |
+| `/api/v1/inbox/*` | `authenticated` + `requirePermission(Permission.inbox)`; the socket `/inbox/ws` is open to every signed-in account (presence) |
+| `/api/v1/attachments` | `authenticated` (an upload is usable only by its uploader until attached) |
 
 ### Permissions
 

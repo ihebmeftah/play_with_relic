@@ -1,12 +1,18 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:taskflow/core/media/media.dart';
 import 'package:taskflow/core/network/api_exception.dart';
 import 'package:taskflow/core/network/api_response.dart';
 import 'package:taskflow/core/network/paged_response.dart';
 import 'package:taskflow/core/network/token_refresher.dart';
 import 'package:taskflow/core/storage/token_storage.dart';
+import 'package:taskflow/features/attachments/data/attachment_picker.dart';
+import 'package:taskflow/features/attachments/data/attachments_api.dart';
+import 'package:taskflow/features/attachments/data/attachments_repository.dart';
+import 'package:taskflow/features/attachments/models/attachment.dart';
 import 'package:taskflow/features/auth/data/auth_api.dart';
 import 'package:taskflow/features/auth/data/auth_repository.dart';
 import 'package:taskflow/features/auth/models/auth_requests.dart';
@@ -396,6 +402,7 @@ Project project(
   DateTime? dueDate,
   ProjectDepartment? department,
   ProjectLead? lead,
+  List<Attachment> attachments = const [],
 }) => Project(
   id: id,
   name: name ?? 'Project $id',
@@ -405,6 +412,7 @@ Project project(
   dueDate: dueDate,
   department: department,
   lead: lead,
+  attachments: attachments,
   createdAt: DateTime.utc(2026, 1, 15),
 );
 
@@ -564,6 +572,7 @@ Task task(
   DateTime? dueDate,
   TaskProject? project,
   TaskAssignee? assignee,
+  List<Attachment> attachments = const [],
 }) => Task(
   id: id,
   title: title ?? 'Task $id',
@@ -572,6 +581,7 @@ Task task(
   dueDate: dueDate,
   project: project,
   assignee: assignee,
+  attachments: attachments,
   createdAt: DateTime.utc(2026, 1, 15),
 );
 
@@ -716,6 +726,7 @@ Contact contact(
   bool online = false,
   DateTime? lastSeenAt,
   bool isActive = true,
+  bool canMessage = true,
   String? avatarUrl,
 }) => Contact(
   role: role,
@@ -725,6 +736,7 @@ Contact contact(
   online: online,
   lastSeenAt: lastSeenAt,
   isActive: isActive,
+  canMessage: canMessage,
   avatarUrl: avatarUrl,
 );
 
@@ -745,6 +757,8 @@ class FakeInboxRepository extends InboxRepository {
   /// Thrown by the next call (then cleared).
   Object? failNext;
   final sent = <(AccountRef, String)>[];
+  final sentFiles = <List<int>>[];
+  final deleted = <int>[];
   final marked = <AccountRef>[];
 
   T _check<T>(T Function() body) {
@@ -816,9 +830,42 @@ class FakeInboxRepository extends InboxRepository {
       });
 
   @override
-  Future<Message> send(AccountRef contact, String body) async => _check(() {
+  Future<Message> deleteMessage(int id) async => _check(() {
+    deleted.add(id);
+    for (final list in threads.values) {
+      final i = list.indexWhere((m) => m.id == id);
+      if (i >= 0) return list[i] = deletedMarker(list[i]);
+    }
+    throw StateError('no message $id');
+  });
+
+  /// What the API returns once [m] is deleted.
+  static Message deletedMarker(Message m) => Message(
+    id: m.id,
+    sender: m.sender,
+    recipient: m.recipient,
+    body: '',
+    createdAt: m.createdAt,
+    readAt: m.readAt,
+    deletedAt: DateTime.now(),
+  );
+
+  @override
+  Future<Message> send(
+    AccountRef contact,
+    String body, {
+    List<int> attachmentIds = const [],
+  }) async => _check(() {
     sent.add((contact, body));
-    final m = message(_nextId++, testMe, contact, body.trim());
+    sentFiles.add(attachmentIds);
+    final m = Message(
+      id: _nextId++,
+      sender: testMe,
+      recipient: contact,
+      body: body.trim(),
+      createdAt: DateTime.now(),
+      attachments: [for (final id in attachmentIds) attachment(id)],
+    );
     (threads[contact] ??= []).add(m);
     return m;
   });
@@ -923,6 +970,10 @@ class FakeInboxApi implements InboxApi {
   @override
   Future<void> markRead(String role, int id) async =>
       calls.add('read $role:$id');
+
+  @override
+  Future<ApiResponse<Message>> deleteMessage(int id) =>
+      throw UnimplementedError();
 }
 
 // ------------------------------------------------------------- settings
@@ -1154,4 +1205,135 @@ class FakeDashboardApi implements DashboardApi {
 
   @override
   Future<ApiResponse<Dashboard>> get({String? today}) => onGet!(today);
+}
+
+// ----------------------------------------------------------- attachments
+
+Attachment attachment(
+  int id, {
+  AttachmentKind kind = AttachmentKind.file,
+  String? fileName,
+  int? durationMs,
+}) => Attachment(
+  id: id,
+  kind: kind,
+  fileName: fileName ?? 'file$id.pdf',
+  contentType: kind == AttachmentKind.voice ? 'audio/webm' : 'application/pdf',
+  size: 2048,
+  durationMs: durationMs,
+  url: '/api/v1/files/$id',
+);
+
+DraftFile draftFile(String name, {int? size}) => DraftFile(
+  name: name,
+  bytes: Uint8List.fromList([1, 2, 3]),
+  contentType: DraftFile.typeOf(name),
+  size: size,
+);
+
+/// Records uploads (ids 501, 502, ...) and serves fixed bytes.
+class FakeAttachmentsRepository extends AttachmentsRepository {
+  FakeAttachmentsRepository() : super(_UnusedAttachmentsApi());
+
+  final uploaded = <DraftFile>[];
+  final downloaded = <int>[];
+
+  /// Thrown by the next upload (then cleared).
+  Object? failNext;
+
+  @override
+  Future<List<int>> uploadAll(List<DraftFile> files) async {
+    if (failNext case final error? when files.isNotEmpty) {
+      failNext = null;
+      throw error;
+    }
+    for (final f in files) {
+      if (f.uploadedId != null) continue;
+      uploaded.add(f);
+      f.uploadedId = 500 + uploaded.length;
+    }
+    return [for (final f in files) f.uploadedId!];
+  }
+
+  @override
+  Future<Uint8List> download(Attachment attachment) async {
+    downloaded.add(attachment.id);
+    return Uint8List.fromList([9]);
+  }
+}
+
+class _UnusedAttachmentsApi implements AttachmentsApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class FakeAttachmentPicker implements AttachmentPicker {
+  FakeAttachmentPicker([this.next = const []]);
+
+  List<DraftFile> next;
+
+  @override
+  Future<List<DraftFile>> pick() async => next;
+}
+
+/// Always records the same 3 s clip, unless [error] is set.
+class FakeVoiceRecorder implements VoiceRecorder {
+  VoiceRecorderException? error;
+  var recording = false;
+
+  @override
+  Future<void> start() async {
+    if (error case final e?) throw e;
+    recording = true;
+  }
+
+  @override
+  Future<VoiceRecording?> stop() async {
+    recording = false;
+    return VoiceRecording(
+      bytes: Uint8List.fromList([7]),
+      mimeType: 'audio/webm',
+      duration: const Duration(seconds: 3),
+    );
+  }
+
+  @override
+  void cancel() => recording = false;
+}
+
+/// Records what it plays; [end] finishes the clip.
+class FakeClipPlayer implements ClipPlayer {
+  final played = <Uint8List>[];
+  var paused = false;
+  void Function()? _onEnded;
+
+  void end() => _onEnded?.call();
+
+  @override
+  Future<void> play(
+    Uint8List bytes,
+    String mimeType, {
+    required void Function(Duration position) onPosition,
+    required void Function() onEnded,
+  }) async {
+    played.add(bytes);
+    paused = false;
+    _onEnded = onEnded;
+  }
+
+  @override
+  void pause() => paused = true;
+
+  @override
+  Future<void> resume() async => paused = false;
+
+  @override
+  void stop() => _onEnded = null;
+}
+
+class FakeFileSaver implements FileSaver {
+  final saved = <String>[];
+
+  @override
+  void save(Uint8List bytes, String fileName) => saved.add(fileName);
 }

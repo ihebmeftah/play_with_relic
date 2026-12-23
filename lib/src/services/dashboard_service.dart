@@ -1,4 +1,5 @@
 import '../entities/account_ref.dart';
+import '../entities/attachment.dart';
 import '../entities/project.dart';
 import '../entities/project_enums.dart';
 import '../entities/role.dart';
@@ -8,6 +9,7 @@ import '../entities/user.dart';
 import '../repositories/project_repository.dart';
 import '../repositories/task_repository.dart';
 import '../repositories/user_repository.dart';
+import 'attachment_service.dart';
 import 'realtime.dart';
 import 'task_service.dart';
 
@@ -44,12 +46,19 @@ typedef DashboardView = ({
 /// `projectScope` are the user id of a caller without `tasks.viewAll` /
 /// `projects.viewAll` (only their tasks / projects), `null` for all.
 class DashboardService {
-  DashboardService(this._tasks, this._projects, this._users, this._presence);
+  DashboardService(
+    this._tasks,
+    this._projects,
+    this._users,
+    this._presence,
+    this._attachments,
+  );
 
   final TaskRepository _tasks;
   final ProjectRepository _projects;
   final UserRepository _users;
   final PresenceRegistry _presence;
+  final AttachmentService _attachments;
 
   /// At most this many tasks in [DashboardView.focus].
   static const focusLimit = 8;
@@ -94,6 +103,10 @@ class DashboardService {
             )
             .toList()
           ..sort(_focusOrder);
+    final shown = focus.take(focusLimit).toList();
+    final attachments = await _attachments.of(AttachmentTarget.task, [
+      for (final t in shown) t.id,
+    ]);
 
     final active =
         projects
@@ -140,11 +153,12 @@ class DashboardService {
           s: projects.where((p) => p.status == s).length,
       },
       focus: [
-        for (final t in focus.take(focusLimit))
+        for (final t in shown)
           (
             task: t,
             project: projectsById[t.projectId],
             assignee: usersById[t.assigneeId],
+            attachments: attachments[t.id] ?? const [],
           ),
       ],
       activeProjects: [

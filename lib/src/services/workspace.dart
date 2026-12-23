@@ -53,10 +53,3 @@ class Workspace {
 /// The [AccountRef] of [account].
 AccountRef refOf(Account account) =>
     AccountRef(role: account.role, id: account.id);
-
-/// Whether [account] may use the app (admins always; users unless
-/// deactivated).
-bool isActiveAccount(Account account) => switch (account) {
-  AdminAccount() => true,
-  UserAccount(:final user) => user.isActive,
-};

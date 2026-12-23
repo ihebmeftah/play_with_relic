@@ -35,6 +35,7 @@ Contact _$ContactFromJson(Map<String, dynamic> json) => Contact(
       ? null
       : DateTime.parse(json['lastSeenAt'] as String),
   isActive: json['isActive'] as bool? ?? true,
+  canMessage: json['canMessage'] as bool? ?? true,
   avatarUrl: json['avatarUrl'] as String?,
 );
 
@@ -47,6 +48,14 @@ Message _$MessageFromJson(Map<String, dynamic> json) => Message(
   readAt: json['readAt'] == null
       ? null
       : DateTime.parse(json['readAt'] as String),
+  deletedAt: json['deletedAt'] == null
+      ? null
+      : DateTime.parse(json['deletedAt'] as String),
+  attachments:
+      (json['attachments'] as List<dynamic>?)
+          ?.map((e) => Attachment.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      [],
 );
 
 Conversation _$ConversationFromJson(Map<String, dynamic> json) => Conversation(

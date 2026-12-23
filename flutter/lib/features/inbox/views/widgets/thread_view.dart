@@ -10,7 +10,12 @@ import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/presence.dart';
 import '../../../../core/widgets/state_views.dart';
+import '../../../attachments/controllers/attachments_controllers.dart';
+import '../../../attachments/views/widgets/attachment_tile.dart';
+import '../../../attachments/views/widgets/attachments_field.dart';
+import '../../../attachments/views/widgets/voice_recorder_bar.dart';
 import '../../../auth/models/user.dart';
+import '../../../team/views/widgets/confirm_delete.dart';
 import '../../controllers/inbox_controllers.dart';
 import '../../models/inbox.dart';
 import 'contact_avatar.dart';
@@ -29,6 +34,22 @@ class ThreadView extends ConsumerWidget {
   /// Compact layout: a back button to the list.
   final bool showBack;
 
+  Future<void> _delete(BuildContext context, WidgetRef ref, Message m) async {
+    // Read before the dialog: the notifier lives while the thread is open.
+    final toaster = ref.read(toasterProvider);
+    final thread = ref.read(inboxThreadProvider(contact).notifier);
+    final ok = await confirmDelete(
+      context,
+      title: 'Delete this message?',
+      message:
+          'It is removed for both of you. A "deleted" note stays in the '
+          'conversation.',
+    );
+    if (!ok || !context.mounted) return;
+    final error = await thread.deleteMessage(m.id);
+    if (error != null) toaster.apiError(error, title: 'Message not deleted');
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final provider = inboxThreadProvider(contact);
@@ -40,6 +61,7 @@ class ThreadView extends ConsumerWidget {
         ?.where((c) => c.contact.ref == contact)
         .firstOrNull
         ?.contact;
+    final canReply = info == null || info.canMessage && info.isActive;
     final presence = info == null
         ? null
         : presenceOf(
@@ -48,7 +70,6 @@ class ThreadView extends ConsumerWidget {
             online: info.online,
             lastSeenAt: info.lastSeenAt,
           );
-    final active = info?.isActive ?? true;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -78,6 +99,8 @@ class ThreadView extends ConsumerWidget {
               thread: value,
               me: me,
               name: info?.name,
+              canReply: canReply,
+              onDelete: (m) => _delete(context, ref, m),
               onLoadOlder: () async {
                 final error = await ref.read(provider.notifier).loadOlder();
                 if (error != null) ref.read(toasterProvider).apiError(error);
@@ -87,7 +110,14 @@ class ThreadView extends ConsumerWidget {
           },
         ),
         if (thread.hasValue)
-          if (active) _Composer(contact: contact) else const _Deactivated(),
+          if (canReply)
+            _Composer(contact: contact)
+          else
+            _CannotMessage(
+              reason: info.isActive
+                  ? 'This person has no access to the inbox.'
+                  : 'This account is deactivated.',
+            ),
       ],
     );
   }
@@ -174,12 +204,16 @@ class _Messages extends StatelessWidget {
     required this.thread,
     required this.me,
     required this.name,
+    required this.canReply,
+    required this.onDelete,
     required this.onLoadOlder,
   });
 
   final ThreadState thread;
   final AccountRef me;
   final String? name;
+  final bool canReply;
+  final void Function(Message message) onDelete;
   final VoidCallback onLoadOlder;
 
   @override
@@ -189,12 +223,14 @@ class _Messages extends StatelessWidget {
       return EmptyState(
         icon: LucideIcons.messageCircle,
         title: 'No messages yet',
-        message: 'Start the conversation${name == null ? '' : ' with $name'}.',
+        message: canReply
+            ? 'Start the conversation${name == null ? '' : ' with $name'}.'
+            : 'Messages with ${name ?? 'this person'} would show here.',
       );
     }
     // The last message I sent that they have seen gets a "Seen" label.
     final lastSeenMine = messages
-        .where((m) => m.sender == me && m.seen)
+        .where((m) => m.sender == me && m.seen && !m.deleted)
         .lastOrNull
         ?.id;
     final extra = thread.hasMore ? 1 : 0;
@@ -227,6 +263,7 @@ class _Messages extends StatelessWidget {
             message: m,
             mine: m.sender == me,
             showSeen: m.id == lastSeenMine,
+            onDelete: m.sender == me && !m.deleted ? () => onDelete(m) : null,
           ),
         );
       },
@@ -235,24 +272,33 @@ class _Messages extends StatelessWidget {
 }
 
 /// One message. Mine: right, primary; theirs: left, muted. Mine carry a
-/// tick (sent) or double tick (seen).
+/// tick (sent) or double tick (seen) and, with [onDelete], a delete button.
+/// A deleted one is only an outlined note.
 class MessageBubble extends StatelessWidget {
   const MessageBubble({
     super.key,
     required this.message,
     required this.mine,
     this.showSeen = false,
+    this.onDelete,
   });
 
   final Message message;
   final bool mine;
   final bool showSeen;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final fg = mine ? colors.primaryForeground : colors.foreground;
-    final meta = mine
+    final deleted = message.deleted;
+    final filled = mine && !deleted;
+    final fg = deleted
+        ? colors.mutedForeground
+        : mine
+        ? colors.primaryForeground
+        : colors.foreground;
+    final meta = filled
         ? colors.primaryForeground.withValues(alpha: 0.75)
         : colors.mutedForeground;
 
@@ -262,65 +308,110 @@ class MessageBubble extends StatelessWidget {
           : CrossAxisAlignment.start,
       children: [
         LayoutBuilder(
-          builder: (context, constraints) => ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth * 0.78),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
-              decoration: BoxDecoration(
-                color: mine ? colors.primary : colors.muted,
-                borderRadius: BorderRadius.only(
-                  topLeft: const Radius.circular(AppRadius.lg),
-                  topRight: const Radius.circular(AppRadius.lg),
-                  bottomLeft: Radius.circular(mine ? AppRadius.lg : 4),
-                  bottomRight: Radius.circular(mine ? 4 : AppRadius.lg),
+          builder: (context, constraints) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onDelete != null)
+                Semantics(
+                  label: 'Delete message',
+                  button: true,
+                  child: ShadIconButton.ghost(
+                    key: ValueKey('delete-message-${message.id}'),
+                    width: 28,
+                    height: 28,
+                    padding: EdgeInsets.zero,
+                    foregroundColor: colors.mutedForeground,
+                    icon: const Icon(LucideIcons.trash2, size: 14),
+                    onPressed: onDelete,
+                  ),
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    widthFactor: 1,
-                    child: Text(
-                      message.body,
-                      style: context.text.p.copyWith(color: fg, height: 1.4),
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: constraints.maxWidth * 0.78,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.md,
+                    AppSpacing.sm,
+                    AppSpacing.md,
+                    AppSpacing.xs,
+                  ),
+                  decoration: BoxDecoration(
+                    color: deleted
+                        ? null
+                        : mine
+                        ? colors.primary
+                        : colors.muted,
+                    border: deleted ? Border.all(color: colors.border) : null,
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(AppRadius.lg),
+                      topRight: const Radius.circular(AppRadius.lg),
+                      bottomLeft: Radius.circular(mine ? AppRadius.lg : 4),
+                      bottomRight: Radius.circular(mine ? 4 : AppRadius.lg),
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        messageTime(message.createdAt),
-                        style: context.text.small.copyWith(
-                          fontSize: 10,
-                          color: meta,
-                        ),
-                      ),
-                      if (mine) ...[
-                        const SizedBox(width: 4),
-                        Icon(
-                          message.seen
-                              ? LucideIcons.checkCheck
-                              : LucideIcons.check,
-                          key: ValueKey(
-                            'tick-${message.id}-${message.seen ? 'seen' : 'sent'}',
+                      if (deleted || message.body.isNotEmpty)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: 1,
+                          child: Text(
+                            !deleted
+                                ? message.body
+                                : mine
+                                ? 'You deleted this message'
+                                : 'This message was deleted',
+                            style: context.text.p.copyWith(
+                              color: fg,
+                              height: 1.4,
+                              fontStyle: deleted ? FontStyle.italic : null,
+                            ),
                           ),
-                          size: 13,
-                          color: meta,
                         ),
-                      ],
+                      for (final a in message.attachments)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.xs,
+                          ),
+                          child: SizedBox(
+                            width: 260,
+                            child: AttachmentTile(attachment: a, color: fg),
+                          ),
+                        ),
+                      const SizedBox(height: 2),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            messageTime(message.createdAt),
+                            style: context.text.small.copyWith(
+                              fontSize: 10,
+                              color: meta,
+                            ),
+                          ),
+                          if (filled) ...[
+                            const SizedBox(width: 4),
+                            Icon(
+                              message.seen
+                                  ? LucideIcons.checkCheck
+                                  : LucideIcons.check,
+                              key: ValueKey(
+                                'tick-${message.id}-${message.seen ? 'seen' : 'sent'}',
+                              ),
+                              size: 13,
+                              color: meta,
+                            ),
+                          ],
+                        ],
+                      ),
                     ],
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
         if (showSeen)
@@ -337,8 +428,10 @@ class MessageBubble extends StatelessWidget {
 }
 
 /// In place of the composer: the contact can't receive messages.
-class _Deactivated extends StatelessWidget {
-  const _Deactivated();
+class _CannotMessage extends StatelessWidget {
+  const _CannotMessage({required this.reason});
+
+  final String reason;
 
   @override
   Widget build(BuildContext context) {
@@ -348,8 +441,7 @@ class _Deactivated extends StatelessWidget {
         border: Border(top: BorderSide(color: context.colors.border)),
       ),
       child: Text(
-        'This account is deactivated. You can read the conversation but '
-        'not reply.',
+        '$reason You can read the conversation but not reply.',
         textAlign: TextAlign.center,
         style: context.text.muted,
       ),
@@ -369,24 +461,28 @@ class _Composer extends ConsumerStatefulWidget {
 class _ComposerState extends ConsumerState<_Composer> {
   final _controller = TextEditingController();
   final _focus = FocusNode();
+  final _files = AttachmentsDraft();
   var _sending = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(() => setState(() {}));
+    _files.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     _controller.dispose();
     _focus.dispose();
+    _files.dispose();
     super.dispose();
   }
 
   bool get _canSend =>
       !_sending &&
-      _controller.text.trim().isNotEmpty &&
+      !_files.recording &&
+      (_controller.text.trim().isNotEmpty || _files.files.isNotEmpty) &&
       _controller.text.length <= maxMessageLength;
 
   Future<void> _send() async {
@@ -395,7 +491,7 @@ class _ComposerState extends ConsumerState<_Composer> {
     setState(() => _sending = true);
     final error = await ref
         .read(inboxThreadProvider(widget.contact).notifier)
-        .send(body);
+        .send(body, files: _files.files);
     if (!mounted) return;
     setState(() => _sending = false);
     if (error != null) {
@@ -403,6 +499,7 @@ class _ComposerState extends ConsumerState<_Composer> {
       return;
     }
     _controller.clear();
+    _files.clear();
     _focus.requestFocus();
   }
 
@@ -418,32 +515,72 @@ class _ComposerState extends ConsumerState<_Composer> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: ShadInput(
-                  key: const ValueKey('message-input'),
-                  controller: _controller,
-                  focusNode: _focus,
-                  placeholder: const Text('Write a message…'),
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => _send(),
-                  autofocus: true,
+          for (final f in _files.files)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DraftFileTile(
+                  key: ObjectKey(f),
+                  file: f,
+                  onRemove: _sending ? null : () => _files.discard(f),
                 ),
               ),
-              Gap.sm,
-              ShadIconButton(
-                key: const ValueKey('send-message'),
-                icon: _sending
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: ShadProgress(),
-                      )
-                    : const Icon(LucideIcons.sendHorizontal, size: 18),
-                onPressed: _canSend ? _send : null,
-              ),
-            ],
-          ),
+            ),
+          if (_files.recording)
+            VoiceRecorderBar(draft: _files)
+          else
+            Row(
+              children: [
+                ShadIconButton.ghost(
+                  key: const ValueKey('attach-files'),
+                  icon: const Icon(
+                    LucideIcons.paperclip,
+                    size: 18,
+                    semanticLabel: 'Attach files',
+                  ),
+                  onPressed: _sending
+                      ? null
+                      : () => pickAttachments(ref, _files),
+                ),
+                ShadIconButton.ghost(
+                  key: const ValueKey('record-voice'),
+                  icon: const Icon(
+                    LucideIcons.mic,
+                    size: 18,
+                    semanticLabel: 'Record a voice message',
+                  ),
+                  onPressed: _sending ? null : () => _files.recording = true,
+                ),
+                Gap.xs,
+                Expanded(
+                  child: ShadInput(
+                    key: const ValueKey('message-input'),
+                    controller: _controller,
+                    focusNode: _focus,
+                    placeholder: const Text('Write a message…'),
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _send(),
+                    autofocus: true,
+                  ),
+                ),
+                Gap.sm,
+                ShadIconButton(
+                  key: const ValueKey('send-message'),
+                  icon: _sending
+                      ? const SizedBox.square(
+                          dimension: 16,
+                          child: ShadProgress(),
+                        )
+                      : const Icon(
+                          LucideIcons.sendHorizontal,
+                          size: 18,
+                          semanticLabel: 'Send',
+                        ),
+                  onPressed: _canSend ? _send : null,
+                ),
+              ],
+            ),
           if (tooLong)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),

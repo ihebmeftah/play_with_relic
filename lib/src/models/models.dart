@@ -213,4 +213,47 @@ final class const MessageRow({
   required final String body,
   @Column(name: 'created_at') required final DateTime createdAt,
   @Column(name: 'read_at') final DateTime? readAt,
+
+  /// Set when the sender deleted it: the row stays (a "deleted" marker in
+  /// the conversation) but its content is never sent to clients again.
+  @Column(name: 'deleted_at') final DateTime? deletedAt,
+});
+
+/// `attachments` table: an uploaded file or voice recording ([kind] = the
+/// name of an `AttachmentKind`). At most one of [projectId] / [taskId] /
+/// [messageId] is set; none = "staged": uploaded, not attached yet (only its
+/// uploader can use it; swept after a day). The bytes live in the
+/// attachment storage under [storageKey].
+@Table('attachments')
+final class const AttachmentRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  required final int adminId,
+  @Column(name: 'uploader_admin_id')
+  @References('admins', onDelete: 'set null')
+  final int? uploaderAdminId,
+  @Column(name: 'uploader_user_id')
+  @References('users', onDelete: 'set null')
+  final int? uploaderUserId,
+  @Column(name: 'project_id')
+  @References('projects', onDelete: 'cascade')
+  final int? projectId,
+  @Column(name: 'task_id')
+  @References('tasks', onDelete: 'cascade')
+  final int? taskId,
+  @Column(name: 'message_id')
+  @References('messages', onDelete: 'cascade')
+  final int? messageId,
+  required final String kind,
+  @Column(name: 'file_name') required final String fileName,
+  @Column(name: 'content_type') required final String contentType,
+
+  /// Bytes.
+  required final int size,
+
+  /// Voice recordings: length in milliseconds, as measured by the client.
+  @Column(name: 'duration_ms') final int? durationMs,
+  @Column(name: 'storage_key') @Unique() required final String storageKey,
+  @Column(name: 'created_at') required final DateTime createdAt,
 });

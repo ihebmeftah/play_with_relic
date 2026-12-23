@@ -17,6 +17,7 @@ class ProjectRoutes implements RouterInjectable {
       ..get('/', _controller.index)
       ..post('/', _controller.store)
       ..get('/:id', _controller.show)
+      ..get('/:id/attachments/:attachmentId', _controller.attachment)
       ..anyOf({Method.put, Method.patch}, '/:id', _controller.update)
       ..delete('/:id', _controller.destroy);
 

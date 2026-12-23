@@ -15,6 +15,16 @@ _UpdateTaskDto _$UpdateTaskDtoFromJson(Map<String, dynamic> json) =>
       dueDate: json['dueDate'] as String?,
       projectId: (json['projectId'] as num?)?.toInt(),
       assigneeId: (json['assigneeId'] as num?)?.toInt(),
+      addAttachmentIds:
+          (json['addAttachmentIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const <int>[],
+      removeAttachmentIds:
+          (json['removeAttachmentIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const <int>[],
     );
 
 Map<String, dynamic> _$UpdateTaskDtoToJson(_UpdateTaskDto instance) =>
@@ -26,6 +36,8 @@ Map<String, dynamic> _$UpdateTaskDtoToJson(_UpdateTaskDto instance) =>
       'dueDate': instance.dueDate,
       'projectId': instance.projectId,
       'assigneeId': instance.assigneeId,
+      'addAttachmentIds': instance.addAttachmentIds,
+      'removeAttachmentIds': instance.removeAttachmentIds,
     };
 
 const _$TaskStatusEnumMap = {

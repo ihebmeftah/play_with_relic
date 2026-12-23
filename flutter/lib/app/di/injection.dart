@@ -7,10 +7,14 @@ import 'package:logger/logger.dart';
 
 import '../../core/config/app_env.dart';
 import '../../core/feedback/app_toaster.dart';
+import '../../core/media/media.dart';
 import '../../core/network/auth_events.dart';
 import '../../core/network/dio_factory.dart';
 import '../../core/network/token_refresher.dart';
 import '../../core/storage/token_storage.dart';
+import '../../features/attachments/data/attachment_picker.dart';
+import '../../features/attachments/data/attachments_api.dart';
+import '../../features/attachments/data/attachments_repository.dart';
 import '../../features/auth/data/auth_api.dart';
 import '../../features/auth/data/auth_repository.dart';
 import '../../features/health/data/health_api.dart';
@@ -88,6 +92,18 @@ Future<void> configureDependencies({AppEnv? env}) async {
       ),
     )
     // APIs (Retrofit)
+    ..registerLazySingleton<AttachmentsApi>(
+      () => AttachmentsApi(
+        createDio(
+          env: getIt<AppEnv>(),
+          tokens: getIt<TokenStorage>(),
+          events: getIt<AuthEventBus>(),
+          refresher: getIt<TokenRefresher>(),
+          logger: getIt<Logger>(),
+          transfers: true,
+        ),
+      ),
+    )
     ..registerLazySingleton<HealthApi>(() => HealthApi(getIt<Dio>()))
     ..registerLazySingleton<AuthApi>(() => AuthApi(getIt<Dio>()))
     ..registerLazySingleton<TeamApi>(() => TeamApi(getIt<Dio>()))
@@ -97,6 +113,9 @@ Future<void> configureDependencies({AppEnv? env}) async {
     ..registerLazySingleton<SettingsApi>(() => SettingsApi(getIt<Dio>()))
     ..registerLazySingleton<DashboardApi>(() => DashboardApi(getIt<Dio>()))
     // Repositories
+    ..registerLazySingleton<AttachmentsRepository>(
+      () => AttachmentsRepository(getIt<AttachmentsApi>()),
+    )
     ..registerLazySingleton<HealthRepository>(
       () => HealthRepository(getIt<HealthApi>()),
     )
@@ -119,6 +138,11 @@ Future<void> configureDependencies({AppEnv? env}) async {
       () => DashboardRepository(getIt<DashboardApi>()),
     )
     ..registerLazySingleton<ImageFilePicker>(FilePickerImagePicker.new)
+    ..registerLazySingleton<AttachmentPicker>(FilePickerAttachmentPicker.new)
+    // Browser media
+    ..registerLazySingleton<VoiceRecorder>(VoiceRecorder.platform)
+    ..registerLazySingleton<ClipPlayer>(ClipPlayer.platform)
+    ..registerLazySingleton<FileSaver>(FileSaver.platform)
     // Realtime
     ..registerLazySingleton<InboxSocket>(
       () => InboxSocket(

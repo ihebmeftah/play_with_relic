@@ -14,6 +14,7 @@ import 'package:play_with_relic/src/services/task_service.dart';
 import 'package:play_with_relic/src/services/user_service.dart';
 import 'package:test/test.dart';
 
+import '../support/fake_attachments.dart';
 import '../support/fake_admin_repository.dart';
 import '../support/fake_department_repository.dart';
 import '../support/fake_password_hasher.dart';
@@ -78,8 +79,18 @@ void main() {
     setUp(() async {
       users = FakeUserRepository();
       projectRepo = FakeProjectRepository();
-      projects = ProjectService(projectRepo, FakeDepartmentRepository(), users);
-      tasks = TaskService(FakeTaskRepository(), projectRepo, users);
+      projects = ProjectService(
+        projectRepo,
+        FakeDepartmentRepository(),
+        users,
+        fakeAttachments(),
+      );
+      tasks = TaskService(
+        FakeTaskRepository(),
+        projectRepo,
+        users,
+        fakeAttachments(),
+      );
       ada = (await users.create(
         name: 'Ada',
         email: 'ada@x.io',
@@ -98,15 +109,18 @@ void main() {
       final led = (await projects.create(
         1,
         CreateProjectDto(name: 'Led', leadId: ada),
+        by: testCaller,
       )).project.id;
       final worked = (await projects.create(
         1,
         const CreateProjectDto(name: 'Worked'),
+        by: testCaller,
       )).project.id;
       projectRepo.assignedIn[ada] = {worked};
       final other = (await projects.create(
         1,
         const CreateProjectDto(name: 'Other'),
+        by: testCaller,
       )).project.id;
 
       final page = await projects.list(
@@ -124,6 +138,7 @@ void main() {
           other,
           UpdateProjectDto.validated({'name': 'X'}),
           visibleTo: ada,
+          by: testCaller,
         ),
         () => projects.delete(1, other, visibleTo: ada),
       ]) {
@@ -138,12 +153,14 @@ void main() {
         1,
         const CreateProjectDto(name: 'Mine'),
         visibleTo: ada,
+        by: testCaller,
       );
       expect(p.lead?.id, ada);
       final t = await tasks.create(
         1,
         const CreateTaskDto(title: 'Mine'),
         visibleTo: ada,
+        by: testCaller,
       );
       expect(t.assignee?.id, ada);
       // An explicit choice wins.
@@ -151,6 +168,7 @@ void main() {
         1,
         CreateTaskDto(title: 'For Bob', assigneeId: bob),
         visibleTo: ada,
+        by: testCaller,
       );
       expect(t2.assignee?.id, bob);
     });
@@ -159,10 +177,12 @@ void main() {
       final mine = (await tasks.create(
         1,
         CreateTaskDto(title: 'Mine', assigneeId: ada),
+        by: testCaller,
       )).task.id;
       final theirs = (await tasks.create(
         1,
         CreateTaskDto(title: 'Theirs', assigneeId: bob),
+        by: testCaller,
       )).task.id;
       const all = (
         projectId: null,
@@ -190,6 +210,7 @@ void main() {
           theirs,
           UpdateTaskDto.validated({'status': 'done'}),
           visibleTo: ada,
+          by: testCaller,
         ),
         throwsA(isA<NotFoundException>()),
       );

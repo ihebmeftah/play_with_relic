@@ -20,6 +20,11 @@ _CreateProjectDto _$CreateProjectDtoFromJson(Map<String, dynamic> json) =>
       dueDate: json['dueDate'] as String?,
       departmentId: (json['departmentId'] as num?)?.toInt(),
       leadId: (json['leadId'] as num?)?.toInt(),
+      attachmentIds:
+          (json['attachmentIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const <int>[],
     );
 
 Map<String, dynamic> _$CreateProjectDtoToJson(_CreateProjectDto instance) =>
@@ -32,6 +37,7 @@ Map<String, dynamic> _$CreateProjectDtoToJson(_CreateProjectDto instance) =>
       'dueDate': instance.dueDate,
       'departmentId': instance.departmentId,
       'leadId': instance.leadId,
+      'attachmentIds': instance.attachmentIds,
     };
 
 const _$ProjectStatusEnumMap = {

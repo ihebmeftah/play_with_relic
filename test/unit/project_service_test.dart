@@ -5,6 +5,7 @@ import 'package:play_with_relic/src/entities/project_enums.dart';
 import 'package:play_with_relic/src/services/project_service.dart';
 import 'package:test/test.dart';
 
+import '../support/fake_attachments.dart';
 import '../support/fake_department_repository.dart';
 import '../support/fake_project_repository.dart';
 import '../support/fake_user_repository.dart';
@@ -26,7 +27,12 @@ void main() {
   setUp(() {
     users = FakeUserRepository();
     departments = FakeDepartmentRepository(users);
-    service = ProjectService(FakeProjectRepository(), departments, users);
+    service = ProjectService(
+      FakeProjectRepository(),
+      departments,
+      users,
+      fakeAttachments(),
+    );
   });
 
   Future<int> user(int adminId, String email) async => (await users.create(
@@ -49,6 +55,7 @@ void main() {
         departmentId: dept.id,
         leadId: lead,
       ),
+      by: testCaller,
     );
     expect(v.project.status, ProjectStatus.planning);
     expect(v.project.priority, ProjectPriority.medium);
@@ -67,6 +74,7 @@ void main() {
           startDate: '2026-03-02',
           dueDate: '2026-03-01',
         ),
+        by: testCaller,
       ),
       throwsA(
         isA<ValidationException>().having(
@@ -85,11 +93,16 @@ void main() {
       () => service.create(
         me,
         CreateProjectDto(name: 'A', departmentId: theirDept.id),
+        by: testCaller,
       ),
       throwsA(isA<ValidationException>()),
     );
     expect(
-      () => service.create(me, CreateProjectDto(name: 'A', leadId: theirUser)),
+      () => service.create(
+        me,
+        CreateProjectDto(name: 'A', leadId: theirUser),
+        by: testCaller,
+      ),
       throwsA(isA<ValidationException>()),
     );
   });
@@ -98,10 +111,16 @@ void main() {
     final id = (await service.create(
       other,
       const CreateProjectDto(name: 'Theirs'),
+      by: testCaller,
     )).project.id;
     expect(() => service.getById(me, id), throwsA(isA<NotFoundException>()));
     expect(
-      () => service.update(me, id, const UpdateProjectDto(name: 'X')),
+      () => service.update(
+        me,
+        id,
+        const UpdateProjectDto(name: 'X'),
+        by: testCaller,
+      ),
       throwsA(isA<NotFoundException>()),
     );
     expect(() => service.delete(me, id), throwsA(isA<NotFoundException>()));
@@ -117,12 +136,14 @@ void main() {
         dueDate: '2026-05-01',
         departmentId: dept.id,
       ),
+      by: testCaller,
     )).project.id;
 
     final v = await service.update(
       me,
       id,
       UpdateProjectDto.validated({'status': 'active', 'departmentId': null}),
+      by: testCaller,
     );
     expect(v.project.status, ProjectStatus.active);
     expect(v.project.departmentId, isNull);
@@ -134,18 +155,28 @@ void main() {
         me,
         id,
         UpdateProjectDto.validated({'startDate': '2026-06-01'}),
+        by: testCaller,
       ),
       throwsA(isA<ValidationException>()),
     );
   });
 
   test('list filters, searches case-insensitively, newest first', () async {
-    await service.create(me, const CreateProjectDto(name: 'Apollo'));
+    await service.create(
+      me,
+      const CreateProjectDto(name: 'Apollo'),
+      by: testCaller,
+    );
     await service.create(
       me,
       const CreateProjectDto(name: 'Gemini', status: ProjectStatus.active),
+      by: testCaller,
     );
-    await service.create(other, const CreateProjectDto(name: 'Apollo 2'));
+    await service.create(
+      other,
+      const CreateProjectDto(name: 'Apollo 2'),
+      by: testCaller,
+    );
 
     var page = await service.list(me, firstPage, noFilter);
     expect(page.items.map((v) => v.project.name), ['Gemini', 'Apollo']);

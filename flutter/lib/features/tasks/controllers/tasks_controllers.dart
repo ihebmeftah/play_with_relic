@@ -1,6 +1,8 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/di/injection.dart';
+import '../../attachments/controllers/attachments_controllers.dart';
+import '../../attachments/models/attachment.dart';
 import '../../auth/controllers/session_controller.dart';
 import '../data/tasks_repository.dart';
 import '../models/task.dart';
@@ -56,17 +58,34 @@ class TaskFormController extends _$TaskFormController {
   @override
   FutureOr<void> build() {}
 
-  Future<bool> create(TaskRequest request) =>
-      _run((repo) => repo.create(request));
+  /// Uploads [files] first, then creates the task with them.
+  Future<bool> create(
+    TaskRequest request, {
+    List<DraftFile> files = const [],
+  }) => _run(files, (repo, ids) => repo.create(request.withFiles(create: ids)));
 
-  Future<bool> edit(int id, TaskRequest request) =>
-      _run((repo) => repo.update(id, request));
+  /// Uploads [files] first, then saves; [removed] attachments are deleted.
+  Future<bool> edit(
+    int id,
+    TaskRequest request, {
+    List<DraftFile> files = const [],
+    Set<int> removed = const {},
+  }) => _run(
+    files,
+    (repo, ids) =>
+        repo.update(id, request.withFiles(add: ids, remove: removed.toList())),
+  );
 
-  Future<bool> _run(Future<Object?> Function(TasksRepository) action) async {
+  Future<bool> _run(
+    List<DraftFile> files,
+    Future<Object?> Function(TasksRepository repo, List<int> ids) action,
+  ) async {
     if (state.isLoading) return false;
+    final repo = ref.read(tasksRepositoryProvider);
+    final attachments = ref.read(attachmentsRepositoryProvider);
     state = const AsyncLoading();
     final result = await AsyncValue.guard(
-      () => action(ref.read(tasksRepositoryProvider)),
+      () async => action(repo, await attachments.uploadAll(files)),
     );
     if (!ref.mounted) return false;
     state = switch (result) {

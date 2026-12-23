@@ -344,7 +344,7 @@ final class ProjectFormControllerProvider
 }
 
 String _$projectFormControllerHash() =>
-    r'0e942fa07dcd2364d29463b6db1997bfe20ad960';
+    r'cf1753499a70e531a6a3832c47966a9cb11d3596';
 
 /// Create/edit project form. Refreshes the project list on success.
 

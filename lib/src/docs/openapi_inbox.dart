@@ -6,8 +6,9 @@ part of 'openapi_spec.dart';
 const _inboxScope =
     'Any signed-in admin, or a user with the `inbox` permission (403 '
     'otherwise). Contacts are the caller\'s workspace: its admin and that '
-    'admin\'s users who have `inbox`. Anyone else, or the caller '
-    'themselves, is 404.';
+    'admin\'s users. Anyone else, or the caller themselves, is 404. Users '
+    'without `inbox` are listed (presence, past messages) with '
+    '`canMessage` false.';
 
 const _threadParameters = [
   {
@@ -137,20 +138,23 @@ final _inboxPaths = <String, Object?>{
       'description':
           'Also pushed over the WebSocket to the recipient and to the '
           'sender\'s other tabs (`{"type": "message"}`). A deactivated '
-          'contact can\'t be messaged (409). $_inboxScope',
+          'contact, or one without the `inbox` permission, can\'t be '
+          'messaged (409). Files and voice recordings: upload them first '
+          '(`POST /attachments`), then send their ids. $_inboxScope',
       'security': _bearer,
       'requestBody': {
         'required': true,
         'content': _jsonContent({
           'type': 'object',
-          'required': ['body'],
+          'description': '`body`, `attachmentIds` or both.',
           'properties': {
             'body': {
               'type': 'string',
               'maxLength': 4000,
-              'description': 'Not blank; trimmed.',
+              'description': 'Trimmed; may be blank only with attachments.',
               'example': 'Can you review the brief today?',
             },
+            'attachmentIds': _attachmentIds('Your staged uploads to send.'),
           },
         }),
       },
@@ -199,6 +203,30 @@ final _inboxPaths = <String, Object?>{
       },
     },
   },
+  '/api/v1/inbox/messages/{id}': {
+    'parameters': [_idParameter],
+    'delete': {
+      'tags': ['Inbox'],
+      'operationId': 'deleteMessage',
+      'summary': 'Delete one of my messages',
+      'description':
+          'For both sides. The message stays in the conversation as a '
+          'marker: `deletedAt` set, empty `body`, no `attachments` (also '
+          'pushed as `{"type": "messageDeleted"}`). Deleting it again '
+          'changes nothing. 403 for a message you received, 404 for any '
+          'other.',
+      'security': _bearer,
+      'responses': {
+        '200': {
+          'description': 'The deleted marker.',
+          'content': _jsonContent(_dataEnvelope(_ref('schemas/Message'))),
+        },
+        ..._inboxResponses,
+        '403': _errorResponse('Forbidden'),
+        '404': _errorResponse('NotFound'),
+      },
+    },
+  },
   '/api/v1/inbox/ws': {
     'get': {
       'tags': ['Inbox'],
@@ -217,6 +245,7 @@ final _inboxPaths = <String, Object?>{
           'another device, password changed) is closed with **4410**: '
           'sign out, don\'t reconnect.\n'
           '2. Server pushes `{"type": "message", "data": <Message>}`, '
+          '`{"type": "messageDeleted", "data": <Message>}`, '
           '`{"type": "read", "data": {reader, sender, messageIds, readAt}}`, '
           '`{"type": "presence", "data": {account, online, lastSeenAt}}` (to '
           'the workspace; `lastSeenAt` for users only) and '
@@ -262,6 +291,14 @@ final _inboxSchemas = <String, Object?>{
         'format': 'date-time',
         'description': 'When the recipient saw it; `null` = not seen.',
       },
+      'deletedAt': {
+        'type': ['string', 'null'],
+        'format': 'date-time',
+        'description':
+            'When its sender deleted it: `body` is then empty and '
+            '`attachments` too.',
+      },
+      'attachments': _attachmentList,
     },
   },
   'Conversation': {
@@ -284,6 +321,12 @@ final _inboxSchemas = <String, Object?>{
           'isActive': {
             'type': 'boolean',
             'description': '`false` = deactivated user: can\'t be messaged.',
+          },
+          'canMessage': {
+            'type': 'boolean',
+            'description':
+                '`false` = deactivated, or without the `inbox` permission: '
+                'sending is 409.',
           },
           'avatarUrl': {
             'type': ['string', 'null'],

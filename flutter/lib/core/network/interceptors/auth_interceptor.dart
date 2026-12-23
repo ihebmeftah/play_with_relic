@@ -90,6 +90,8 @@ class AuthInterceptor extends QueuedInterceptor {
     DioException original,
     ErrorInterceptorHandler handler,
   ) async {
+    // An upload's body was consumed by the first attempt.
+    if (request.data case final FormData form) request.data = form.clone();
     try {
       final retried = await _refresher.dio.fetch<Object?>(
         request

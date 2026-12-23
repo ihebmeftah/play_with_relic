@@ -20,6 +20,16 @@ final class MessageSent extends RealtimeEvent {
   Set<AccountRef> get audience => {message.sender, message.recipient};
 }
 
+/// [message]'s sender deleted it: both sides replace it with a marker.
+final class MessageDeleted extends RealtimeEvent {
+  const MessageDeleted(this.message);
+
+  final Message message;
+
+  @override
+  Set<AccountRef> get audience => {message.sender, message.recipient};
+}
+
 /// [reader] saw [messageIds], all sent to them by [sender], at [readAt]:
 /// the sender gets "seen" receipts, the reader's other tabs clear badges.
 final class MessagesRead extends RealtimeEvent {

@@ -232,7 +232,8 @@ class _BoardColumn extends StatelessWidget {
                     showProject: showProject,
                     longPress: longPress,
                     draggable: draggable,
-                    canOpen: canOpen,
+                    // Its files must be reachable by whoever sees it.
+                    canOpen: canOpen || t.attachments.isNotEmpty,
                   ),
                 ),
             ],

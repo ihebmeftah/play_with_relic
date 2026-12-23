@@ -15,14 +15,18 @@ import 'user_menu.dart';
 
 /// Authenticated layout: sidebar + top bar around the routed page.
 /// Responsive: full sidebar ≥ 1200, icon rail ≥ 720, sheet below.
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.location, required this.child});
 
   final String location;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The realtime socket is for everyone, not just people with an inbox:
+    // it is what makes this account show as online (and its last seen), and
+    // brings account changes. Nothing else keeps it open without `inbox`.
+    ref.listen(inboxConnectionProvider, (_, _) {});
     final size = context.screenSize;
     final body = Column(
       children: [

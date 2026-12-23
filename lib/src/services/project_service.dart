@@ -2,6 +2,8 @@ import '../core/exceptions/app_exception.dart';
 import '../dtos/project/create_project_dto.dart';
 import '../dtos/project/project_schemas.dart';
 import '../dtos/project/update_project_dto.dart';
+import '../entities/account_ref.dart';
+import '../entities/attachment.dart';
 import '../entities/department.dart';
 import '../entities/page.dart';
 import '../entities/project.dart';
@@ -9,9 +11,16 @@ import '../entities/user.dart';
 import '../repositories/department_repository.dart';
 import '../repositories/project_repository.dart';
 import '../repositories/user_repository.dart';
+import 'attachment_service.dart';
 
-/// A project with its department and lead resolved (both optional).
-typedef ProjectView = ({Project project, Department? department, User? lead});
+/// A project with its department and lead resolved (both optional) and its
+/// files.
+typedef ProjectView = ({
+  Project project,
+  Department? department,
+  User? lead,
+  List<Attachment> attachments,
+});
 
 /// Business logic for projects. Scoped to the calling admin like users and
 /// departments: another admin's project is 404, and the department / lead
@@ -23,11 +32,17 @@ typedef ProjectView = ({Project project, Department? department, User? lead});
 /// project they create without a lead gets them as lead, so they keep
 /// seeing it.
 class ProjectService {
-  ProjectService(this._projects, this._departments, this._users);
+  ProjectService(
+    this._projects,
+    this._departments,
+    this._users,
+    this._attachments,
+  );
 
   final ProjectRepository _projects;
   final DepartmentRepository _departments;
   final UserRepository _users;
+  final AttachmentService _attachments;
 
   Future<Page<ProjectView>> list(
     int adminId,
@@ -52,11 +67,15 @@ class ProjectService {
       }))
         u.id: u,
     };
+    final attachments = await _attachments.of(AttachmentTarget.project, [
+      for (final p in page.items) p.id,
+    ]);
     return page.map(
       (p) => (
         project: p,
         department: departments[p.departmentId],
         lead: leads[p.leadId],
+        attachments: attachments[p.id] ?? const [],
       ),
     );
   }
@@ -64,9 +83,22 @@ class ProjectService {
   Future<ProjectView> getById(int adminId, int id, {int? visibleTo}) async =>
       _view(await _owned(adminId, id, visibleTo));
 
+  /// File [attachmentId] of project [id], for a download.
+  Future<AttachmentContent> attachment(
+    int adminId,
+    int id,
+    int attachmentId, {
+    int? visibleTo,
+  }) async {
+    await _owned(adminId, id, visibleTo);
+    return _attachments.content(AttachmentTarget.project, id, attachmentId);
+  }
+
+  /// [by] is the caller: they can attach only what they uploaded.
   Future<ProjectView> create(
     int adminId,
     CreateProjectDto dto, {
+    required AccountRef by,
     int? visibleTo,
   }) async {
     final startDate = _day(dto.startDate);
@@ -74,6 +106,7 @@ class ProjectService {
     _ensureDateOrder(startDate, dueDate);
     final department = await _ownedDepartment(adminId, dto.departmentId);
     final lead = await _ownedLead(adminId, dto.leadId ?? visibleTo);
+    final files = await _attachments.staged(by, dto.attachmentIds);
     final project = await _projects.create(
       Project(
         id: 0,
@@ -89,13 +122,15 @@ class ProjectService {
         createdAt: DateTime.now(),
       ),
     );
-    return (project: project, department: department, lead: lead);
+    await _attachments.link(files, AttachmentTarget.project, project.id);
+    return _view(project);
   }
 
   Future<ProjectView> update(
     int adminId,
     int id,
     UpdateProjectDto dto, {
+    required AccountRef by,
     int? visibleTo,
   }) async {
     final existing = await _owned(adminId, id, visibleTo);
@@ -108,6 +143,13 @@ class ProjectService {
       await _ownedDepartment(adminId, dto.departmentId);
     }
     if (dto.sent('leadId')) await _ownedLead(adminId, dto.leadId);
+    await _attachments.change(
+      by,
+      AttachmentTarget.project,
+      id,
+      add: dto.addAttachmentIds,
+      remove: dto.removeAttachmentIds,
+    );
 
     final updated = await _projects.update(
       existing.copyWith(
@@ -131,7 +173,11 @@ class ProjectService {
 
   Future<void> delete(int adminId, int id, {int? visibleTo}) async {
     await _owned(adminId, id, visibleTo);
-    if (!await _projects.delete(id)) {
+    final deleted = await _attachments.deletingFiles(
+      (repo) => repo.keysOfProject(id),
+      () => _projects.delete(id),
+    );
+    if (!deleted) {
       throw NotFoundException('Project $id not found');
     }
   }
@@ -154,6 +200,9 @@ class ProjectService {
         ? null
         : await _departments.findById(p.departmentId!),
     lead: p.leadId == null ? null : await _users.findById(p.leadId!),
+    attachments:
+        (await _attachments.of(AttachmentTarget.project, [p.id]))[p.id] ??
+        const [],
   );
 
   Future<Department?> _ownedDepartment(int adminId, int? id) async {

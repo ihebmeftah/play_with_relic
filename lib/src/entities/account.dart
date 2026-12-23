@@ -81,3 +81,10 @@ final class UserAccount extends Account {
   @override
   int get orgId => user.adminId;
 }
+
+/// Whether [account] may use the app (admins always; users unless
+/// deactivated).
+bool isActiveAccount(Account account) => switch (account) {
+  AdminAccount() => true,
+  UserAccount(:final user) => user.isActive,
+};

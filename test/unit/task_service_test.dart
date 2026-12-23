@@ -7,6 +7,7 @@ import 'package:play_with_relic/src/services/project_service.dart';
 import 'package:play_with_relic/src/services/task_service.dart';
 import 'package:test/test.dart';
 
+import '../support/fake_attachments.dart';
 import '../support/fake_department_repository.dart';
 import '../support/fake_project_repository.dart';
 import '../support/fake_task_repository.dart';
@@ -33,8 +34,14 @@ void main() {
       projectRepo,
       FakeDepartmentRepository(users),
       users,
+      fakeAttachments(),
     );
-    service = TaskService(FakeTaskRepository(), projectRepo, users);
+    service = TaskService(
+      FakeTaskRepository(),
+      projectRepo,
+      users,
+      fakeAttachments(),
+    );
   });
 
   Future<int> user(int adminId, String email) async => (await users.create(
@@ -45,12 +52,17 @@ void main() {
   )).id;
 
   Future<int> project(int adminId, [String name = 'Apollo']) async =>
-      (await projects.create(adminId, CreateProjectDto(name: name))).project.id;
+      (await projects.create(
+        adminId,
+        CreateProjectDto(name: name),
+        by: testCaller,
+      )).project.id;
 
   test('create applies defaults; a task may have no project', () async {
     final v = await service.create(
       me,
       const CreateTaskDto(title: 'Write docs', description: '  '),
+      by: testCaller,
     );
     expect(v.task.status, TaskStatus.todo);
     expect(v.task.priority, TaskPriority.medium);
@@ -70,6 +82,7 @@ void main() {
         projectId: p,
         assigneeId: u,
       ),
+      by: testCaller,
     );
     expect(v.project?.name, 'Apollo');
     expect(v.assignee?.id, u);
@@ -80,7 +93,11 @@ void main() {
     final theirs = await project(other);
     final theirUser = await user(other, 'bob@x.io');
     expect(
-      () => service.create(me, CreateTaskDto(title: 'x', projectId: theirs)),
+      () => service.create(
+        me,
+        CreateTaskDto(title: 'x', projectId: theirs),
+        by: testCaller,
+      ),
       throwsA(
         isA<ValidationException>().having(
           (e) => e.details,
@@ -90,8 +107,11 @@ void main() {
       ),
     );
     expect(
-      () =>
-          service.create(me, CreateTaskDto(title: 'x', assigneeId: theirUser)),
+      () => service.create(
+        me,
+        CreateTaskDto(title: 'x', assigneeId: theirUser),
+        by: testCaller,
+      ),
       throwsA(isA<ValidationException>()),
     );
   });
@@ -103,6 +123,7 @@ void main() {
       await service.create(
         me,
         CreateTaskDto(title: 'low', projectId: p, priority: TaskPriority.low),
+        by: testCaller,
       );
       await service.create(
         me,
@@ -111,17 +132,28 @@ void main() {
           projectId: p,
           priority: TaskPriority.urgent,
         ),
+        by: testCaller,
       );
       await service.create(
         me,
         CreateTaskDto(title: 'due soon', projectId: p, dueDate: '2026-01-01'),
+        by: testCaller,
       );
       await service.create(
         me,
         CreateTaskDto(title: 'due later', projectId: p, dueDate: '2026-06-01'),
+        by: testCaller,
       );
-      await service.create(me, const CreateTaskDto(title: 'solo'));
-      await service.create(other, const CreateTaskDto(title: 'not mine'));
+      await service.create(
+        me,
+        const CreateTaskDto(title: 'solo'),
+        by: testCaller,
+      );
+      await service.create(
+        other,
+        const CreateTaskDto(title: 'not mine'),
+        by: testCaller,
+      );
 
       final inProject = await service.list(me, (
         projectId: p,
@@ -168,12 +200,14 @@ void main() {
     final id = (await service.create(
       me,
       CreateTaskDto(title: 'Card', projectId: p, dueDate: '2026-02-02'),
+      by: testCaller,
     )).task.id;
 
     var v = await service.update(
       me,
       id,
       UpdateTaskDto.validated({'status': 'inProgress'}),
+      by: testCaller,
     );
     expect(v.task.status, TaskStatus.inProgress);
     expect(v.task.projectId, p);
@@ -184,6 +218,7 @@ void main() {
       me,
       id,
       UpdateTaskDto.validated({'projectId': null, 'dueDate': null}),
+      by: testCaller,
     );
     expect(v.task.projectId, isNull);
     expect(v.task.dueDate, isNull);
@@ -194,10 +229,16 @@ void main() {
     final id = (await service.create(
       other,
       const CreateTaskDto(title: 'theirs'),
+      by: testCaller,
     )).task.id;
     expect(() => service.getById(me, id), throwsA(isA<NotFoundException>()));
     expect(
-      () => service.update(me, id, const UpdateTaskDto(title: 'x')),
+      () => service.update(
+        me,
+        id,
+        const UpdateTaskDto(title: 'x'),
+        by: testCaller,
+      ),
       throwsA(isA<NotFoundException>()),
     );
     expect(() => service.delete(me, id), throwsA(isA<NotFoundException>()));

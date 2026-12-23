@@ -20,6 +20,9 @@ abstract class CreateProjectDto with _$CreateProjectDto {
     String? dueDate,
     int? departmentId,
     int? leadId,
+
+    /// The caller's staged uploads to attach.
+    @Default(<int>[]) List<int> attachmentIds,
   }) = _CreateProjectDto;
 
   /// Raw mapping only — no validation. Use [CreateProjectDto.validated].

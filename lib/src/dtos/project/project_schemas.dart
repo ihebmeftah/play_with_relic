@@ -1,5 +1,6 @@
 import 'package:acanthis/acanthis.dart';
 
+import '../attachment/attachment_schemas.dart';
 import '../../entities/project_enums.dart';
 
 final _datePattern = RegExp(r'^\d{4}-\d{2}-\d{2}$');
@@ -55,34 +56,46 @@ final projectDateSchema = string()
 
 final projectRefSchema = number().integer().positive().nullable();
 
+final _projectFields = <String, AcanthisType<dynamic>>{
+  'name': projectNameSchema,
+  'description': projectDescriptionSchema,
+  'status': projectStatusSchema,
+  'priority': projectPrioritySchema,
+  'startDate': projectDateSchema,
+  'dueDate': projectDateSchema,
+  'departmentId': projectRefSchema,
+  'leadId': projectRefSchema,
+};
+
+const _projectOptionals = [
+  'description',
+  'status',
+  'priority',
+  'startDate',
+  'dueDate',
+  'departmentId',
+  'leadId',
+];
+
 /// Everything but `name` is optional; `status` defaults to `planning`,
 /// `priority` to `medium`.
-final createProjectSchema =
-    object({
-      'name': projectNameSchema,
-      'description': projectDescriptionSchema,
-      'status': projectStatusSchema,
-      'priority': projectPrioritySchema,
-      'startDate': projectDateSchema,
-      'dueDate': projectDateSchema,
-      'departmentId': projectRefSchema,
-      'leadId': projectRefSchema,
-    }).optionals([
-      'description',
-      'status',
-      'priority',
-      'startDate',
-      'dueDate',
-      'departmentId',
-      'leadId',
-    ]);
+final createProjectSchema = object({
+  ..._projectFields,
+  'attachmentIds': attachmentIdsSchema,
+}).optionals([..._projectOptionals, 'attachmentIds']);
 
 /// PATCH semantics: every field optional, but at least one required.
 /// `null` clears a nullable field; an absent key leaves it unchanged.
-final updateProjectSchema = createProjectSchema.partial().refine(
-  onCheck: (m) => m.isNotEmpty,
-  error:
-      'Provide at least one of: name, description, status, priority, '
-      'startDate, dueDate, departmentId, leadId',
-  name: 'notEmpty',
-);
+final updateProjectSchema =
+    object({
+      ..._projectFields,
+      'addAttachmentIds': attachmentIdsSchema,
+      'removeAttachmentIds': attachmentIdsSchema,
+    }).partial().refine(
+      onCheck: (m) => m.isNotEmpty,
+      error:
+          'Provide at least one of: name, description, status, priority, '
+          'startDate, dueDate, departmentId, leadId, addAttachmentIds, '
+          'removeAttachmentIds',
+      name: 'notEmpty',
+    );

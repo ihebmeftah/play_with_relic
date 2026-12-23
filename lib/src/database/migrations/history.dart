@@ -12,11 +12,12 @@ import 'v008_add_messages.dart' as v008;
 import 'v009_add_user_status.dart' as v009;
 import 'v010_add_sessions_and_avatars.dart' as v010;
 import 'v011_add_user_permissions.dart' as v011;
+import 'v012_add_attachments.dart' as v012;
 
 /// Ordered, append-only migration history (PostgreSQL).
 ///
 /// After changing `models/models.dart` + `make gen-orm`, draft the next step
-/// with `make migration-draft V=12 NAME=add_x FROM=v011_add_user_permissions`
+/// with `make migration-draft V=13 NAME=add_x FROM=v012_add_attachments`
 /// (FROM = the latest migration; see docs/database-migrations.md), review it,
 /// and append it here. Never edit a migration that has already been applied.
 final history = MigrationHistory(
@@ -33,5 +34,6 @@ final history = MigrationHistory(
     v009.migration,
     v010.migration,
     v011.migration,
+    v012.migration,
   ],
 );

@@ -1,5 +1,7 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import '../../attachments/models/attachment.dart';
+
 part 'task.g.dart';
 
 /// Board column of a task (API `status`), in board order. [unknown] = a
@@ -78,6 +80,7 @@ class Task {
     this.assignee,
     required this.createdAt,
     this.updatedAt,
+    this.attachments = const [],
   });
 
   factory Task.fromJson(Map<String, dynamic> json) => _$TaskFromJson(json);
@@ -95,6 +98,10 @@ class Task {
   final DateTime createdAt;
   final DateTime? updatedAt;
 
+  /// Its files and voice notes, in the order they were added.
+  @JsonKey(defaultValue: <Attachment>[])
+  final List<Attachment> attachments;
+
   /// The same task in another column (optimistic board move).
   Task withStatus(TaskStatus status) => Task(
     id: id,
@@ -107,6 +114,7 @@ class Task {
     assignee: assignee,
     createdAt: createdAt,
     updatedAt: updatedAt,
+    attachments: attachments,
   );
 
   /// Due before [today] and not done.

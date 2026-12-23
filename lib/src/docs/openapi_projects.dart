@@ -229,6 +229,7 @@ final _projectSchemas = <String, Object?>{
       'lead',
       'createdAt',
       'updatedAt',
+      'attachments',
     ],
     'properties': {
       'id': {'type': 'integer', 'format': 'int64', 'example': 7},
@@ -259,6 +260,7 @@ final _projectSchemas = <String, Object?>{
         },
       },
       'createdAt': {'type': 'string', 'format': 'date-time'},
+      'attachments': _attachmentList,
       'updatedAt': {
         'type': ['string', 'null'],
         'format': 'date-time',
@@ -277,6 +279,9 @@ final _projectSchemas = <String, Object?>{
         'example': 'Apollo',
       },
       ..._projectWriteProperties,
+      'attachmentIds': _attachmentIds(
+        'Your staged uploads (`POST /attachments`) to attach.',
+      ),
     },
   },
   'UpdateProjectRequest': {
@@ -288,6 +293,7 @@ final _projectSchemas = <String, Object?>{
     'properties': {
       'name': {'type': 'string', 'maxLength': 150},
       ..._projectWriteProperties,
+      ..._attachmentChanges,
     },
   },
 };

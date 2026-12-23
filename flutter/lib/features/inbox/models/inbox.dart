@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 
+import '../../attachments/models/attachment.dart';
 import '../../auth/models/user.dart';
 
 part 'inbox.g.dart';
@@ -47,9 +48,9 @@ class AccountRef {
   String toString() => key;
 }
 
-/// Someone the signed-in account can message, with their presence when
+/// Someone in the signed-in account's workspace, with their presence when
 /// the list was loaded ([online], [lastSeenAt] for users) and whether they
-/// can still be messaged ([isActive]).
+/// can be messaged ([canMessage]: not deactivated, and has the inbox).
 @JsonSerializable(createToJson: false)
 class Contact {
   const Contact({
@@ -60,6 +61,7 @@ class Contact {
     this.online = false,
     this.lastSeenAt,
     this.isActive = true,
+    this.canMessage = true,
     this.avatarUrl,
   });
 
@@ -76,6 +78,8 @@ class Contact {
   final DateTime? lastSeenAt;
   @JsonKey(defaultValue: true)
   final bool isActive;
+  @JsonKey(defaultValue: true)
+  final bool canMessage;
 
   /// Profile photo path on the API (`/api/v1/avatars/...`); `null` = none.
   final String? avatarUrl;
@@ -92,6 +96,7 @@ class Contact {
 }
 
 /// A direct message. [readAt] `null` = the recipient hasn't seen it.
+/// [deletedAt] set = its sender deleted it: no [body], no [attachments].
 @JsonSerializable(createToJson: false)
 class Message {
   const Message({
@@ -101,6 +106,8 @@ class Message {
     required this.body,
     required this.createdAt,
     this.readAt,
+    this.deletedAt,
+    this.attachments = const [],
   });
 
   factory Message.fromJson(Map<String, dynamic> json) =>
@@ -112,8 +119,23 @@ class Message {
   final String body;
   final DateTime createdAt;
   final DateTime? readAt;
+  final DateTime? deletedAt;
+  @JsonKey(defaultValue: <Attachment>[])
+  final List<Attachment> attachments;
 
   bool get seen => readAt != null;
+  bool get deleted => deletedAt != null;
+
+  /// One line for the conversation list.
+  String get preview {
+    if (deleted) return 'Message deleted';
+    if (body.isNotEmpty) return body;
+    return switch (attachments.firstOrNull) {
+      null => '',
+      Attachment(isVoice: true) => '🎤 Voice message',
+      final a => '📎 ${a.fileName}',
+    };
+  }
 
   /// The other side of this message, seen from [me].
   AccountRef other(AccountRef me) => sender == me ? recipient : sender;
@@ -125,6 +147,8 @@ class Message {
     body: body,
     createdAt: createdAt,
     readAt: at,
+    deletedAt: deletedAt,
+    attachments: attachments,
   );
 }
 
@@ -182,11 +206,17 @@ class UnreadCount {
 
 /// Body of `POST .../messages`.
 class SendMessageRequest {
-  const SendMessageRequest(this.body);
+  const SendMessageRequest(this.body, {this.attachmentIds = const []});
 
   final String body;
 
-  Map<String, dynamic> toJson() => {'body': body};
+  /// Uploaded files to send with it.
+  final List<int> attachmentIds;
+
+  Map<String, dynamic> toJson() => {
+    'body': body,
+    if (attachmentIds.isNotEmpty) 'attachmentIds': attachmentIds,
+  };
 }
 
 /// Something pushed by the realtime socket.
@@ -198,6 +228,9 @@ sealed class InboxEvent {
     final data = frame['data'];
     return switch (frame['type']) {
       'message' when data is Map<String, dynamic> => MessageReceived(
+        Message.fromJson(data),
+      ),
+      'messageDeleted' when data is Map<String, dynamic> => MessageDeleted(
         Message.fromJson(data),
       ),
       'read' when data is Map<String, dynamic> => MessagesSeen(
@@ -235,6 +268,13 @@ sealed class InboxEvent {
 /// A message was sent (to or by the signed-in account).
 final class MessageReceived extends InboxEvent {
   const MessageReceived(this.message);
+
+  final Message message;
+}
+
+/// [message] was deleted by its sender (it is now only a marker).
+final class MessageDeleted extends InboxEvent {
+  const MessageDeleted(this.message);
 
   final Message message;
 }

@@ -2,15 +2,24 @@ import '../core/exceptions/app_exception.dart';
 import '../dtos/project/project_schemas.dart';
 import '../dtos/task/create_task_dto.dart';
 import '../dtos/task/update_task_dto.dart';
+import '../entities/account_ref.dart';
+import '../entities/attachment.dart';
 import '../entities/project.dart';
 import '../entities/task.dart';
 import '../entities/user.dart';
 import '../repositories/project_repository.dart';
 import '../repositories/task_repository.dart';
 import '../repositories/user_repository.dart';
+import 'attachment_service.dart';
 
-/// A task with its project and assignee resolved (both optional).
-typedef TaskView = ({Task task, Project? project, User? assignee});
+/// A task with its project and assignee resolved (both optional) and its
+/// files and voice recordings.
+typedef TaskView = ({
+  Task task,
+  Project? project,
+  User? assignee,
+  List<Attachment> attachments,
+});
 
 /// Business logic for tasks. Scoped to the calling admin like projects:
 /// another admin's task is 404, and the project / assignee must be one of
@@ -21,11 +30,12 @@ typedef TaskView = ({Task task, Project? project, User? assignee});
 /// the tasks assigned to that user; others are 404. A task they create
 /// without an assignee is assigned to them, so they keep seeing it.
 class TaskService {
-  TaskService(this._tasks, this._projects, this._users);
+  TaskService(this._tasks, this._projects, this._users, this._attachments);
 
   final TaskRepository _tasks;
   final ProjectRepository _projects;
   final UserRepository _users;
+  final AttachmentService _attachments;
 
   /// Every matching task, ordered for the board: most urgent first, then
   /// earliest due date (none last), then newest. Filtering by a project
@@ -67,12 +77,16 @@ class TaskService {
       }))
         u.id: u,
     };
+    final attachments = await _attachments.of(AttachmentTarget.task, [
+      for (final t in tasks) t.id,
+    ]);
     return [
       for (final t in tasks)
         (
           task: t,
           project: projects[t.projectId],
           assignee: assignees[t.assigneeId],
+          attachments: attachments[t.id] ?? const [],
         ),
     ];
   }
@@ -80,13 +94,27 @@ class TaskService {
   Future<TaskView> getById(int adminId, int id, {int? visibleTo}) async =>
       _view(await _owned(adminId, id, visibleTo));
 
+  /// File [attachmentId] of task [id], for a download.
+  Future<AttachmentContent> attachment(
+    int adminId,
+    int id,
+    int attachmentId, {
+    int? visibleTo,
+  }) async {
+    await _owned(adminId, id, visibleTo);
+    return _attachments.content(AttachmentTarget.task, id, attachmentId);
+  }
+
+  /// [by] is the caller: they can attach only what they uploaded.
   Future<TaskView> create(
     int adminId,
     CreateTaskDto dto, {
+    required AccountRef by,
     int? visibleTo,
   }) async {
     final project = await _ownedProject(adminId, dto.projectId);
     final assignee = await _ownedAssignee(adminId, dto.assigneeId ?? visibleTo);
+    final files = await _attachments.staged(by, dto.attachmentIds);
     final task = await _tasks.create(
       Task(
         id: 0,
@@ -101,7 +129,8 @@ class TaskService {
         createdAt: DateTime.now(),
       ),
     );
-    return (task: task, project: project, assignee: assignee);
+    await _attachments.link(files, AttachmentTarget.task, task.id);
+    return _view(task);
   }
 
   /// Partial update. Moving a card on the board is `{status}` only.
@@ -109,11 +138,19 @@ class TaskService {
     int adminId,
     int id,
     UpdateTaskDto dto, {
+    required AccountRef by,
     int? visibleTo,
   }) async {
     final existing = await _owned(adminId, id, visibleTo);
     if (dto.sent('projectId')) await _ownedProject(adminId, dto.projectId);
     if (dto.sent('assigneeId')) await _ownedAssignee(adminId, dto.assigneeId);
+    await _attachments.change(
+      by,
+      AttachmentTarget.task,
+      id,
+      add: dto.addAttachmentIds,
+      remove: dto.removeAttachmentIds,
+    );
 
     final updated = await _tasks.update(
       existing.copyWith(
@@ -136,7 +173,14 @@ class TaskService {
 
   Future<void> delete(int adminId, int id, {int? visibleTo}) async {
     await _owned(adminId, id, visibleTo);
-    if (!await _tasks.delete(id)) {
+    final deleted = await _attachments.deletingFiles(
+      (repo) async => [
+        for (final a in await repo.findFor(AttachmentTarget.task, {id}))
+          a.storageKey,
+      ],
+      () => _tasks.delete(id),
+    );
+    if (!deleted) {
       throw NotFoundException('Task $id not found');
     }
   }
@@ -173,6 +217,9 @@ class TaskService {
     assignee: t.assigneeId == null
         ? null
         : await _users.findById(t.assigneeId!),
+    attachments:
+        (await _attachments.of(AttachmentTarget.task, [t.id]))[t.id] ??
+        const [],
   );
 
   /// The caller's project [id] (`null` = none). Someone else's or a missing

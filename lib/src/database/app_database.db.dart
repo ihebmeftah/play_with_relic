@@ -16,10 +16,12 @@ import "../models/models.dart"
         DepartmentRow,
         ProjectRow,
         TaskRow,
-        MessageRow;
+        MessageRow,
+        AttachmentRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
+num _number(Object? value) => value as num;
 
 Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
   freezeSnapshot(
@@ -34,6 +36,7 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
         _projectsDefinition,
         _tasksDefinition,
         _messagesDefinition,
+        _attachmentsDefinition,
       ],
     ),
   );
@@ -81,6 +84,9 @@ final class AppDatabase {
 
   /// Typed access to messages.
   MessageRowTable get messages => session.messages;
+
+  /// Typed access to attachments.
+  AttachmentRowTable get attachments => session.attachments;
 
   /// Commits successful work and rolls back callback or SQL failures.
   ///
@@ -161,6 +167,15 @@ final class AppSession implements Session {
       _session,
       _messagesDefinition,
       _decodeMessageRow,
+    ),
+  );
+
+  /// Typed access to attachments in this scope.
+  late final AttachmentRowTable attachments = AttachmentRowTable._(
+    TableQuery<models.AttachmentRow>(
+      _session,
+      _attachmentsDefinition,
+      _decodeAttachmentRow,
     ),
   );
   @override
@@ -2678,6 +2693,15 @@ const _messagesDefinition = TableDefinition("messages", [
     identity: false,
     unique: false,
   ),
+  ColumnDefinition(
+    name: "deleted_at",
+    field: "deletedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
 ]);
 models.MessageRow _decodeMessageRow(List<Object?> row) => models.MessageRow(
   id: decodeValue<int>(row[0]),
@@ -2690,6 +2714,7 @@ models.MessageRow _decodeMessageRow(List<Object?> row) => models.MessageRow(
   body: decodeValue<String>(row[7]),
   createdAt: decodeValue<DateTime>(row[8]),
   readAt: row[9] == null ? null : decodeValue<DateTime>(row[9]),
+  deletedAt: row[10] == null ? null : decodeValue<DateTime>(row[10]),
 );
 
 /// An immutable query over the messages table.
@@ -2738,6 +2763,7 @@ final class MessageRowTable {
     Filter<String>? body,
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? readAt,
+    Filter<DateTime?>? deletedAt,
   }) => MessageRowTable._(
     _query.whereFields({
       "id": ?id,
@@ -2750,6 +2776,7 @@ final class MessageRowTable {
       "body": ?body,
       "createdAt": ?createdAt,
       "readAt": ?readAt,
+      "deletedAt": ?deletedAt,
     }),
   );
 
@@ -2766,6 +2793,7 @@ final class MessageRowTable {
     Filter<String>? body,
     Filter<DateTime>? createdAt,
     Filter<DateTime?>? readAt,
+    Filter<DateTime?>? deletedAt,
   }) => MessageRowTable._(
     _query.whereAnyFields({
       "id": ?id,
@@ -2778,6 +2806,7 @@ final class MessageRowTable {
       "body": ?body,
       "createdAt": ?createdAt,
       "readAt": ?readAt,
+      "deletedAt": ?deletedAt,
     }),
   );
 
@@ -2793,6 +2822,7 @@ final class MessageRowTable {
     Direction? body,
     Direction? createdAt,
     Direction? readAt,
+    Direction? deletedAt,
   }) => MessageRowTable._(
     _query.orderByFields({
       "id": ?id,
@@ -2805,6 +2835,7 @@ final class MessageRowTable {
       "body": ?body,
       "createdAt": ?createdAt,
       "readAt": ?readAt,
+      "deletedAt": ?deletedAt,
     }),
   );
 
@@ -2840,6 +2871,7 @@ abstract interface class MessageRowCreate {
     required String body,
     required DateTime createdAt,
     DateTime? readAt,
+    DateTime? deletedAt,
   });
 }
 
@@ -2857,6 +2889,7 @@ final class _MessageRowCreate implements MessageRowCreate {
     Object? body = _absent,
     Object? createdAt = _absent,
     Object? readAt = _absent,
+    Object? deletedAt = _absent,
   }) => _query.insert({
     if (_provided(orgAdminId)) "orgAdminId": orgAdminId,
     if (_provided(conversationKey)) "conversationKey": conversationKey,
@@ -2867,6 +2900,7 @@ final class _MessageRowCreate implements MessageRowCreate {
     if (_provided(body)) "body": body,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(readAt)) "readAt": readAt,
+    if (_provided(deletedAt)) "deletedAt": deletedAt,
   });
 }
 
@@ -2884,6 +2918,7 @@ abstract interface class MessageRowUpdate {
     String body,
     DateTime createdAt,
     DateTime? readAt,
+    DateTime? deletedAt,
   });
 }
 
@@ -2902,6 +2937,7 @@ final class _MessageRowUpdate implements MessageRowUpdate {
     Object? body = _absent,
     Object? createdAt = _absent,
     Object? readAt = _absent,
+    Object? deletedAt = _absent,
   }) => _query.updateById(key, {
     if (_provided(orgAdminId)) "orgAdminId": orgAdminId,
     if (_provided(conversationKey)) "conversationKey": conversationKey,
@@ -2912,5 +2948,544 @@ final class _MessageRowUpdate implements MessageRowUpdate {
     if (_provided(body)) "body": body,
     if (_provided(createdAt)) "createdAt": createdAt,
     if (_provided(readAt)) "readAt": readAt,
+    if (_provided(deletedAt)) "deletedAt": deletedAt,
   });
+}
+
+const _attachmentsDefinition = TableDefinition("attachments", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "uploader_admin_id",
+    field: "uploaderAdminId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "set null"),
+  ),
+  ColumnDefinition(
+    name: "uploader_user_id",
+    field: "uploaderUserId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "set null"),
+  ),
+  ColumnDefinition(
+    name: "project_id",
+    field: "projectId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("projects", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "task_id",
+    field: "taskId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("tasks", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "message_id",
+    field: "messageId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("messages", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "kind",
+    field: "kind",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "file_name",
+    field: "fileName",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "content_type",
+    field: "contentType",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "size",
+    field: "size",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "duration_ms",
+    field: "durationMs",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "storage_key",
+    field: "storageKey",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: true,
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.AttachmentRow _decodeAttachmentRow(List<Object?> row) =>
+    models.AttachmentRow(
+      id: decodeValue<int>(row[0]),
+      adminId: decodeValue<int>(row[1]),
+      uploaderAdminId: row[2] == null ? null : decodeValue<int>(row[2]),
+      uploaderUserId: row[3] == null ? null : decodeValue<int>(row[3]),
+      projectId: row[4] == null ? null : decodeValue<int>(row[4]),
+      taskId: row[5] == null ? null : decodeValue<int>(row[5]),
+      messageId: row[6] == null ? null : decodeValue<int>(row[6]),
+      kind: decodeValue<String>(row[7]),
+      fileName: decodeValue<String>(row[8]),
+      contentType: decodeValue<String>(row[9]),
+      size: decodeValue<int>(row[10]),
+      durationMs: row[11] == null ? null : decodeValue<int>(row[11]),
+      storageKey: decodeValue<String>(row[12]),
+      createdAt: decodeValue<DateTime>(row[13]),
+    );
+
+/// An immutable query over the attachments table.
+final class AttachmentRowTable {
+  AttachmentRowTable._(this._query);
+  final TableQuery<models.AttachmentRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  AttachmentRowCreate get create => _AttachmentRowCreate(_query);
+
+  /// Creates one row, or returns null on a conflict with the selected unique field.
+  ///
+  /// The conflict value must be supplied and non-null. Other constraint errors
+  /// propagate. Query filters, ordering and pagination are rejected.
+  AttachmentRowCreateIfAbsent get createIfAbsent =>
+      _AttachmentRowCreateIfAbsent(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  AttachmentRowUpdate get update => _AttachmentRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.AttachmentRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.AttachmentRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.AttachmentRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  AttachmentRowTable where({
+    Filter<int>? id,
+    Filter<int>? adminId,
+    Filter<int?>? uploaderAdminId,
+    Filter<int?>? uploaderUserId,
+    Filter<int?>? projectId,
+    Filter<int?>? taskId,
+    Filter<int?>? messageId,
+    Filter<String>? kind,
+    Filter<String>? fileName,
+    Filter<String>? contentType,
+    Filter<int>? size,
+    Filter<int?>? durationMs,
+    Filter<String>? storageKey,
+    Filter<DateTime>? createdAt,
+  }) => AttachmentRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "adminId": ?adminId,
+      "uploaderAdminId": ?uploaderAdminId,
+      "uploaderUserId": ?uploaderUserId,
+      "projectId": ?projectId,
+      "taskId": ?taskId,
+      "messageId": ?messageId,
+      "kind": ?kind,
+      "fileName": ?fileName,
+      "contentType": ?contentType,
+      "size": ?size,
+      "durationMs": ?durationMs,
+      "storageKey": ?storageKey,
+      "createdAt": ?createdAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  AttachmentRowTable whereAny({
+    Filter<int>? id,
+    Filter<int>? adminId,
+    Filter<int?>? uploaderAdminId,
+    Filter<int?>? uploaderUserId,
+    Filter<int?>? projectId,
+    Filter<int?>? taskId,
+    Filter<int?>? messageId,
+    Filter<String>? kind,
+    Filter<String>? fileName,
+    Filter<String>? contentType,
+    Filter<int>? size,
+    Filter<int?>? durationMs,
+    Filter<String>? storageKey,
+    Filter<DateTime>? createdAt,
+  }) => AttachmentRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "adminId": ?adminId,
+      "uploaderAdminId": ?uploaderAdminId,
+      "uploaderUserId": ?uploaderUserId,
+      "projectId": ?projectId,
+      "taskId": ?taskId,
+      "messageId": ?messageId,
+      "kind": ?kind,
+      "fileName": ?fileName,
+      "contentType": ?contentType,
+      "size": ?size,
+      "durationMs": ?durationMs,
+      "storageKey": ?storageKey,
+      "createdAt": ?createdAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  AttachmentRowTable orderBy({
+    Direction? id,
+    Direction? adminId,
+    Direction? uploaderAdminId,
+    Direction? uploaderUserId,
+    Direction? projectId,
+    Direction? taskId,
+    Direction? messageId,
+    Direction? kind,
+    Direction? fileName,
+    Direction? contentType,
+    Direction? size,
+    Direction? durationMs,
+    Direction? storageKey,
+    Direction? createdAt,
+  }) => AttachmentRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "adminId": ?adminId,
+      "uploaderAdminId": ?uploaderAdminId,
+      "uploaderUserId": ?uploaderUserId,
+      "projectId": ?projectId,
+      "taskId": ?taskId,
+      "messageId": ?messageId,
+      "kind": ?kind,
+      "fileName": ?fileName,
+      "contentType": ?contentType,
+      "size": ?size,
+      "durationMs": ?durationMs,
+      "storageKey": ?storageKey,
+      "createdAt": ?createdAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  AttachmentRowTable limit(int count) =>
+      AttachmentRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  AttachmentRowTable offset(int count) =>
+      AttachmentRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.AttachmentRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "attachments.",
+    );
+  }
+
+  /// Atomically increment supplied fields by key, retaining the where scope.
+  AttachmentRowIncrement get increment => _AttachmentRowIncrement(_query);
+
+  /// Atomically decrement supplied fields by key, retaining the where scope.
+  AttachmentRowDecrement get decrement => _AttachmentRowDecrement(_query);
+}
+
+/// Typed creation arguments for attachments.
+abstract interface class AttachmentRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.AttachmentRow> call({
+    required int adminId,
+    int? uploaderAdminId,
+    int? uploaderUserId,
+    int? projectId,
+    int? taskId,
+    int? messageId,
+    required String kind,
+    required String fileName,
+    required String contentType,
+    required int size,
+    int? durationMs,
+    required String storageKey,
+    required DateTime createdAt,
+  });
+}
+
+final class _AttachmentRowCreate implements AttachmentRowCreate {
+  _AttachmentRowCreate(this._query);
+  final TableQuery<models.AttachmentRow> _query;
+  @override
+  Future<models.AttachmentRow> call({
+    Object? adminId = _absent,
+    Object? uploaderAdminId = _absent,
+    Object? uploaderUserId = _absent,
+    Object? projectId = _absent,
+    Object? taskId = _absent,
+    Object? messageId = _absent,
+    Object? kind = _absent,
+    Object? fileName = _absent,
+    Object? contentType = _absent,
+    Object? size = _absent,
+    Object? durationMs = _absent,
+    Object? storageKey = _absent,
+    Object? createdAt = _absent,
+  }) => _query.insert({
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(uploaderAdminId)) "uploaderAdminId": uploaderAdminId,
+    if (_provided(uploaderUserId)) "uploaderUserId": uploaderUserId,
+    if (_provided(projectId)) "projectId": projectId,
+    if (_provided(taskId)) "taskId": taskId,
+    if (_provided(messageId)) "messageId": messageId,
+    if (_provided(kind)) "kind": kind,
+    if (_provided(fileName)) "fileName": fileName,
+    if (_provided(contentType)) "contentType": contentType,
+    if (_provided(size)) "size": size,
+    if (_provided(durationMs)) "durationMs": durationMs,
+    if (_provided(storageKey)) "storageKey": storageKey,
+    if (_provided(createdAt)) "createdAt": createdAt,
+  });
+}
+
+/// Typed partial update arguments for attachments.
+abstract interface class AttachmentRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.AttachmentRow?> call(
+    int key, {
+    int adminId,
+    int? uploaderAdminId,
+    int? uploaderUserId,
+    int? projectId,
+    int? taskId,
+    int? messageId,
+    String kind,
+    String fileName,
+    String contentType,
+    int size,
+    int? durationMs,
+    String storageKey,
+    DateTime createdAt,
+  });
+}
+
+final class _AttachmentRowUpdate implements AttachmentRowUpdate {
+  _AttachmentRowUpdate(this._query);
+  final TableQuery<models.AttachmentRow> _query;
+  @override
+  Future<models.AttachmentRow?> call(
+    int key, {
+    Object? adminId = _absent,
+    Object? uploaderAdminId = _absent,
+    Object? uploaderUserId = _absent,
+    Object? projectId = _absent,
+    Object? taskId = _absent,
+    Object? messageId = _absent,
+    Object? kind = _absent,
+    Object? fileName = _absent,
+    Object? contentType = _absent,
+    Object? size = _absent,
+    Object? durationMs = _absent,
+    Object? storageKey = _absent,
+    Object? createdAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(uploaderAdminId)) "uploaderAdminId": uploaderAdminId,
+    if (_provided(uploaderUserId)) "uploaderUserId": uploaderUserId,
+    if (_provided(projectId)) "projectId": projectId,
+    if (_provided(taskId)) "taskId": taskId,
+    if (_provided(messageId)) "messageId": messageId,
+    if (_provided(kind)) "kind": kind,
+    if (_provided(fileName)) "fileName": fileName,
+    if (_provided(contentType)) "contentType": contentType,
+    if (_provided(size)) "size": size,
+    if (_provided(durationMs)) "durationMs": durationMs,
+    if (_provided(storageKey)) "storageKey": storageKey,
+    if (_provided(createdAt)) "createdAt": createdAt,
+  });
+}
+
+/// Single-column unique constraints that can prevent creation of attachments.
+final class AttachmentRowUnique {
+  const AttachmentRowUnique._(this._field);
+  final String _field;
+
+  /// Conflict target: storageKey.
+  static const storageKey = AttachmentRowUnique._("storageKey");
+}
+
+/// Typed creation arguments with an explicit unique conflict target.
+abstract interface class AttachmentRowCreateIfAbsent {
+  /// Returns the inserted row, or null for a conflict with the selected target.
+  /// The target value must be supplied and non-null; other SQL failures propagate.
+  Future<models.AttachmentRow?> call(
+    AttachmentRowUnique target, {
+    required int adminId,
+    int? uploaderAdminId,
+    int? uploaderUserId,
+    int? projectId,
+    int? taskId,
+    int? messageId,
+    required String kind,
+    required String fileName,
+    required String contentType,
+    required int size,
+    int? durationMs,
+    required String storageKey,
+    required DateTime createdAt,
+  });
+}
+
+final class _AttachmentRowCreateIfAbsent
+    implements AttachmentRowCreateIfAbsent {
+  _AttachmentRowCreateIfAbsent(this._query);
+  final TableQuery<models.AttachmentRow> _query;
+  @override
+  Future<models.AttachmentRow?> call(
+    AttachmentRowUnique target, {
+    Object? adminId = _absent,
+    Object? uploaderAdminId = _absent,
+    Object? uploaderUserId = _absent,
+    Object? projectId = _absent,
+    Object? taskId = _absent,
+    Object? messageId = _absent,
+    Object? kind = _absent,
+    Object? fileName = _absent,
+    Object? contentType = _absent,
+    Object? size = _absent,
+    Object? durationMs = _absent,
+    Object? storageKey = _absent,
+    Object? createdAt = _absent,
+  }) => _query.insertIfAbsent({
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(uploaderAdminId)) "uploaderAdminId": uploaderAdminId,
+    if (_provided(uploaderUserId)) "uploaderUserId": uploaderUserId,
+    if (_provided(projectId)) "projectId": projectId,
+    if (_provided(taskId)) "taskId": taskId,
+    if (_provided(messageId)) "messageId": messageId,
+    if (_provided(kind)) "kind": kind,
+    if (_provided(fileName)) "fileName": fileName,
+    if (_provided(contentType)) "contentType": contentType,
+    if (_provided(size)) "size": size,
+    if (_provided(durationMs)) "durationMs": durationMs,
+    if (_provided(storageKey)) "storageKey": storageKey,
+    if (_provided(createdAt)) "createdAt": createdAt,
+  }, conflictField: target._field);
+}
+
+/// Typed atomic arithmetic arguments for attachments.
+abstract interface class AttachmentRowIncrement {
+  /// Returns the changed row, or null when the key, filters or integer bounds
+  /// do not match. Integer arithmetic stays within signed 64-bit bounds.
+  /// SQLite REAL bounds also return null; PostgreSQL REAL overflow is a SQL error.
+  Future<models.AttachmentRow?> call(int key, {int size});
+}
+
+final class _AttachmentRowIncrement implements AttachmentRowIncrement {
+  _AttachmentRowIncrement(this._query);
+  final TableQuery<models.AttachmentRow> _query;
+  @override
+  Future<models.AttachmentRow?> call(int key, {Object? size = _absent}) =>
+      _query.incrementById(key, {if (_provided(size)) "size": _number(size)});
+}
+
+/// Typed atomic arithmetic arguments for attachments.
+abstract interface class AttachmentRowDecrement {
+  /// Returns the changed row, or null when the key, filters or integer bounds
+  /// do not match. Integer arithmetic stays within signed 64-bit bounds.
+  /// SQLite REAL bounds also return null; PostgreSQL REAL overflow is a SQL error.
+  Future<models.AttachmentRow?> call(int key, {int size});
+}
+
+final class _AttachmentRowDecrement implements AttachmentRowDecrement {
+  _AttachmentRowDecrement(this._query);
+  final TableQuery<models.AttachmentRow> _query;
+  @override
+  Future<models.AttachmentRow?> call(int key, {Object? size = _absent}) =>
+      _query.decrementById(key, {if (_provided(size)) "size": _number(size)});
 }

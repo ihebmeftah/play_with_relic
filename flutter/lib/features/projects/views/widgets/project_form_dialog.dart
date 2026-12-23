@@ -8,6 +8,8 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/form/app_text_field.dart';
 import '../../../../core/widgets/form/server_form_errors.dart';
 import '../../../../core/widgets/loading_button.dart';
+import '../../../attachments/controllers/attachments_controllers.dart';
+import '../../../attachments/views/widgets/attachments_field.dart';
 import '../../../team/controllers/team_controllers.dart';
 import '../../../team/models/department.dart';
 import '../../../team/models/team_member.dart';
@@ -54,7 +56,15 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog>
     (v) => v.trim().length > 150 ? 'Must be at most 150 characters' : null,
   ]);
 
+  final _files = AttachmentsDraft();
+
   bool get _editing => widget.project != null;
+
+  @override
+  void dispose() {
+    _files.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     clearServerErrors();
@@ -73,8 +83,13 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog>
     final navigator = Navigator.of(context);
     final controller = ref.read(projectFormControllerProvider.notifier);
     final ok = _editing
-        ? await controller.edit(widget.project!.id, request)
-        : await controller.create(request);
+        ? await controller.edit(
+            widget.project!.id,
+            request,
+            files: _files.files,
+            removed: _files.removed,
+          )
+        : await controller.create(request, files: _files.files);
     if (!ok) return;
     navigator.pop();
     toaster.success(_editing ? 'Project updated' : 'Project created');
@@ -253,6 +268,12 @@ class _ProjectFormDialogState extends ConsumerState<ProjectFormDialog>
                         overflow: TextOverflow.ellipsis,
                       ),
                     ),
+                  ),
+                  Gap.lg,
+                  AttachmentsField(
+                    draft: _files,
+                    saved: project?.attachments ?? const [],
+                    enabled: !submitting,
                   ),
                 ],
               );

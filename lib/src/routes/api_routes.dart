@@ -1,5 +1,6 @@
 import 'package:relic/relic.dart';
 
+import '../controllers/attachment_controller.dart';
 import '../controllers/auth_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/session_controller.dart';
@@ -22,6 +23,7 @@ import '../middleware/require_permission.dart';
 import '../middleware/require_role.dart';
 import '../entities/permission.dart';
 import '../realtime/realtime_hub.dart';
+import 'attachment_routes.dart';
 import 'auth_routes.dart';
 import 'avatar_routes.dart';
 import 'dashboard_routes.dart';
@@ -50,6 +52,7 @@ RelicRouter buildRouter({
   required ProjectController projectController,
   required TaskController taskController,
   required DashboardController dashboardController,
+  required AttachmentController attachmentController,
   required InboxController inboxController,
   required RealtimeHub realtimeHub,
   RateLimiter? limiter,
@@ -167,6 +170,11 @@ RelicRouter buildRouter({
           ),
         ],
       ),
+    )
+    // Any signed-in account uploads; attaching the file needs the right to
+    // write the project / task / message it goes on.
+    ..inject(
+      AttachmentRoutes(attachmentController, authenticated: authenticated),
     )
     // Any signed-in account: an overview of what they can see.
     ..inject(DashboardRoutes(dashboardController, authenticated: authenticated))

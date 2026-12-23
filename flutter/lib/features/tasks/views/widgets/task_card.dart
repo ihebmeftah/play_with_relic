@@ -68,7 +68,9 @@ class TaskCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
               ],
-              if ((showProject && t.project != null) || t.dueDate != null) ...[
+              if ((showProject && t.project != null) ||
+                  t.dueDate != null ||
+                  t.attachments.isNotEmpty) ...[
                 Gap.sm,
                 Wrap(
                   spacing: AppSpacing.md,
@@ -86,6 +88,11 @@ class TaskCard extends StatelessWidget {
                             : LucideIcons.calendar,
                         text: _dateFormat.format(due),
                         color: overdue ? colors.destructive : null,
+                      ),
+                    if (t.attachments.isNotEmpty)
+                      _Meta(
+                        icon: LucideIcons.paperclip,
+                        text: '${t.attachments.length}',
                       ),
                   ],
                 ),

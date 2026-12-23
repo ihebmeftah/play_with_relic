@@ -22,6 +22,11 @@ class InboxRoutes implements RouterInjectable {
       ..get('/unread-count', authenticated(_controller.unreadCount))
       ..get('$thread/messages', authenticated(_controller.messages))
       ..post('$thread/messages', authenticated(_controller.send))
+      ..delete('/messages/:id', authenticated(_controller.destroy))
+      ..get(
+        '/messages/:id/attachments/:attachmentId',
+        authenticated(_controller.attachment),
+      )
       ..post('$thread/read', authenticated(_controller.read));
   }
 }

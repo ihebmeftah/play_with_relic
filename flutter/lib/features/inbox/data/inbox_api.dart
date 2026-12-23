@@ -28,7 +28,12 @@ abstract class InboxApi {
     @Query('limit') int? limit,
   });
 
-  /// 422 `body` (blank or > 4000 chars).
+  /// Deletes my own message for both sides; returns its marker.
+  @DELETE('/api/v1/inbox/messages/{id}')
+  Future<ApiResponse<Message>> deleteMessage(@Path('id') int id);
+
+  /// 422 `body` (blank without files, or > 4000 chars); 409 a contact who
+  /// can't be messaged.
   @POST('/api/v1/inbox/conversations/{role}/{id}/messages')
   Future<ApiResponse<Message>> send(
     @Path('role') String role,

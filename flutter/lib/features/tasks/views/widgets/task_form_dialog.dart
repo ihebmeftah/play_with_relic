@@ -8,6 +8,8 @@ import '../../../../core/utils/validators.dart';
 import '../../../../core/widgets/form/app_text_field.dart';
 import '../../../../core/widgets/form/server_form_errors.dart';
 import '../../../../core/widgets/loading_button.dart';
+import '../../../attachments/controllers/attachments_controllers.dart';
+import '../../../attachments/views/widgets/attachments_field.dart';
 import '../../../auth/controllers/session_controller.dart';
 import '../../../auth/models/permission.dart';
 import '../../../projects/controllers/projects_controllers.dart';
@@ -65,20 +67,37 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
     (v) => v.trim().length > 200 ? 'Must be at most 200 characters' : null,
   ]);
 
+  final _files = AttachmentsDraft();
+
   bool get _editing => widget.task != null;
+
+  @override
+  void dispose() {
+    _files.dispose();
+    super.dispose();
+  }
 
   Future<void> _submit() async {
     clearServerErrors();
     final form = formKey.currentState;
     if (form == null || !form.saveAndValidate()) return;
 
-    final request = TaskRequest.fromForm(form.value);
     final toaster = ref.read(toasterProvider);
+    if (_files.recording) {
+      toaster.info('Finish the recording first');
+      return;
+    }
+    final request = TaskRequest.fromForm(form.value);
     final navigator = Navigator.of(context);
     final controller = ref.read(taskFormControllerProvider.notifier);
     final ok = _editing
-        ? await controller.edit(widget.task!.id, request)
-        : await controller.create(request);
+        ? await controller.edit(
+            widget.task!.id,
+            request,
+            files: _files.files,
+            removed: _files.removed,
+          )
+        : await controller.create(request, files: _files.files);
     if (!ok) return;
     navigator.pop();
     toaster.success(_editing ? 'Task updated' : 'Task created');
@@ -118,7 +137,7 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
     final busy = submitting || deleting;
     final user = ref.watch(sessionControllerProvider).value;
     final canDelete = _editing && (user?.can(Permission.tasksDelete) ?? false);
-    // Opened with delete only: the fields are read-only.
+    // Opened to delete it, or to get its files: the fields are read-only.
     final canSave = !_editing || (user?.can(Permission.tasksUpdate) ?? false);
     final projects =
         ref.watch(projectOptionsProvider).value ?? const <Project>[];
@@ -128,9 +147,17 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
     final initialStatus = task?.status ?? widget.status ?? TaskStatus.todo;
 
     return ShadDialog(
-      title: Text(_editing ? 'Edit task' : 'New task'),
+      title: Text(
+        !canSave
+            ? 'Task details'
+            : _editing
+            ? 'Edit task'
+            : 'New task',
+      ),
       description: Text(
-        _editing
+        !canSave
+            ? 'You can read this task but not change it.'
+            : _editing
             ? 'Update ${task!.title}.'
             : 'Add it to a project, or keep it as a standalone task.',
       ),
@@ -147,7 +174,7 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
           ),
         ShadButton.outline(
           onPressed: busy ? null : () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(canSave ? 'Cancel' : 'Close'),
         ),
         if (canSave)
           LoadingButton(
@@ -287,6 +314,14 @@ class _TaskFormDialogState extends ConsumerState<TaskFormDialog>
                     allowDeselection: true,
                     formatDate: _dateFormat.format,
                     width: double.infinity,
+                  ),
+                  Gap.lg,
+                  AttachmentsField(
+                    draft: _files,
+                    saved: task?.attachments ?? const [],
+                    allowVoice: true,
+                    enabled: !busy,
+                    readOnly: !canSave,
                   ),
                 ],
               );

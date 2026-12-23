@@ -5,6 +5,8 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../app/di/core_providers.dart';
 import '../../../app/di/injection.dart';
+import '../../attachments/controllers/attachments_controllers.dart';
+import '../../attachments/models/attachment.dart';
 import '../../auth/controllers/session_controller.dart';
 import '../../auth/models/permission.dart';
 import '../data/inbox_repository.dart';
@@ -170,6 +172,9 @@ class InboxUnread extends _$InboxUnread {
         case MessageReceived(:final message)
             when message.recipient == me && !message.seen:
           state = AsyncData(count + 1);
+        case MessageDeleted(:final message)
+            when message.recipient == me && !message.seen:
+          state = AsyncData(math.max(0, count - 1));
         case MessagesSeen(:final reader, :final messageIds) when reader == me:
           state = AsyncData(math.max(0, count - messageIds.length));
         default:
@@ -217,6 +222,19 @@ class InboxConversations extends _$InboxConversations {
           ),
           for (final (j, c) in rows.indexed)
             if (j != i) c,
+        ]);
+      case MessageDeleted(:final message):
+        final other = message.other(me);
+        final unseen = message.sender == other && !message.seen;
+        state = AsyncData([
+          for (final c in rows)
+            if (c.contact.ref == other)
+              c.copyWith(
+                lastMessage: c.lastMessage?.id == message.id ? message : null,
+                unreadCount: math.max(0, c.unreadCount - (unseen ? 1 : 0)),
+              )
+            else
+              c,
         ]);
       case MessagesSeen(:final reader, :final sender, :final messageIds):
         state = AsyncData([
@@ -304,6 +322,8 @@ class InboxThread extends _$InboxThread {
       case MessageReceived(:final message) when message.other(me) == contact:
         state = AsyncData(thread.copyWith(messages: _merge(thread, message)));
         if (message.sender == contact) unawaited(_markRead());
+      case MessageDeleted(:final message) when message.other(me) == contact:
+        state = AsyncData(thread.copyWith(messages: _replace(thread, message)));
       case MessagesSeen(:final reader, :final sender, :final messageIds)
           when {reader, sender}.containsAll({me, contact}):
         state = AsyncData(
@@ -318,12 +338,33 @@ class InboxThread extends _$InboxThread {
     }
   }
 
-  /// Sends [body]. Returns `null` on success, or the error to show.
-  Future<Object?> send(String body) async {
+  /// Deletes my message [id]; it stays as a marker. Returns `null` on
+  /// success, or the error to show.
+  Future<Object?> deleteMessage(int id) async {
     try {
-      final message = await ref
-          .read(inboxRepositoryProvider)
-          .send(contact, body);
+      final marker = await ref.read(inboxRepositoryProvider).deleteMessage(id);
+      if (!ref.mounted) return null;
+      final thread = state.value;
+      if (thread != null) {
+        state = AsyncData(thread.copyWith(messages: _replace(thread, marker)));
+      }
+      return null;
+    } catch (e) {
+      return e;
+    }
+  }
+
+  /// Uploads [files], then sends them with [body]. Returns `null` on
+  /// success, or the error to show.
+  Future<Object?> send(String body, {List<DraftFile> files = const []}) async {
+    final repository = ref.read(inboxRepositoryProvider);
+    final attachments = ref.read(attachmentsRepositoryProvider);
+    try {
+      final message = await repository.send(
+        contact,
+        body,
+        attachmentIds: await attachments.uploadAll(files),
+      );
       if (!ref.mounted) return null;
       final thread = state.value;
       if (thread != null) {
@@ -383,6 +424,10 @@ class InboxThread extends _$InboxThread {
       _marking = false;
     }
   }
+
+  static List<Message> _replace(ThreadState thread, Message message) => [
+    for (final m in thread.messages) m.id == message.id ? message : m,
+  ];
 
   static List<Message> _merge(ThreadState thread, Message message) {
     if (thread.messages.any((m) => m.id == message.id)) return thread.messages;

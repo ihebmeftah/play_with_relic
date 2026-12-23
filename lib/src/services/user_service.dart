@@ -12,6 +12,7 @@ import '../repositories/admin_repository.dart';
 import '../repositories/department_repository.dart';
 import '../repositories/refresh_token_repository.dart';
 import '../repositories/user_repository.dart';
+import 'attachment_service.dart';
 import 'email_rules.dart';
 import 'realtime.dart';
 
@@ -32,6 +33,7 @@ class UserService {
     this._admins,
     this._departments,
     this._hasher, {
+    this._attachments,
     this._refreshTokens,
     this._publisher = const NoopRealtimePublisher(),
     this._presence = const NoPresence(),
@@ -41,6 +43,7 @@ class UserService {
   final AdminRepository _admins;
   final DepartmentRepository _departments;
   final PasswordHasher _hasher;
+  final AttachmentService? _attachments;
   final RefreshTokenRepository? _refreshTokens;
   final RealtimePublisher _publisher;
   final PresenceRegistry _presence;
@@ -142,7 +145,14 @@ class UserService {
   Future<void> delete(int adminId, int id, {int? actingUserId}) async {
     if (actingUserId == id) throw _notYourself;
     await getById(adminId, id);
-    if (!await _users.delete(id)) {
+    // Their messages go with them (cascade), and so do the files in those.
+    final deleted =
+        await _attachments?.deletingFiles(
+          (repo) => repo.keysOfUserMessages(id),
+          () => _users.delete(id),
+        ) ??
+        await _users.delete(id);
+    if (!deleted) {
       throw NotFoundException('User $id not found');
     }
   }

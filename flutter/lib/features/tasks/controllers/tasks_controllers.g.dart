@@ -185,7 +185,7 @@ final class TaskFormControllerProvider
 }
 
 String _$taskFormControllerHash() =>
-    r'860932ea1740bb5986a306a8ee626d7d248d2c47';
+    r'9e0ca9909415e63e7cb268d6396ecee0d4cfa4c3';
 
 /// Create/edit task form. Refreshes every board on success.
 

@@ -102,7 +102,7 @@ class AppConfig {
   /// that sets it; otherwise clients could fake their IP).
   final bool trustProxy;
 
-  /// Where uploaded files (profile photos) are written.
+  /// Where uploaded files (profile photos, attachments) are written.
   final String uploadsDir;
 
   /// Resolve session IPs to a city/country with ip-api.com (sends the IP to

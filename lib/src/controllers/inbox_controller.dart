@@ -1,6 +1,7 @@
 import 'package:relic/relic.dart';
 
 import '../core/exceptions/app_exception.dart';
+import '../core/http/attachment_response.dart';
 import '../core/http/json_response.dart';
 import '../core/http/path_params.dart';
 import '../core/http/request_extensions.dart';
@@ -61,11 +62,36 @@ class InboxController {
   /// POST /api/v1/inbox/conversations/:role/:contactId/messages
   Future<Response> send(Request req) async {
     final dto = SendMessageDto.validated(await req.readJsonObject());
-    final message = await _service.send(_me(req), _contact(req), dto.body);
+    final message = await _service.send(
+      _me(req),
+      _contact(req),
+      dto.body,
+      attachmentIds: dto.attachmentIds,
+    );
     return JsonResponse.created({
       'data': MessageResponseDto.fromEntity(message).toJson(),
     });
   }
+
+  /// DELETE /api/v1/inbox/messages/:id — returns the "deleted" marker.
+  Future<Response> destroy(Request req) async {
+    final message = await _service.delete(
+      _me(req),
+      req.pathParameters.get(idParam),
+    );
+    return JsonResponse.ok({
+      'data': MessageResponseDto.fromEntity(message).toJson(),
+    });
+  }
+
+  /// GET /api/v1/inbox/messages/:id/attachments/:attachmentId — the file.
+  Future<Response> attachment(Request req) async => attachmentResponse(
+    await _service.attachment(
+      _me(req),
+      req.pathParameters.get(idParam),
+      req.pathParameters.get(attachmentIdParam),
+    ),
+  );
 
   /// POST /api/v1/inbox/conversations/:role/:contactId/read
   Future<Response> read(Request req) async {

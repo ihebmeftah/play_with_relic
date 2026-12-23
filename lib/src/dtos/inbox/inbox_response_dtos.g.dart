@@ -29,6 +29,17 @@ _MessageResponseDto _$MessageResponseDtoFromJson(Map<String, dynamic> json) =>
       readAt: json['readAt'] == null
           ? null
           : DateTime.parse(json['readAt'] as String),
+      deletedAt: json['deletedAt'] == null
+          ? null
+          : DateTime.parse(json['deletedAt'] as String),
+      attachments:
+          (json['attachments'] as List<dynamic>?)
+              ?.map(
+                (e) =>
+                    AttachmentResponseDto.fromJson(e as Map<String, dynamic>),
+              )
+              .toList() ??
+          const <AttachmentResponseDto>[],
     );
 
 Map<String, dynamic> _$MessageResponseDtoToJson(_MessageResponseDto instance) =>
@@ -39,6 +50,8 @@ Map<String, dynamic> _$MessageResponseDtoToJson(_MessageResponseDto instance) =>
       'body': instance.body,
       'createdAt': instance.createdAt.toIso8601String(),
       'readAt': instance.readAt?.toIso8601String(),
+      'deletedAt': instance.deletedAt?.toIso8601String(),
+      'attachments': instance.attachments.map((e) => e.toJson()).toList(),
     };
 
 _ContactDto _$ContactDtoFromJson(Map<String, dynamic> json) => _ContactDto(
@@ -51,6 +64,7 @@ _ContactDto _$ContactDtoFromJson(Map<String, dynamic> json) => _ContactDto(
       ? null
       : DateTime.parse(json['lastSeenAt'] as String),
   isActive: json['isActive'] as bool? ?? true,
+  canMessage: json['canMessage'] as bool? ?? true,
   avatarUrl: json['avatarUrl'] as String?,
 );
 
@@ -63,6 +77,7 @@ Map<String, dynamic> _$ContactDtoToJson(_ContactDto instance) =>
       'online': instance.online,
       'lastSeenAt': instance.lastSeenAt?.toIso8601String(),
       'isActive': instance.isActive,
+      'canMessage': instance.canMessage,
       'avatarUrl': instance.avatarUrl,
     };
 

@@ -9,6 +9,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/theme_extensions.dart';
 import '../../../core/widgets/state_views.dart';
+import '../../attachments/views/widgets/attachment_tile.dart';
 import '../../auth/controllers/session_controller.dart';
 import '../../auth/models/permission.dart';
 import '../../tasks/models/task_requests.dart';
@@ -117,6 +118,20 @@ class ProjectDetailScreen extends ConsumerWidget {
                       ? () => showTaskDialog(context, projectId: value.id)
                       : null,
                 ),
+                if (value.attachments.isNotEmpty) ...[
+                  Gap.lg,
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final a in value.attachments)
+                        AttachmentTile(
+                          key: ValueKey('attachment-${a.id}'),
+                          attachment: a,
+                        ),
+                    ],
+                  ),
+                ],
                 Gap.xl,
                 TaskBoardView(
                   filter: TaskFilter(projectId: value.id),

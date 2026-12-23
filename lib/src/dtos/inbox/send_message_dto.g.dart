@@ -7,7 +7,17 @@ part of 'send_message_dto.dart';
 // **************************************************************************
 
 _SendMessageDto _$SendMessageDtoFromJson(Map<String, dynamic> json) =>
-    _SendMessageDto(body: json['body'] as String);
+    _SendMessageDto(
+      body: json['body'] as String? ?? '',
+      attachmentIds:
+          (json['attachmentIds'] as List<dynamic>?)
+              ?.map((e) => (e as num).toInt())
+              .toList() ??
+          const <int>[],
+    );
 
 Map<String, dynamic> _$SendMessageDtoToJson(_SendMessageDto instance) =>
-    <String, dynamic>{'body': instance.body};
+    <String, dynamic>{
+      'body': instance.body,
+      'attachmentIds': instance.attachmentIds,
+    };

@@ -1,3 +1,4 @@
+import '../attachment/attachment_response_dto.dart';
 import '../auth/avatar_url.dart';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
@@ -5,6 +6,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../../entities/account.dart';
 import '../../entities/account_ref.dart';
 import '../../entities/message.dart';
+import '../../entities/permission.dart';
 import '../../entities/role.dart';
 
 part 'inbox_response_dtos.freezed.dart';
@@ -24,6 +26,8 @@ abstract class AccountRefDto with _$AccountRefDto {
 }
 
 /// A message. `readAt` `null` = not seen yet by the recipient.
+/// `deletedAt` set = deleted by its sender: `body` is empty and there are no
+/// `attachments`, whatever it held.
 @freezed
 abstract class MessageResponseDto with _$MessageResponseDto {
   // ignore: invalid_annotation_target
@@ -35,6 +39,8 @@ abstract class MessageResponseDto with _$MessageResponseDto {
     required String body,
     required DateTime createdAt,
     DateTime? readAt,
+    DateTime? deletedAt,
+    @Default(<AttachmentResponseDto>[]) List<AttachmentResponseDto> attachments,
   }) = _MessageResponseDto;
 
   factory MessageResponseDto.fromJson(Map<String, dynamic> json) =>
@@ -44,15 +50,21 @@ abstract class MessageResponseDto with _$MessageResponseDto {
     id: m.id,
     sender: AccountRefDto.fromEntity(m.sender),
     recipient: AccountRefDto.fromEntity(m.recipient),
-    body: m.body,
+    body: m.isDeleted ? '' : m.body,
     createdAt: m.createdAt.toUtc(),
     readAt: m.readAt?.toUtc(),
+    deletedAt: m.deletedAt?.toUtc(),
+    attachments: [
+      if (!m.isDeleted)
+        for (final a in m.attachments) AttachmentResponseDto.fromEntity(a),
+    ],
   );
 }
 
-/// Someone the caller can message, with their presence. `lastSeenAt` is
-/// only recorded for users; `isActive` is `false` for a deactivated user
-/// (can't be messaged).
+/// Someone in the caller's workspace, with their presence. `lastSeenAt` is
+/// only recorded for users; `isActive` is `false` for a deactivated user.
+/// `canMessage` is `false` for them and for users without the `inbox`
+/// permission: their presence shows, but they can't be messaged.
 @freezed
 abstract class ContactDto with _$ContactDto {
   const factory ContactDto({
@@ -63,6 +75,7 @@ abstract class ContactDto with _$ContactDto {
     @Default(false) bool online,
     DateTime? lastSeenAt,
     @Default(true) bool isActive,
+    @Default(true) bool canMessage,
 
     /// Profile photo, relative to the API base (`/api/v1/avatars/...`).
     String? avatarUrl,
@@ -86,6 +99,7 @@ abstract class ContactDto with _$ContactDto {
           UserAccount(:final user) => user.isActive,
           AdminAccount() => true,
         },
+        canMessage: a.can(Permission.inbox) && isActiveAccount(a),
         avatarUrl: avatarUrlOf(a.avatar),
       );
 }

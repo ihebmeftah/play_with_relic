@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:relic/relic.dart';
 
 import 'config/app_config.dart';
+import 'controllers/attachment_controller.dart';
 import 'controllers/auth_controller.dart';
 import 'controllers/department_controller.dart';
 import 'controllers/inbox_controller.dart';
@@ -21,6 +22,7 @@ import 'core/redis/infrastructure.dart';
 import 'core/security/password_hasher.dart';
 import 'core/security/refresh_token_codec.dart';
 import 'core/security/token_service.dart';
+import 'core/storage/file_attachment_storage.dart';
 import 'core/storage/file_avatar_storage.dart';
 import 'database/connection.dart';
 import 'entities/admin.dart';
@@ -30,6 +32,7 @@ import 'middleware/request_id.dart';
 import 'middleware/request_logger.dart';
 import 'core/exceptions/app_exception.dart';
 import 'repositories/admin_repository.dart';
+import 'repositories/attachment_repository.dart';
 import 'repositories/cached/cached_account_repositories.dart';
 import 'repositories/cached/cached_session_repository.dart';
 import 'repositories/cached/versioned_work_repositories.dart';
@@ -42,6 +45,8 @@ import 'repositories/task_repository.dart';
 import 'repositories/user_repository.dart';
 import 'realtime/realtime_hub.dart';
 import 'routes/api_routes.dart';
+import 'services/attachment_service.dart';
+import 'services/attachment_storage.dart';
 import 'services/auth_service.dart';
 import 'services/department_service.dart';
 import 'services/avatar_storage.dart';
@@ -64,7 +69,8 @@ import 'services/workspace.dart';
 /// unmatched routes).
 ///
 /// [geoLocator] and [avatarStorage] default to ip-api.com (when
-/// `GEOIP_LOOKUP` is on) and files under `UPLOADS_DIR/avatars`; tests pass
+/// `GEOIP_LOOKUP` is on) and files under `UPLOADS_DIR/avatars`, and
+/// [attachmentStorage] to files under `UPLOADS_DIR/attachments`; tests pass
 /// their own.
 ///
 /// [infra] is the shared store + message bus (Redis, see
@@ -76,6 +82,7 @@ RelicApp buildApp(
   required AppDatabase database,
   GeoLocator? geoLocator,
   AvatarStorage? avatarStorage,
+  AttachmentStorage? attachmentStorage,
   Infrastructure? infra,
 }) {
   final shared = infra ?? Infrastructure.inMemory();
@@ -91,6 +98,11 @@ RelicApp buildApp(
     store,
   );
   final tasks = VersionedTaskRepository(OrmTaskRepository(database), store);
+  final attachments = AttachmentService(
+    OrmAttachmentRepository(database),
+    attachmentStorage ??
+        FileAttachmentStorage(Directory('${config.uploadsDir}/attachments')),
+  );
   final limiter = config.rateLimit ? RateLimiter(store) : null;
   final hasher = BcryptPasswordHasher(cost: config.auth.bcryptCost);
   final tokens = JwtTokenService(
@@ -118,6 +130,7 @@ RelicApp buildApp(
     admins,
     departments,
     hasher,
+    attachments: attachments,
     refreshTokens: refreshTokens,
     publisher: realtimeHub,
     presence: realtimeHub,
@@ -168,11 +181,14 @@ RelicApp buildApp(
     userController: UserController(userService),
     departmentController: DepartmentController(DepartmentService(departments)),
     projectController: ProjectController(
-      ProjectService(projects, departments, users),
+      ProjectService(projects, departments, users, attachments),
     ),
-    taskController: TaskController(TaskService(tasks, projects, users)),
+    taskController: TaskController(
+      TaskService(tasks, projects, users, attachments),
+    ),
+    attachmentController: AttachmentController(attachments),
     dashboardController: DashboardController(
-      DashboardService(tasks, projects, users, realtimeHub),
+      DashboardService(tasks, projects, users, realtimeHub, attachments),
       cache: store,
     ),
     inboxController: InboxController(
@@ -180,6 +196,7 @@ RelicApp buildApp(
         OrmMessageRepository(database),
         admins,
         users,
+        attachments,
         publisher: realtimeHub,
         presence: realtimeHub,
       ),

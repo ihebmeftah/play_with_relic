@@ -22,6 +22,12 @@ abstract class UpdateProjectDto with _$UpdateProjectDto {
     int? departmentId,
     int? leadId,
 
+    /// The caller's staged uploads to attach.
+    @Default(<int>[]) List<int> addAttachmentIds,
+
+    /// Attachments of this project to delete.
+    @Default(<int>[]) List<int> removeAttachmentIds,
+
     /// Keys present in the body: for nullable fields, present + `null`
     /// means "clear", absent means "unchanged".
     // ignore: invalid_annotation_target

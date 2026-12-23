@@ -1,10 +1,13 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
+import '../../entities/attachment.dart';
 import '../../entities/project.dart';
 import '../../entities/task.dart';
 import '../../entities/task_enums.dart';
 import '../../entities/user.dart';
 import '../project/project_schemas.dart';
+
+import '../attachment/attachment_response_dto.dart';
 
 part 'task_response_dto.freezed.dart';
 part 'task_response_dto.g.dart';
@@ -49,6 +52,7 @@ abstract class TaskResponseDto with _$TaskResponseDto {
     TaskAssigneeDto? assignee,
     required DateTime createdAt,
     DateTime? updatedAt,
+    @Default(<AttachmentResponseDto>[]) List<AttachmentResponseDto> attachments,
   }) = _TaskResponseDto;
 
   factory TaskResponseDto.fromJson(Map<String, dynamic> json) =>
@@ -58,6 +62,7 @@ abstract class TaskResponseDto with _$TaskResponseDto {
     Task t, {
     Project? project,
     User? assignee,
+    List<Attachment> attachments = const [],
   }) => TaskResponseDto(
     id: t.id,
     title: t.title,
@@ -77,5 +82,8 @@ abstract class TaskResponseDto with _$TaskResponseDto {
           ),
     createdAt: t.createdAt.toUtc(),
     updatedAt: t.updatedAt?.toUtc(),
+    attachments: [
+      for (final a in attachments) AttachmentResponseDto.fromEntity(a),
+    ],
   );
 }

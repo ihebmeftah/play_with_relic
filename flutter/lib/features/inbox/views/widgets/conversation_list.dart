@@ -225,8 +225,10 @@ class _Tile extends StatelessWidget {
                 Expanded(
                   child: Text(
                     last == null
-                        ? 'Say hello 👋'
-                        : '${mine ? 'You: ' : ''}${last.body}',
+                        ? c.canMessage
+                              ? 'Say hello 👋'
+                              : 'No inbox access'
+                        : '${mine ? 'You: ' : ''}${last.preview}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: context.text.muted.copyWith(

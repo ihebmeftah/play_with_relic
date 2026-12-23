@@ -191,6 +191,7 @@ final _taskSchemas = <String, Object?>{
       'assignee',
       'createdAt',
       'updatedAt',
+      'attachments',
     ],
     'properties': {
       'id': {'type': 'integer', 'format': 'int64', 'example': 12},
@@ -221,6 +222,7 @@ final _taskSchemas = <String, Object?>{
         },
       },
       'createdAt': {'type': 'string', 'format': 'date-time'},
+      'attachments': _attachmentList,
       'updatedAt': {
         'type': ['string', 'null'],
         'format': 'date-time',
@@ -239,6 +241,9 @@ final _taskSchemas = <String, Object?>{
         'example': 'Design the landing page',
       },
       ..._taskWriteProperties,
+      'attachmentIds': _attachmentIds(
+        'Your staged uploads (`POST /attachments`) to attach.',
+      ),
     },
   },
   'UpdateTaskRequest': {
@@ -250,6 +255,7 @@ final _taskSchemas = <String, Object?>{
     'properties': {
       'title': {'type': 'string', 'maxLength': 200},
       ..._taskWriteProperties,
+      ..._attachmentChanges,
     },
   },
 };

@@ -16,6 +16,13 @@ class FakeMessageRepository implements MessageRepository {
   }
 
   @override
+  Future<Message?> findById(int id) async => rows[id];
+
+  @override
+  Future<Message> markDeleted(int id, DateTime at) async =>
+      rows[id] = rows[id]!.copyWith(deletedAt: at);
+
+  @override
   Future<List<Message>> findConversation(
     String conversationKey, {
     int? beforeId,
@@ -45,7 +52,7 @@ class FakeMessageRepository implements MessageRepository {
 
   @override
   Future<List<Message>> findUnreadFor(AccountRef account) async => rows.values
-      .where((m) => m.recipient == account && m.readAt == null)
+      .where((m) => m.recipient == account && m.readAt == null && !m.isDeleted)
       .toList();
 
   @override
@@ -58,7 +65,8 @@ class FakeMessageRepository implements MessageRepository {
     for (final m in rows.values.toList()) {
       if (_key(m) == conversationKey &&
           m.recipient == recipient &&
-          m.readAt == null) {
+          m.readAt == null &&
+          !m.isDeleted) {
         rows[m.id] = m.copyWith(readAt: readAt);
         ids.add(m.id);
       }

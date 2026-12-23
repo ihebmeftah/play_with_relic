@@ -1,6 +1,7 @@
 import 'package:relic/relic.dart';
 
 import '../core/exceptions/app_exception.dart';
+import '../core/http/attachment_response.dart';
 import '../core/http/json_response.dart';
 import '../core/http/path_params.dart';
 import '../core/http/request_extensions.dart';
@@ -9,6 +10,7 @@ import '../dtos/task/task_response_dto.dart';
 import '../dtos/task/update_task_dto.dart';
 import '../entities/task_enums.dart';
 import '../entities/permission.dart';
+import '../middleware/authenticate.dart';
 import '../middleware/require_permission.dart';
 import '../services/task_service.dart';
 
@@ -49,7 +51,12 @@ class TaskController {
     final dto = CreateTaskDto.validated(await req.readJsonObject());
     return JsonResponse.created({
       'data': _json(
-        await _service.create(req.orgId, dto, visibleTo: _visibleTo(req)),
+        await _service.create(
+          req.orgId,
+          dto,
+          by: req.account.ref,
+          visibleTo: _visibleTo(req),
+        ),
       ),
     });
   }
@@ -60,7 +67,13 @@ class TaskController {
     final dto = UpdateTaskDto.validated(await req.readJsonObject());
     return JsonResponse.ok({
       'data': _json(
-        await _service.update(req.orgId, id, dto, visibleTo: _visibleTo(req)),
+        await _service.update(
+          req.orgId,
+          id,
+          dto,
+          by: req.account.ref,
+          visibleTo: _visibleTo(req),
+        ),
       ),
     });
   }
@@ -74,6 +87,16 @@ class TaskController {
     );
     return JsonResponse.noContent();
   }
+
+  /// GET /api/v1/tasks/:id/attachments/:attachmentId — the file.
+  Future<Response> attachment(Request req) async => attachmentResponse(
+    await _service.attachment(
+      req.orgId,
+      req.pathParameters.get(idParam),
+      req.pathParameters.get(attachmentIdParam),
+      visibleTo: _visibleTo(req),
+    ),
+  );
 
   static int? _visibleTo(Request req) => req.visibleTo(Permission.tasksViewAll);
 
@@ -102,5 +125,6 @@ class TaskController {
     v.task,
     project: v.project,
     assignee: v.assignee,
+    attachments: v.attachments,
   ).toJson();
 }
