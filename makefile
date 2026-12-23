@@ -1,10 +1,15 @@
-.PHONY: serve dev test test-unit analyze format check gen gen-orm migration-draft watch db-up db-down db-reset db-logs db-psql
+.PHONY: serve dev seed test test-unit analyze format check gen gen-orm migration-draft watch db-up db-down db-reset db-logs db-psql
 
 serve:
 	dart run bin/play_with_relic.dart
 
 dev:
 	dart run --enable-vm-service bin/play_with_relic.dart
+
+# Demo data (dev only): admin@admin.com + user1..5@gmail.com, password useruser.
+# Does nothing when the demo admin already exists.
+seed:
+	dart run bin/seed.dart
 
 # Integration tests need the database: run `make db-up` first.
 test:

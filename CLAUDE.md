@@ -11,6 +11,7 @@ REST API in Dart on [Relic](https://docs.dartrelic.dev/) 2.1.x (`package:relic`)
 - `make db-up` — start PostgreSQL 17 + Redis 7 + pgAdmin (docker compose, reads `.env`). `make redis-cli` / `make redis-logs`. `make db-down` stops, `make db-reset` **deletes all data**, `make db-psql` opens psql, `make db-logs`
 - `make serve` / `dart run bin/play_with_relic.dart` — run on <http://127.0.0.1:8080> (exits with a hint if Postgres is unreachable)
 - `make dev` — run with hot reload (`--enable-vm-service`)
+- `make seed` — demo workspace (`bin/seed.dart` → `lib/src/seed/`, content in `demo_data.dart`): `admin@admin.com` + `user1..5@gmail.com`, password `useruser`; no-op when that admin exists
 - `make gen` — runs `make gen-orm` (ORM client from `models/models.dart` → `database/app_database.db.dart` + `.snapshot.dart`) then `build_runner build` (`*.g.dart` / `*.freezed.dart`). Run after changing any `@freezed` class or `@Table` model; `make watch` covers freezed only
 - `make migration-draft V=3 NAME=add_x FROM=v002_add_auth_to_users` — draft the next reviewed migration into `database/migrations/` (`FROM` = latest migration), then append it to `migrations/history.dart`. Guide: `docs/database-migrations.md`
 - `dart analyze` — must report **No issues found!** before finishing. Generated files are excluded from analysis, so also run `dart test` (compile errors in generated code only show there)
