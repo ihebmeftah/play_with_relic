@@ -14,7 +14,6 @@ It currently exposes one resource, `users`, built so that new resources can copy
 - [Project structure](#project-structure)
 - [Layers in detail](#layers-in-detail)
 - [Middleware](#middleware)
-- [API reference](#api-reference)
 - [Configuration](#configuration)
 - [Database](#database)
 - [Testing](#testing)
@@ -309,39 +308,6 @@ Writing your own: [docs/adding-middleware.md](docs/adding-middleware.md). How `a
 ```
 
 In a terminal the method is colored by verb (GET green, POST blue, PUT/PATCH cyan, DELETE red) and the status by class (2xx green, 3xx cyan, 4xx yellow, 5xx red). Durations over 500 ms are yellow, and over 1 s red. Colors turn off automatically when the output isn't a terminal; set `NO_COLOR=1` to force plain text. The last column is the `x-request-id`, so you can match a log line to a client report.
-
----
-
-## API reference
-
-**Swagger UI:** <http://127.0.0.1:8080/docs> (the spec itself is at `/openapi.json`). It is written by hand in [lib/src/docs/openapi_spec.dart](lib/src/docs/openapi_spec.dart): update it with every endpoint change. `test/integration/docs_api_test.dart` fails if it documents a route that does not exist. To call protected routes: run `POST /api/v1/auth/login`, copy `accessToken`, click **Authorize** and paste it.
-
-All responses are JSON. Successful payloads are wrapped in `{"data": ...}`; errors in `{"error": {"status", "message", "details?"}}`.
-
-| Method | Path | Auth | Success | Errors |
-| --- | --- | --- | --- | --- |
-| GET | `/health` | – | 200 `{status, database, uptimeSeconds}` | 503 if the DB is down |
-| GET | `/docs` | – | 200 Swagger UI (HTML) | |
-| GET | `/openapi.json` | – | 200 OpenAPI 3.1 spec (not wrapped in `data`) | |
-| POST | `/api/v1/auth/login` | – | 200 `{accessToken, tokenType, expiresIn, user}` | 401 wrong credentials, 422 |
-| GET | `/api/v1/auth/me` | any token | 200 current user | 401 |
-| POST | `/api/v1/auth/register` | admin | 201 | 401, 403, 409, 422 |
-| GET | `/api/v1/users` | any token | 200 list | 401 |
-| GET | `/api/v1/users/:id` | any token | 200 | 400 non-numeric id, 401, 404 |
-| POST | `/api/v1/users` | admin | 201 | 400 bad JSON, 401, 403, 409 duplicate email, 422 |
-| PUT / PATCH | `/api/v1/users/:id` | admin | 200 (partial update) | 400, 401, 403, 404, 409 (incl. last admin), 422 |
-| DELETE | `/api/v1/users/:id` | admin | 204 | 401, 403, 404, 409 last admin |
-
-Full details (bodies, rules, examples): Swagger UI at <http://127.0.0.1:8080/docs>.
-
-Unknown routes return a JSON 404. A wrong method on a known route returns 405 with an `allow` header.
-
-User object:
-
-```json
-{ "id": 1, "name": "Ada", "email": "ada@example.com", "role": "user",
-  "createdAt": "2026-12-01T22:05:30.010418Z", "updatedAt": null }
-```
 
 ---
 
