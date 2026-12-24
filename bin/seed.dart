@@ -17,9 +17,14 @@ Future<void> main() async {
       return;
     }
     await migrateDatabase(database);
-    if (!await seedDemo(config, database)) {
-      print('✅ $demoAdminEmail already exists in ${db.name}: nothing changed');
-      return;
+    switch (await seedDemo(config, database)) {
+      case SeedOutcome.unchanged:
+        print('✅ $demoAdminEmail already exists in ${db.name}: no change');
+        return;
+      case SeedOutcome.meetingsAdded:
+        print('🌱 Added the demo meetings to $demoAdminEmail in ${db.name}');
+        return;
+      case SeedOutcome.created:
     }
     print('🌱 Demo workspace created in ${db.name}');
     print('   $demoAdminEmail (admin)');

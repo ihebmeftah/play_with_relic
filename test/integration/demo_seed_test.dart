@@ -19,8 +19,8 @@ void main() {
   tearDownAll(() => db.close());
 
   test('creates the workspace once', () async {
-    expect(await seedDemo(config, db), isTrue);
-    expect(await seedDemo(config, db), isFalse);
+    expect(await seedDemo(config, db), SeedOutcome.created);
+    expect(await seedDemo(config, db), SeedOutcome.unchanged);
 
     expect(await db.admins.count(), 1);
     expect(await db.departments.count(), 5);
@@ -38,6 +38,31 @@ void main() {
       expect(tasks.where((t) => t.projectId == p.id), hasLength(10));
     }
     expect(tasks.where((t) => t.projectId == null), hasLength(10));
+
+    final attendees = await db.meetingAttendees.all();
+    expect(await db.meetings.count(), demoMeetings.length);
+    expect(attendees.map((a) => a.isRequired).toSet(), {true, false});
+  });
+
+  test('a workspace seeded before meetings existed gets them', () async {
+    await seedDemo(config, db);
+    await db.session.run('DELETE FROM meetings');
+    final user1 = (await db.users.all()).firstWhere(
+      (u) => u.email == 'user1@gmail.com',
+    );
+    await db.users.update(user1.id, permissions: 'tasks.create');
+    await db.users.delete(
+      (await db.users.all()).firstWhere((u) => u.email == 'user5@gmail.com').id,
+    );
+
+    expect(await seedDemo(config, db), SeedOutcome.meetingsAdded);
+    expect(await db.meetings.count(), demoMeetings.length);
+    expect(await db.tasks.count(), 50);
+    expect(
+      (await db.users.get(user1.id))!.permissions,
+      'tasks.create,meetings.create',
+    );
+    expect(await seedDemo(config, db), SeedOutcome.unchanged);
   });
 
   test('an email already in use: refused before any write', () async {

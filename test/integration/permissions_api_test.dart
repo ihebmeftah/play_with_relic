@@ -119,7 +119,7 @@ void main() {
     var (_, body) = await send('GET', '/api/v1/auth/me', token: token);
     expect(body!['data']['permissions'], ['inbox']);
     (_, body) = await send('GET', '/api/v1/auth/me', token: admin);
-    expect(body!['data']['permissions'], hasLength(13)); // admin: all
+    expect(body!['data']['permissions'], hasLength(14)); // admin: all
 
     int status;
     (status, body) = await send(

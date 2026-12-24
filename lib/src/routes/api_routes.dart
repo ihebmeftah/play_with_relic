@@ -7,6 +7,9 @@ import '../controllers/session_controller.dart';
 import '../controllers/dashboard_controller.dart';
 import '../controllers/department_controller.dart';
 import '../controllers/inbox_controller.dart';
+import '../controllers/meeting_controller.dart';
+import '../controllers/overview_controller.dart';
+import '../controllers/report_controller.dart';
 import '../controllers/project_controller.dart';
 import '../controllers/task_controller.dart';
 import '../controllers/docs_controller.dart';
@@ -33,6 +36,8 @@ import 'task_routes.dart';
 import 'docs_routes.dart';
 import 'health_routes.dart';
 import 'inbox_routes.dart';
+import 'meeting_routes.dart';
+import 'overview_routes.dart';
 import 'user_routes.dart';
 
 /// Builds the application router: every route and route-scoped middleware.
@@ -54,6 +59,9 @@ RelicRouter buildRouter({
   required DashboardController dashboardController,
   required AttachmentController attachmentController,
   required InboxController inboxController,
+  required MeetingController meetingController,
+  required OverviewController overviewController,
+  required ReportController reportController,
   required RealtimeHub realtimeHub,
   RateLimiter? limiter,
   bool trustProxy = false,
@@ -178,6 +186,24 @@ RelicRouter buildRouter({
     )
     // Any signed-in account: an overview of what they can see.
     ..inject(DashboardRoutes(dashboardController, authenticated: authenticated))
+    // Meetings one organises or is invited to; scheduling needs
+    // `meetings.create`.
+    ..inject(
+      MeetingRoutes(
+        meetingController,
+        authenticated: authenticated,
+        canSchedule: requirePermission(Permission.meetingsCreate),
+      ),
+    )
+    // Any signed-in account: calendar, search and reports over what they
+    // can see.
+    ..inject(
+      OverviewRoutes(
+        overviewController,
+        reportController,
+        authenticated: authenticated,
+      ),
+    )
     // Any signed-in account: direct messages inside the workspace, plus
     // the realtime socket (authenticated by its first frame).
     ..inject(

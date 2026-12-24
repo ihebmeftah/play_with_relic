@@ -14,6 +14,15 @@ import 'controllers/dashboard_controller.dart';
 import 'controllers/task_controller.dart';
 import 'controllers/docs_controller.dart';
 import 'controllers/health_controller.dart';
+import 'controllers/meeting_controller.dart';
+import 'controllers/overview_controller.dart';
+import 'controllers/report_controller.dart';
+import 'core/reports/report_renderer.dart';
+import 'repositories/meeting_repository.dart';
+import 'services/calendar_service.dart';
+import 'services/meeting_service.dart';
+import 'services/report_service.dart';
+import 'services/search_service.dart';
 import 'controllers/user_controller.dart';
 import 'core/cache/rate_limiter.dart';
 import 'core/geo/cached_geo_locator.dart';
@@ -170,6 +179,14 @@ RelicApp buildApp(
     ),
   );
 
+  final workspace = Workspace(admins, users);
+  final taskService = TaskService(tasks, projects, users, attachments);
+  final meetingService = MeetingService(
+    OrmMeetingRepository(database),
+    workspace,
+    projects,
+  );
+
   final router = buildRouter(
     tokens: tokens,
     ensureActive: authService.ensureActive,
@@ -183,8 +200,15 @@ RelicApp buildApp(
     projectController: ProjectController(
       ProjectService(projects, departments, users, attachments),
     ),
-    taskController: TaskController(
-      TaskService(tasks, projects, users, attachments),
+    taskController: TaskController(taskService),
+    meetingController: MeetingController(meetingService),
+    overviewController: OverviewController(
+      CalendarService(projects, tasks, taskService, meetingService),
+      SearchService(projects, tasks, taskService, meetingService, workspace),
+    ),
+    reportController: ReportController(
+      ReportService(tasks, projects, users, departments, meetingService),
+      ReportRenderer(),
     ),
     attachmentController: AttachmentController(attachments),
     dashboardController: DashboardController(

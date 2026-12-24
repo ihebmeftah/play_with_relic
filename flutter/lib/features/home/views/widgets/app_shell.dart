@@ -2,7 +2,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
-import '../../../../app/di/core_providers.dart';
 import '../../../../app/widgets/theme_toggle.dart';
 import '../../../../core/layout/breakpoints.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -10,6 +9,7 @@ import '../../../../core/theme/theme_extensions.dart';
 import '../../../../core/widgets/app_logo.dart';
 import '../../../health/views/widgets/health_indicator.dart';
 import '../../../inbox/controllers/inbox_controllers.dart';
+import '../../../search/views/search_dialog.dart';
 import 'sidebar.dart';
 import 'user_menu.dart';
 
@@ -35,12 +35,14 @@ class AppShell extends ConsumerWidget {
       ],
     );
 
-    if (size == ScreenSize.compact) return body;
-    return Row(
-      children: [
-        Sidebar(location: location, collapsed: size == ScreenSize.medium),
-        Expanded(child: body),
-      ],
+    if (size == ScreenSize.compact) return SearchShortcut(child: body);
+    return SearchShortcut(
+      child: Row(
+        children: [
+          Sidebar(location: location, collapsed: size == ScreenSize.medium),
+          Expanded(child: body),
+        ],
+      ),
     );
   }
 }
@@ -111,23 +113,24 @@ class _TopBar extends ConsumerWidget {
               ],
             ),
             Gap.sm,
-            const AppLogo(size: 26),
+            const AppLogo(size: 26, showName: false),
             const Spacer(),
+            ShadIconButton.ghost(
+              key: const ValueKey('open-search'),
+              icon: const Icon(
+                LucideIcons.search,
+                size: 18,
+                semanticLabel: 'Search',
+              ),
+              onPressed: () => openSearch(context, ref),
+            ),
           ] else
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
-                  child: _SearchButton(
-                    onTap: () => ref
-                        .read(toasterProvider)
-                        .info(
-                          'Search is coming soon',
-                          description:
-                              "You'll be able to find tasks and projects here.",
-                        ),
-                  ),
+                  child: _SearchButton(onTap: () => openSearch(context, ref)),
                 ),
               ),
             ),
@@ -142,7 +145,7 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
-/// Looks like a search input; real search ships with tasks.
+/// Looks like a search input; opens the search dialog.
 class _SearchButton extends StatelessWidget {
   const _SearchButton({required this.onTap});
 
@@ -165,6 +168,9 @@ class _SearchButton extends StatelessWidget {
           const Expanded(
             child: Text(
               'Search tasks, projects, people…',
+              textAlign: TextAlign.start,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontWeight: FontWeight.w400),
             ),
           ),

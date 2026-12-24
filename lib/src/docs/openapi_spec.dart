@@ -12,6 +12,7 @@ part 'openapi_tasks.dart';
 part 'openapi_inbox.dart';
 part 'openapi_settings.dart';
 part 'openapi_dashboard.dart';
+part 'openapi_overview.dart';
 
 const _json = 'application/json';
 
@@ -179,6 +180,15 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       'description':
           'CRUD on the calling admin\'s tasks, with or without a project. '
           'Status = board column.',
+    },
+    {
+      'name': 'Calendar',
+      'description': 'The calendar, and meetings with their attendees.',
+    },
+    {'name': 'Search', 'description': 'The search bar.'},
+    {
+      'name': 'Reports',
+      'description': 'Reports, downloadable as CSV, Word or PDF.',
     },
     {
       'name': 'Dashboard',
@@ -574,6 +584,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
     ..._inboxPaths,
     ..._settingsPaths,
     ..._dashboardPaths,
+    ..._overviewPaths,
   },
   'components': {
     'securitySchemes': {
@@ -591,6 +602,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
       ..._inboxSchemas,
       ..._settingsSchemas,
       ..._dashboardSchemas,
+      ..._overviewSchemas,
       'Permission': {
         'type': 'string',
         'description':
@@ -611,6 +623,7 @@ Map<String, Object?> buildOpenApiSpec({String version = '1.0.0'}) => {
           'users.update',
           'users.delete',
           'inbox',
+          'meetings.create',
         ],
       },
       'User': {

@@ -121,10 +121,6 @@ class TaskController {
         _ => throw ValidationException({key: 'Must be true or false'}),
       };
 
-  static Map<String, dynamic> _json(TaskView v) => TaskResponseDto.fromEntity(
-    v.task,
-    project: v.project,
-    assignee: v.assignee,
-    attachments: v.attachments,
-  ).toJson();
+  static Map<String, dynamic> _json(TaskView v) =>
+      TaskResponseDto.fromView(v).toJson();
 }

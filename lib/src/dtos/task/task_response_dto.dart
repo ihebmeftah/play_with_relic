@@ -5,6 +5,7 @@ import '../../entities/project.dart';
 import '../../entities/task.dart';
 import '../../entities/task_enums.dart';
 import '../../entities/user.dart';
+import '../../services/task_service.dart' show TaskView;
 import '../project/project_schemas.dart';
 
 import '../attachment/attachment_response_dto.dart';
@@ -57,6 +58,13 @@ abstract class TaskResponseDto with _$TaskResponseDto {
 
   factory TaskResponseDto.fromJson(Map<String, dynamic> json) =>
       _$TaskResponseDtoFromJson(json);
+
+  factory TaskResponseDto.fromView(TaskView v) => TaskResponseDto.fromEntity(
+    v.task,
+    project: v.project,
+    assignee: v.assignee,
+    attachments: v.attachments,
+  );
 
   factory TaskResponseDto.fromEntity(
     Task t, {

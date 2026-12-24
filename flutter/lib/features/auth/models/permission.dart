@@ -14,7 +14,8 @@ enum Permission {
   usersCreate('users.create', 'Add'),
   usersUpdate('users.update', 'Edit and (de)activate'),
   usersDelete('users.delete', 'Delete'),
-  inbox('inbox', 'Use the inbox');
+  inbox('inbox', 'Use the inbox'),
+  meetingsCreate('meetings.create', 'Schedule meetings');
 
   const Permission(this.key, this.label);
 
@@ -62,7 +63,8 @@ enum PermissionGroup {
     Permission.usersUpdate,
     Permission.usersDelete,
   ]),
-  inbox('Inbox', [Permission.inbox]);
+  inbox('Inbox', [Permission.inbox]),
+  calendar('Calendar', [Permission.meetingsCreate]);
 
   const PermissionGroup(this.title, this.permissions);
 

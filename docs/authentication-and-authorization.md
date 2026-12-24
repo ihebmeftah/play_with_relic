@@ -201,6 +201,9 @@ The current map:
 | `/api/v1/users` | `authenticated` + `requirePermissions` (`users.view/create/update/delete`; reads also for project/task editors), scoped to the workspace in `UserService` |
 | `/api/v1/departments` | writes `adminOnly`; reads like `/users` |
 | `/api/v1/projects`, `/api/v1/tasks` | reads: any account (restricted users see only their own unless `*.viewAll`); writes: `projects.*` / `tasks.*` |
+| `/api/v1/meetings` | read: the admin, the organizer and invited people (others 404); create and `/meetings/people`: `meetings.create`; change / delete: the admin, or the organizer with `meetings.create` |
+| `/api/v1/calendar`, `/api/v1/search` | any account, only what it can see elsewhere |
+| `/api/v1/reports/:type` | any account, only what it can see elsewhere; `team` needs a `users.*` permission |
 | `/api/v1/inbox/*` | `authenticated` + `requirePermission(Permission.inbox)`; the socket `/inbox/ws` is open to every signed-in account (presence) |
 | `/api/v1/attachments` | `authenticated` (an upload is usable only by its uploader until attached) |
 

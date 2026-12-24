@@ -62,7 +62,13 @@ class TaskService {
       search: (search == null || search.isEmpty) ? null : search,
     ));
     tasks.sort(boardOrder);
+    return viewsOf(tasks);
+  }
 
+  /// [tasks] with their project, assignee and files, in the same order.
+  /// Does not check who may see them.
+  Future<List<TaskView>> viewsOf(List<Task> tasks) async {
+    if (tasks.isEmpty) return const [];
     final projects = {
       for (final p in await _projects.findByIds({
         for (final t in tasks)

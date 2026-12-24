@@ -257,3 +257,50 @@ final class const AttachmentRow({
   @Column(name: 'storage_key') @Unique() required final String storageKey,
   @Column(name: 'created_at') required final DateTime createdAt,
 });
+
+/// `meetings` table: a scheduled meeting of the workspace [adminId].
+/// Whoever organised it is in `organizer_admin_id` / `organizer_user_id`
+/// (neither = that user was deleted). [startsAt] / [endsAt] are instants.
+@Table('meetings')
+final class const MeetingRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  required final String title,
+  final String? description,
+
+  /// A room or a link.
+  final String? location,
+  @Column(name: 'starts_at') required final DateTime startsAt,
+  @Column(name: 'ends_at') required final DateTime endsAt,
+  @Column(name: 'project_id')
+  @References('projects', onDelete: 'set null')
+  final int? projectId,
+  @Column(name: 'organizer_admin_id')
+  @References('admins', onDelete: 'cascade')
+  final int? organizerAdminId,
+  @Column(name: 'organizer_user_id')
+  @References('users', onDelete: 'set null')
+  final int? organizerUserId,
+  @Column(name: 'admin_id')
+  @References('admins', onDelete: 'cascade')
+  required final int adminId,
+  @Column(name: 'created_at') required final DateTime createdAt,
+  @Column(name: 'updated_at') final DateTime? updatedAt,
+});
+
+/// `meeting_attendees` table: who is invited to a meeting. Exactly one of
+/// [attendeeAdminId] / [attendeeUserId] is set. [required] `false` = they
+/// may skip it.
+@Table('meeting_attendees')
+final class const MeetingAttendeeRow({
+  @PrimaryKey(autoIncrement: true) required final int id,
+  @Column(name: 'meeting_id')
+  @References('meetings', onDelete: 'cascade')
+  required final int meetingId,
+  @Column(name: 'attendee_admin_id')
+  @References('admins', onDelete: 'cascade')
+  final int? attendeeAdminId,
+  @Column(name: 'attendee_user_id')
+  @References('users', onDelete: 'cascade')
+  final int? attendeeUserId,
+  @Column(name: 'is_required') required final bool isRequired,
+});

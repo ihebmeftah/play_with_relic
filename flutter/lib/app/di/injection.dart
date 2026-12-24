@@ -17,6 +17,8 @@ import '../../features/attachments/data/attachments_api.dart';
 import '../../features/attachments/data/attachments_repository.dart';
 import '../../features/auth/data/auth_api.dart';
 import '../../features/auth/data/auth_repository.dart';
+import '../../features/calendar/data/calendar_api.dart';
+import '../../features/calendar/data/calendar_repository.dart';
 import '../../features/health/data/health_api.dart';
 import '../../features/health/data/health_repository.dart';
 import '../../features/home/data/dashboard_api.dart';
@@ -26,6 +28,10 @@ import '../../features/inbox/data/inbox_repository.dart';
 import '../../features/inbox/data/inbox_socket.dart';
 import '../../features/projects/data/projects_api.dart';
 import '../../features/projects/data/projects_repository.dart';
+import '../../features/reports/data/reports_api.dart';
+import '../../features/reports/data/reports_repository.dart';
+import '../../features/search/data/search_api.dart';
+import '../../features/search/data/search_repository.dart';
 import '../../features/settings/data/image_file_picker.dart';
 import '../../features/settings/data/settings_api.dart';
 import '../../features/settings/data/settings_repository.dart';
@@ -44,6 +50,9 @@ final getIt = GetIt.instance;
 
 /// Root navigator key: lets [AppToaster] show toasts without a context.
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
+
+/// get_it name of the [Dio] for file transfers.
+const _transfers = 'transfers';
 
 /// Registers everything. Call once from `main` before `runApp`.
 Future<void> configureDependencies({AppEnv? env}) async {
@@ -91,19 +100,27 @@ Future<void> configureDependencies({AppEnv? env}) async {
         logger: getIt<Logger>(),
       ),
     )
+    // For files: long timeouts.
+    ..registerLazySingleton<Dio>(
+      () => createDio(
+        env: getIt<AppEnv>(),
+        tokens: getIt<TokenStorage>(),
+        events: getIt<AuthEventBus>(),
+        refresher: getIt<TokenRefresher>(),
+        logger: getIt<Logger>(),
+        transfers: true,
+      ),
+      instanceName: _transfers,
+    )
     // APIs (Retrofit)
     ..registerLazySingleton<AttachmentsApi>(
-      () => AttachmentsApi(
-        createDio(
-          env: getIt<AppEnv>(),
-          tokens: getIt<TokenStorage>(),
-          events: getIt<AuthEventBus>(),
-          refresher: getIt<TokenRefresher>(),
-          logger: getIt<Logger>(),
-          transfers: true,
-        ),
-      ),
+      () => AttachmentsApi(getIt<Dio>(instanceName: _transfers)),
     )
+    ..registerLazySingleton<ReportsApi>(
+      () => ReportsApi(getIt<Dio>(instanceName: _transfers)),
+    )
+    ..registerLazySingleton<CalendarApi>(() => CalendarApi(getIt<Dio>()))
+    ..registerLazySingleton<SearchApi>(() => SearchApi(getIt<Dio>()))
     ..registerLazySingleton<HealthApi>(() => HealthApi(getIt<Dio>()))
     ..registerLazySingleton<AuthApi>(() => AuthApi(getIt<Dio>()))
     ..registerLazySingleton<TeamApi>(() => TeamApi(getIt<Dio>()))
@@ -115,6 +132,15 @@ Future<void> configureDependencies({AppEnv? env}) async {
     // Repositories
     ..registerLazySingleton<AttachmentsRepository>(
       () => AttachmentsRepository(getIt<AttachmentsApi>()),
+    )
+    ..registerLazySingleton<ReportsRepository>(
+      () => ReportsRepository(getIt<ReportsApi>()),
+    )
+    ..registerLazySingleton<CalendarRepository>(
+      () => CalendarRepository(getIt<CalendarApi>()),
+    )
+    ..registerLazySingleton<SearchRepository>(
+      () => SearchRepository(getIt<SearchApi>()),
     )
     ..registerLazySingleton<HealthRepository>(
       () => HealthRepository(getIt<HealthApi>()),

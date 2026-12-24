@@ -21,7 +21,11 @@ enum Permission {
 
   /// Direct messages: without it the user has no inbox and nobody can
   /// message them.
-  inbox('inbox');
+  inbox('inbox'),
+
+  /// Schedule meetings, and change the ones they organise. Being invited
+  /// needs nothing.
+  meetingsCreate('meetings.create');
 
   const Permission(this.key);
 

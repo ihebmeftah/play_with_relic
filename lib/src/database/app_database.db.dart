@@ -17,7 +17,9 @@ import "../models/models.dart"
         ProjectRow,
         TaskRow,
         MessageRow,
-        AttachmentRow;
+        AttachmentRow,
+        MeetingRow,
+        MeetingAttendeeRow;
 
 const _absent = Object();
 bool _provided(Object? value) => !identical(value, _absent);
@@ -37,6 +39,8 @@ Database _openDatabase(Driver driver, {DatabaseObserver? onEvent}) {
         _tasksDefinition,
         _messagesDefinition,
         _attachmentsDefinition,
+        _meetingsDefinition,
+        _meetingAttendeesDefinition,
       ],
     ),
   );
@@ -87,6 +91,12 @@ final class AppDatabase {
 
   /// Typed access to attachments.
   AttachmentRowTable get attachments => session.attachments;
+
+  /// Typed access to meetings.
+  MeetingRowTable get meetings => session.meetings;
+
+  /// Typed access to meeting_attendees.
+  MeetingAttendeeRowTable get meetingAttendees => session.meetingAttendees;
 
   /// Commits successful work and rolls back callback or SQL failures.
   ///
@@ -178,6 +188,25 @@ final class AppSession implements Session {
       _decodeAttachmentRow,
     ),
   );
+
+  /// Typed access to meetings in this scope.
+  late final MeetingRowTable meetings = MeetingRowTable._(
+    TableQuery<models.MeetingRow>(
+      _session,
+      _meetingsDefinition,
+      _decodeMeetingRow,
+    ),
+  );
+
+  /// Typed access to meeting_attendees in this scope.
+  late final MeetingAttendeeRowTable meetingAttendees =
+      MeetingAttendeeRowTable._(
+        TableQuery<models.MeetingAttendeeRow>(
+          _session,
+          _meetingAttendeesDefinition,
+          _decodeMeetingAttendeeRow,
+        ),
+      );
   @override
   Engine get engine => _session.engine;
   @override
@@ -3488,4 +3517,604 @@ final class _AttachmentRowDecrement implements AttachmentRowDecrement {
   @override
   Future<models.AttachmentRow?> call(int key, {Object? size = _absent}) =>
       _query.decrementById(key, {if (_provided(size)) "size": _number(size)});
+}
+
+const _meetingsDefinition = TableDefinition("meetings", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "title",
+    field: "title",
+    type: ScalarType.text,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "description",
+    field: "description",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "location",
+    field: "location",
+    type: ScalarType.text,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "starts_at",
+    field: "startsAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "ends_at",
+    field: "endsAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "project_id",
+    field: "projectId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("projects", "id", onDelete: "set null"),
+  ),
+  ColumnDefinition(
+    name: "organizer_admin_id",
+    field: "organizerAdminId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "organizer_user_id",
+    field: "organizerUserId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "set null"),
+  ),
+  ColumnDefinition(
+    name: "admin_id",
+    field: "adminId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "created_at",
+    field: "createdAt",
+    type: ScalarType.dateTime,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "updated_at",
+    field: "updatedAt",
+    type: ScalarType.dateTime,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.MeetingRow _decodeMeetingRow(List<Object?> row) => models.MeetingRow(
+  id: decodeValue<int>(row[0]),
+  title: decodeValue<String>(row[1]),
+  description: row[2] == null ? null : decodeValue<String>(row[2]),
+  location: row[3] == null ? null : decodeValue<String>(row[3]),
+  startsAt: decodeValue<DateTime>(row[4]),
+  endsAt: decodeValue<DateTime>(row[5]),
+  projectId: row[6] == null ? null : decodeValue<int>(row[6]),
+  organizerAdminId: row[7] == null ? null : decodeValue<int>(row[7]),
+  organizerUserId: row[8] == null ? null : decodeValue<int>(row[8]),
+  adminId: decodeValue<int>(row[9]),
+  createdAt: decodeValue<DateTime>(row[10]),
+  updatedAt: row[11] == null ? null : decodeValue<DateTime>(row[11]),
+);
+
+/// An immutable query over the meetings table.
+final class MeetingRowTable {
+  MeetingRowTable._(this._query);
+  final TableQuery<models.MeetingRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  MeetingRowCreate get create => _MeetingRowCreate(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  MeetingRowUpdate get update => _MeetingRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.MeetingRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.MeetingRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.MeetingRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  MeetingRowTable where({
+    Filter<int>? id,
+    Filter<String>? title,
+    Filter<String?>? description,
+    Filter<String?>? location,
+    Filter<DateTime>? startsAt,
+    Filter<DateTime>? endsAt,
+    Filter<int?>? projectId,
+    Filter<int?>? organizerAdminId,
+    Filter<int?>? organizerUserId,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => MeetingRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "title": ?title,
+      "description": ?description,
+      "location": ?location,
+      "startsAt": ?startsAt,
+      "endsAt": ?endsAt,
+      "projectId": ?projectId,
+      "organizerAdminId": ?organizerAdminId,
+      "organizerUserId": ?organizerUserId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  MeetingRowTable whereAny({
+    Filter<int>? id,
+    Filter<String>? title,
+    Filter<String?>? description,
+    Filter<String?>? location,
+    Filter<DateTime>? startsAt,
+    Filter<DateTime>? endsAt,
+    Filter<int?>? projectId,
+    Filter<int?>? organizerAdminId,
+    Filter<int?>? organizerUserId,
+    Filter<int>? adminId,
+    Filter<DateTime>? createdAt,
+    Filter<DateTime?>? updatedAt,
+  }) => MeetingRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "title": ?title,
+      "description": ?description,
+      "location": ?location,
+      "startsAt": ?startsAt,
+      "endsAt": ?endsAt,
+      "projectId": ?projectId,
+      "organizerAdminId": ?organizerAdminId,
+      "organizerUserId": ?organizerUserId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  MeetingRowTable orderBy({
+    Direction? id,
+    Direction? title,
+    Direction? description,
+    Direction? location,
+    Direction? startsAt,
+    Direction? endsAt,
+    Direction? projectId,
+    Direction? organizerAdminId,
+    Direction? organizerUserId,
+    Direction? adminId,
+    Direction? createdAt,
+    Direction? updatedAt,
+  }) => MeetingRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "title": ?title,
+      "description": ?description,
+      "location": ?location,
+      "startsAt": ?startsAt,
+      "endsAt": ?endsAt,
+      "projectId": ?projectId,
+      "organizerAdminId": ?organizerAdminId,
+      "organizerUserId": ?organizerUserId,
+      "adminId": ?adminId,
+      "createdAt": ?createdAt,
+      "updatedAt": ?updatedAt,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  MeetingRowTable limit(int count) => MeetingRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  MeetingRowTable offset(int count) => MeetingRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.MeetingRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "meetings.",
+    );
+  }
+}
+
+/// Typed creation arguments for meetings.
+abstract interface class MeetingRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.MeetingRow> call({
+    required String title,
+    String? description,
+    String? location,
+    required DateTime startsAt,
+    required DateTime endsAt,
+    int? projectId,
+    int? organizerAdminId,
+    int? organizerUserId,
+    required int adminId,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _MeetingRowCreate implements MeetingRowCreate {
+  _MeetingRowCreate(this._query);
+  final TableQuery<models.MeetingRow> _query;
+  @override
+  Future<models.MeetingRow> call({
+    Object? title = _absent,
+    Object? description = _absent,
+    Object? location = _absent,
+    Object? startsAt = _absent,
+    Object? endsAt = _absent,
+    Object? projectId = _absent,
+    Object? organizerAdminId = _absent,
+    Object? organizerUserId = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.insert({
+    if (_provided(title)) "title": title,
+    if (_provided(description)) "description": description,
+    if (_provided(location)) "location": location,
+    if (_provided(startsAt)) "startsAt": startsAt,
+    if (_provided(endsAt)) "endsAt": endsAt,
+    if (_provided(projectId)) "projectId": projectId,
+    if (_provided(organizerAdminId)) "organizerAdminId": organizerAdminId,
+    if (_provided(organizerUserId)) "organizerUserId": organizerUserId,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+/// Typed partial update arguments for meetings.
+abstract interface class MeetingRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.MeetingRow?> call(
+    int key, {
+    String title,
+    String? description,
+    String? location,
+    DateTime startsAt,
+    DateTime endsAt,
+    int? projectId,
+    int? organizerAdminId,
+    int? organizerUserId,
+    int adminId,
+    DateTime createdAt,
+    DateTime? updatedAt,
+  });
+}
+
+final class _MeetingRowUpdate implements MeetingRowUpdate {
+  _MeetingRowUpdate(this._query);
+  final TableQuery<models.MeetingRow> _query;
+  @override
+  Future<models.MeetingRow?> call(
+    int key, {
+    Object? title = _absent,
+    Object? description = _absent,
+    Object? location = _absent,
+    Object? startsAt = _absent,
+    Object? endsAt = _absent,
+    Object? projectId = _absent,
+    Object? organizerAdminId = _absent,
+    Object? organizerUserId = _absent,
+    Object? adminId = _absent,
+    Object? createdAt = _absent,
+    Object? updatedAt = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(title)) "title": title,
+    if (_provided(description)) "description": description,
+    if (_provided(location)) "location": location,
+    if (_provided(startsAt)) "startsAt": startsAt,
+    if (_provided(endsAt)) "endsAt": endsAt,
+    if (_provided(projectId)) "projectId": projectId,
+    if (_provided(organizerAdminId)) "organizerAdminId": organizerAdminId,
+    if (_provided(organizerUserId)) "organizerUserId": organizerUserId,
+    if (_provided(adminId)) "adminId": adminId,
+    if (_provided(createdAt)) "createdAt": createdAt,
+    if (_provided(updatedAt)) "updatedAt": updatedAt,
+  });
+}
+
+const _meetingAttendeesDefinition = TableDefinition("meeting_attendees", [
+  ColumnDefinition(
+    name: "id",
+    field: "id",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: true,
+    identity: true,
+    unique: false,
+  ),
+  ColumnDefinition(
+    name: "meeting_id",
+    field: "meetingId",
+    type: ScalarType.integer,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("meetings", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "attendee_admin_id",
+    field: "attendeeAdminId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("admins", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "attendee_user_id",
+    field: "attendeeUserId",
+    type: ScalarType.integer,
+    nullable: true,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+    references: ForeignKey("users", "id", onDelete: "cascade"),
+  ),
+  ColumnDefinition(
+    name: "is_required",
+    field: "isRequired",
+    type: ScalarType.boolean,
+    nullable: false,
+    primaryKey: false,
+    identity: false,
+    unique: false,
+  ),
+]);
+models.MeetingAttendeeRow _decodeMeetingAttendeeRow(List<Object?> row) =>
+    models.MeetingAttendeeRow(
+      id: decodeValue<int>(row[0]),
+      meetingId: decodeValue<int>(row[1]),
+      attendeeAdminId: row[2] == null ? null : decodeValue<int>(row[2]),
+      attendeeUserId: row[3] == null ? null : decodeValue<int>(row[3]),
+      isRequired: decodeValue<bool>(row[4]),
+    );
+
+/// An immutable query over the meeting_attendees table.
+final class MeetingAttendeeRowTable {
+  MeetingAttendeeRowTable._(this._query);
+  final TableQuery<models.MeetingAttendeeRow> _query;
+
+  /// Creates one row. Omitted fields use database defaults; null is retained.
+  ///
+  /// Requires an unfiltered, unordered query without pagination. SQL errors
+  /// propagate and roll back an enclosing explicit transaction.
+  MeetingAttendeeRowCreate get create => _MeetingAttendeeRowCreate(_query);
+
+  /// Updates supplied fields by primary key and the current where scope.
+  ///
+  /// Omitted fields are unchanged. Returns null when the key and where scope do
+  /// not match. Empty updates, ordering and pagination fail before SQL.
+  MeetingAttendeeRowUpdate get update => _MeetingAttendeeRowUpdate(_query);
+
+  /// Fetches a row by its primary key.
+  Future<models.MeetingAttendeeRow?> get(int id) => _query.get(id);
+
+  /// Deletes a row by primary key and returns its affected row count.
+  Future<int> delete(int id) => _query.deleteById(id);
+
+  /// Fetches all matching full model rows.
+  Future<List<models.MeetingAttendeeRow>> all() => _query.all();
+
+  /// Counts rows in this scope, including limit and offset, in one SELECT.
+  /// Count the unpaged filter scope to get a total before pagination.
+  Future<int> count() => _query.count();
+
+  /// Reads bounded batches within an active transaction scope.
+  Stream<models.MeetingAttendeeRow> stream({int fetchSize = 500}) =>
+      _query.stream(fetchSize: fetchSize);
+
+  /// Adds field predicates joined by AND.
+  MeetingAttendeeRowTable where({
+    Filter<int>? id,
+    Filter<int>? meetingId,
+    Filter<int?>? attendeeAdminId,
+    Filter<int?>? attendeeUserId,
+    Filter<bool>? isRequired,
+  }) => MeetingAttendeeRowTable._(
+    _query.whereFields({
+      "id": ?id,
+      "meetingId": ?meetingId,
+      "attendeeAdminId": ?attendeeAdminId,
+      "attendeeUserId": ?attendeeUserId,
+      "isRequired": ?isRequired,
+    }),
+  );
+
+  /// Adds field predicates joined by OR, combined with earlier filters by AND.
+  /// An empty group fails before SQL. Field types and nullability are retained.
+  MeetingAttendeeRowTable whereAny({
+    Filter<int>? id,
+    Filter<int>? meetingId,
+    Filter<int?>? attendeeAdminId,
+    Filter<int?>? attendeeUserId,
+    Filter<bool>? isRequired,
+  }) => MeetingAttendeeRowTable._(
+    _query.whereAnyFields({
+      "id": ?id,
+      "meetingId": ?meetingId,
+      "attendeeAdminId": ?attendeeAdminId,
+      "attendeeUserId": ?attendeeUserId,
+      "isRequired": ?isRequired,
+    }),
+  );
+
+  /// Adds one ordering field. Chain calls for multiple ordering fields.
+  MeetingAttendeeRowTable orderBy({
+    Direction? id,
+    Direction? meetingId,
+    Direction? attendeeAdminId,
+    Direction? attendeeUserId,
+    Direction? isRequired,
+  }) => MeetingAttendeeRowTable._(
+    _query.orderByFields({
+      "id": ?id,
+      "meetingId": ?meetingId,
+      "attendeeAdminId": ?attendeeAdminId,
+      "attendeeUserId": ?attendeeUserId,
+      "isRequired": ?isRequired,
+    }),
+  );
+
+  /// Limits result rows; negative limits fail before SQL execution.
+  MeetingAttendeeRowTable limit(int count) =>
+      MeetingAttendeeRowTable._(_query.limit(count));
+
+  /// Skips result rows; negative offsets fail before SQL execution.
+  MeetingAttendeeRowTable offset(int count) =>
+      MeetingAttendeeRowTable._(_query.offset(count));
+
+  /// Executes a statically registered selection; unknown types fail before SQL.
+  Future<List<T>> select<T>() {
+    if (T == models.MeetingAttendeeRow) {
+      return _query.all().then((rows) => rows.cast<T>());
+    }
+
+    throw ArgumentError(
+      'Unregistered selection type $T for '
+      "meeting_attendees.",
+    );
+  }
+}
+
+/// Typed creation arguments for meeting_attendees.
+abstract interface class MeetingAttendeeRowCreate {
+  /// Returns the single inserted row; SQL failures propagate.
+  Future<models.MeetingAttendeeRow> call({
+    required int meetingId,
+    int? attendeeAdminId,
+    int? attendeeUserId,
+    required bool isRequired,
+  });
+}
+
+final class _MeetingAttendeeRowCreate implements MeetingAttendeeRowCreate {
+  _MeetingAttendeeRowCreate(this._query);
+  final TableQuery<models.MeetingAttendeeRow> _query;
+  @override
+  Future<models.MeetingAttendeeRow> call({
+    Object? meetingId = _absent,
+    Object? attendeeAdminId = _absent,
+    Object? attendeeUserId = _absent,
+    Object? isRequired = _absent,
+  }) => _query.insert({
+    if (_provided(meetingId)) "meetingId": meetingId,
+    if (_provided(attendeeAdminId)) "attendeeAdminId": attendeeAdminId,
+    if (_provided(attendeeUserId)) "attendeeUserId": attendeeUserId,
+    if (_provided(isRequired)) "isRequired": isRequired,
+  });
+}
+
+/// Typed partial update arguments for meeting_attendees.
+abstract interface class MeetingAttendeeRowUpdate {
+  /// Returns the updated row, or null when key and where scope do not match.
+  Future<models.MeetingAttendeeRow?> call(
+    int key, {
+    int meetingId,
+    int? attendeeAdminId,
+    int? attendeeUserId,
+    bool isRequired,
+  });
+}
+
+final class _MeetingAttendeeRowUpdate implements MeetingAttendeeRowUpdate {
+  _MeetingAttendeeRowUpdate(this._query);
+  final TableQuery<models.MeetingAttendeeRow> _query;
+  @override
+  Future<models.MeetingAttendeeRow?> call(
+    int key, {
+    Object? meetingId = _absent,
+    Object? attendeeAdminId = _absent,
+    Object? attendeeUserId = _absent,
+    Object? isRequired = _absent,
+  }) => _query.updateById(key, {
+    if (_provided(meetingId)) "meetingId": meetingId,
+    if (_provided(attendeeAdminId)) "attendeeAdminId": attendeeAdminId,
+    if (_provided(attendeeUserId)) "attendeeUserId": attendeeUserId,
+    if (_provided(isRequired)) "isRequired": isRequired,
+  });
 }

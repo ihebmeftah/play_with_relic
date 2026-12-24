@@ -80,7 +80,6 @@ class Sidebar extends ConsumerWidget {
               ],
             ),
           ),
-          if (!collapsed) const _ProTipCard(),
         ],
       ),
     );
@@ -131,12 +130,10 @@ class _Section extends StatelessWidget {
               item: item,
               selected: item.matches(location),
               collapsed: collapsed,
-              onTap: item.available
-                  ? () {
-                      context.go(item.path!);
-                      onNavigate?.call();
-                    }
-                  : null,
+              onTap: () {
+                context.go(item.path);
+                onNavigate?.call();
+              },
             ),
           ),
       ],
@@ -155,7 +152,7 @@ class _NavTile extends ConsumerWidget {
   final NavItem item;
   final bool selected;
   final bool collapsed;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -164,11 +161,7 @@ class _NavTile extends ConsumerWidget {
       NavBadge.inboxUnread => ref.watch(inboxUnreadProvider).value ?? 0,
       null => 0,
     };
-    final fg = selected
-        ? colors.primary
-        : item.available
-        ? colors.foreground
-        : colors.mutedForeground;
+    final fg = selected ? colors.primary : colors.foreground;
 
     final tile = ShadButton.ghost(
       onPressed: onTap,
@@ -213,6 +206,7 @@ class _NavTile extends ConsumerWidget {
                 Expanded(
                   child: Text(
                     item.label,
+                    textAlign: TextAlign.start,
                     style: TextStyle(
                       fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     ),
@@ -223,65 +217,15 @@ class _NavTile extends ConsumerWidget {
                     key: ValueKey('nav-badge-${item.label}'),
                     count: count,
                   ),
-                if (!item.available)
-                  ShadBadge.secondary(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 0,
-                    ),
-                    child: Text(
-                      'Soon',
-                      style: context.text.small.copyWith(fontSize: 10),
-                    ),
-                  ),
               ],
             ),
     );
 
-    if (!collapsed && item.available) return tile;
+    if (!collapsed) return tile;
     return ShadTooltip(
-      builder: (_) => Text(
-        !item.available
-            ? '${item.label} · coming soon'
-            : count > 0
-            ? '${item.label} · $count unread'
-            : item.label,
-      ),
+      builder: (_) =>
+          Text(count > 0 ? '${item.label} · $count unread' : item.label),
       child: tile,
-    );
-  }
-}
-
-class _ProTipCard extends StatelessWidget {
-  const _ProTipCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return Container(
-      margin: const EdgeInsets.all(AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.06),
-        borderRadius: AppRadius.card,
-        border: Border.all(color: colors.primary.withValues(alpha: 0.15)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(LucideIcons.sparkles, size: 18, color: colors.primary),
-          Gap.sm,
-          Text(
-            'Tasks are coming next',
-            style: context.text.small.copyWith(fontWeight: FontWeight.w600),
-          ),
-          Gap.xs,
-          Text(
-            'Boards, priorities and due dates land in the next release.',
-            style: context.text.muted.copyWith(fontSize: 12),
-          ),
-        ],
-      ),
     );
   }
 }

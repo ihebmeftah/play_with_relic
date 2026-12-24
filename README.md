@@ -451,7 +451,7 @@ make test-unit   # unit tests only, no database needed
 | --- | --- |
 | `make serve` | Run the server |
 | `make dev` | Run with hot reload (`--enable-vm-service`) |
-| `make seed` | Create the demo workspace: `admin@admin.com` and `user1`–`user5@gmail.com` (password `useruser`), 5 departments, 4 projects, 50 tasks. Does nothing if it exists; development only |
+| `make seed` | Create the demo workspace: `admin@admin.com` and `user1`–`user5@gmail.com` (password `useruser`), 5 departments, 4 projects, 50 tasks, 11 meetings. Does nothing if it exists (a demo workspace from before meetings gets them added); development only |
 | `make gen` / `make watch` | Code generation (orm + freezed) once / freezed on every change |
 | `make gen-orm` | Regenerate the orm client from `models/models.dart` |
 | `make migration-draft V=N NAME=x FROM=vNNN_y` | Draft the next migration |

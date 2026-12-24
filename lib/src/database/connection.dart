@@ -5,7 +5,7 @@ import '../config/app_config.dart';
 import 'app_database.db.dart';
 import 'migrations/history.dart' as migrations;
 
-export 'app_database.db.dart' show AppDatabase;
+export 'app_database.db.dart' show AppDatabase, AppSession;
 
 /// Opens the generated [AppDatabase] on PostgreSQL (`package:orm`).
 ///

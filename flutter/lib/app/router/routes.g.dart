@@ -134,9 +134,19 @@ RouteBase get $appShellRoute => ShellRouteData.$route(
       ],
     ),
     GoRouteData.$route(
+      path: '/calendar',
+      hasOverriddenOnExit: false,
+      factory: $CalendarRoute._fromState,
+    ),
+    GoRouteData.$route(
       path: '/team',
       hasOverriddenOnExit: false,
       factory: $TeamRoute._fromState,
+    ),
+    GoRouteData.$route(
+      path: '/reports',
+      hasOverriddenOnExit: false,
+      factory: $ReportsRoute._fromState,
     ),
     GoRouteData.$route(
       path: '/settings',
@@ -261,6 +271,26 @@ mixin $ProjectDetailRoute on GoRouteData {
   void replace(BuildContext context) => context.replace(location);
 }
 
+mixin $CalendarRoute on GoRouteData {
+  static CalendarRoute _fromState(GoRouterState state) => const CalendarRoute();
+
+  @override
+  String get location => GoRouteData.$location('/calendar');
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
 mixin $TeamRoute on GoRouteData {
   static TeamRoute _fromState(GoRouterState state) =>
       TeamRoute(tab: state.uri.queryParameters['tab']);
@@ -271,6 +301,32 @@ mixin $TeamRoute on GoRouteData {
   String get location => GoRouteData.$location(
     '/team',
     queryParams: {if (_self.tab != null) 'tab': _self.tab},
+  );
+
+  @override
+  void go(BuildContext context) => context.go(location);
+
+  @override
+  Future<T?> push<T>(BuildContext context) => context.push<T>(location);
+
+  @override
+  void pushReplacement(BuildContext context) =>
+      context.pushReplacement(location);
+
+  @override
+  void replace(BuildContext context) => context.replace(location);
+}
+
+mixin $ReportsRoute on GoRouteData {
+  static ReportsRoute _fromState(GoRouterState state) =>
+      ReportsRoute(type: state.uri.queryParameters['type']);
+
+  ReportsRoute get _self => this as ReportsRoute;
+
+  @override
+  String get location => GoRouteData.$location(
+    '/reports',
+    queryParams: {if (_self.type != null) 'type': _self.type},
   );
 
   @override

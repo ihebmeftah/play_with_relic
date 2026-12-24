@@ -4,11 +4,14 @@ import 'package:go_router/go_router.dart';
 import '../../features/auth/views/login_screen.dart';
 import '../../features/auth/views/register_screen.dart';
 import '../../features/auth/views/splash_screen.dart';
+import '../../features/calendar/views/calendar_screen.dart';
 import '../../features/home/views/home_screen.dart';
 import '../../features/home/views/widgets/app_shell.dart';
 import '../../features/inbox/views/inbox_screen.dart';
 import '../../features/projects/views/project_detail_screen.dart';
 import '../../features/projects/views/projects_screen.dart';
+import '../../features/reports/models/report.dart';
+import '../../features/reports/views/reports_screen.dart';
 import '../../features/settings/views/settings_screen.dart';
 import '../../features/tasks/views/tasks_screen.dart';
 import '../../features/team/views/team_screen.dart';
@@ -69,7 +72,9 @@ class RegisterRoute extends GoRouteData with $RegisterRoute {
         TypedGoRoute<ProjectDetailRoute>(path: ':id'),
       ],
     ),
+    TypedGoRoute<CalendarRoute>(path: '/calendar'),
     TypedGoRoute<TeamRoute>(path: '/team'),
+    TypedGoRoute<ReportsRoute>(path: '/reports'),
     TypedGoRoute<SettingsRoute>(path: '/settings'),
   ],
 )
@@ -116,6 +121,26 @@ class TasksRoute extends GoRouteData with $TasksRoute {
   @override
   Page<void> buildPage(BuildContext context, GoRouterState state) =>
       fadePage(state, const TasksScreen());
+}
+
+/// Project dates, task due dates and meetings.
+class CalendarRoute extends GoRouteData with $CalendarRoute {
+  const CalendarRoute();
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, const CalendarScreen());
+}
+
+/// Reports. [type] (`/reports?type=team`) is `tasks` by default.
+class ReportsRoute extends GoRouteData with $ReportsRoute {
+  const ReportsRoute({this.type});
+
+  final String? type;
+
+  @override
+  Page<void> buildPage(BuildContext context, GoRouterState state) =>
+      fadePage(state, ReportsScreen(type: ReportType.parse(type)));
 }
 
 /// Direct messages (admins and users). [contact] (`user:5`) is the open

@@ -45,7 +45,7 @@ class OrmTaskRepository implements TaskRepository {
     final List<int>? ids = filter.search == null
         ? null
         : await _idsMatching(adminId, filter.search!);
-    if (ids != null && ids.isEmpty) return const [];
+    if (ids != null && ids.isEmpty) return []; // callers sort it
 
     final rows = await _db.tasks
         .where(

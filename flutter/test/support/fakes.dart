@@ -18,6 +18,10 @@ import 'package:taskflow/features/auth/data/auth_repository.dart';
 import 'package:taskflow/features/auth/models/auth_requests.dart';
 import 'package:taskflow/features/auth/models/auth_token.dart';
 import 'package:taskflow/features/auth/models/user.dart';
+import 'package:taskflow/features/calendar/data/calendar_api.dart';
+import 'package:taskflow/features/calendar/data/calendar_repository.dart';
+import 'package:taskflow/features/calendar/models/calendar.dart';
+import 'package:taskflow/features/calendar/models/meeting_request.dart';
 import 'package:taskflow/features/health/data/health_api.dart';
 import 'package:taskflow/features/health/data/health_repository.dart';
 import 'package:taskflow/features/health/models/health_status.dart';
@@ -32,6 +36,12 @@ import 'package:taskflow/features/projects/data/projects_api.dart';
 import 'package:taskflow/features/projects/data/projects_repository.dart';
 import 'package:taskflow/features/projects/models/project.dart';
 import 'package:taskflow/features/projects/models/project_requests.dart';
+import 'package:taskflow/features/reports/data/reports_api.dart';
+import 'package:taskflow/features/reports/data/reports_repository.dart';
+import 'package:taskflow/features/reports/models/report.dart';
+import 'package:taskflow/features/search/data/search_api.dart';
+import 'package:taskflow/features/search/data/search_repository.dart';
+import 'package:taskflow/features/search/models/search_results.dart';
 import 'package:taskflow/features/settings/data/image_file_picker.dart';
 import 'package:taskflow/features/settings/data/settings_api.dart';
 import 'package:taskflow/features/settings/data/settings_repository.dart';
@@ -1336,4 +1346,161 @@ class FakeFileSaver implements FileSaver {
 
   @override
   void save(Uint8List bytes, String fileName) => saved.add(fileName);
+}
+
+// -------------------------------------------- calendar, search, reports
+
+Person person(int id, String name, {UserRole role = UserRole.user}) =>
+    Person(role: role, id: id, name: name, email: '$name@example.com');
+
+Meeting meeting(
+  int id, {
+  String title = 'Sync',
+  required DateTime startsAt,
+  Duration length = const Duration(hours: 1),
+  List<Attendee> attendees = const [],
+  bool canEdit = true,
+  Person? organizer,
+  String? location,
+}) => Meeting(
+  id: id,
+  title: title,
+  startsAt: startsAt,
+  endsAt: startsAt.add(length),
+  attendees: attendees,
+  canEdit: canEdit,
+  organizer: organizer,
+  location: location,
+);
+
+/// Serves [data] for any month and records what is saved.
+class FakeCalendarRepository extends CalendarRepository {
+  FakeCalendarRepository({CalendarData? data, this.invitable = const []})
+    : data = data ?? CalendarData(),
+      super(_UnusedCalendarApi());
+
+  CalendarData data;
+  List<Person> invitable;
+
+  /// Thrown by the next save or delete (then cleared).
+  Object? failNext;
+  final ranges = <(DateTime, DateTime)>[];
+  final saved = <(int?, MeetingRequest)>[];
+  final deleted = <int>[];
+
+  void _check() {
+    if (failNext case final error?) {
+      failNext = null;
+      throw error;
+    }
+  }
+
+  @override
+  Future<CalendarData> load(DateTime from, DateTime to) async {
+    ranges.add((from, to));
+    return data;
+  }
+
+  @override
+  Future<List<Person>> people() async => invitable;
+
+  Meeting _save(int? id, MeetingRequest r) {
+    _check();
+    saved.add((id, r));
+    final m = Meeting(
+      id: id ?? 100 + saved.length,
+      title: r.title,
+      startsAt: r.startsAt,
+      endsAt: r.endsAt,
+      canEdit: true,
+    );
+    data = CalendarData(
+      projects: data.projects,
+      tasks: data.tasks,
+      meetings: [
+        for (final old in data.meetings)
+          if (old.id != id) old,
+        m,
+      ],
+    );
+    return m;
+  }
+
+  @override
+  Future<Meeting> create(MeetingRequest request) async => _save(null, request);
+
+  @override
+  Future<Meeting> update(int id, MeetingRequest request) async =>
+      _save(id, request);
+
+  @override
+  Future<void> delete(int id) async {
+    _check();
+    deleted.add(id);
+  }
+}
+
+class _UnusedCalendarApi implements CalendarApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class FakeSearchRepository extends SearchRepository {
+  FakeSearchRepository([this.results = const SearchResults()])
+    : super(_UnusedSearchApi());
+
+  SearchResults results;
+  final queries = <String>[];
+
+  @override
+  Future<SearchResults> search(String query) async {
+    queries.add(query);
+    return results;
+  }
+}
+
+class _UnusedSearchApi implements SearchApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class FakeReportsRepository extends ReportsRepository {
+  FakeReportsRepository({this.rows = const []}) : super(_UnusedReportsApi());
+
+  List<List<String>> rows;
+
+  /// Thrown by the next download (then cleared).
+  Object? failNext;
+  final previews = <ReportQuery>[];
+  final files = <(ReportQuery, ReportFormat)>[];
+
+  @override
+  Future<Report> preview(ReportQuery q) async {
+    previews.add(q);
+    return Report(
+      title: '${q.type.label} report',
+      subtitle: 'All dates',
+      summary: [ReportFigure(label: 'Rows', value: '${rows.length}')],
+      columns: const [
+        ReportColumn(label: 'Title', flex: 6),
+        ReportColumn(label: 'Status', flex: 4),
+      ],
+      rows: rows,
+    );
+  }
+
+  @override
+  Future<Uint8List> file(ReportQuery q, ReportFormat format) async {
+    if (failNext case final error?) {
+      failNext = null;
+      throw error;
+    }
+    files.add((q, format));
+    return Uint8List.fromList([1]);
+  }
+}
+
+class _UnusedReportsApi implements ReportsApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }

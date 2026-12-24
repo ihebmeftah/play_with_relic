@@ -42,6 +42,43 @@ class DemoTask {
   final int? user;
 }
 
+class DemoMeeting {
+  const DemoMeeting(
+    this.title, {
+    required this.day,
+    required this.hour,
+    this.minute = 0,
+    required this.minutes,
+    required this.organizer,
+    this.required = const [],
+    this.optional = const [],
+    this.location,
+    this.description,
+    this.project,
+  });
+
+  final String title;
+
+  /// Days from the seed, then the local start time and the length.
+  final int day;
+  final int hour;
+  final int minute;
+  final int minutes;
+
+  /// People by number; [adminPerson] = the admin.
+  final int organizer;
+  final List<int> required;
+  final List<int> optional;
+  final String? location;
+  final String? description;
+
+  /// Name of one of [demoProjects].
+  final String? project;
+}
+
+/// The admin, among people referred to by number.
+const adminPerson = 0;
+
 class DemoProject {
   const DemoProject(
     this.name, {
@@ -75,7 +112,7 @@ const demoDepartments = [
 ];
 
 const demoUsers = [
-  // Everything on projects and tasks, sees the team.
+  // Everything on projects and tasks, sees the team, schedules meetings.
   DemoUser(
     'User 1',
     'user1@gmail.com',
@@ -91,6 +128,7 @@ const demoUsers = [
       Permission.tasksDelete,
       Permission.usersView,
       Permission.inbox,
+      Permission.meetingsCreate,
     },
   ),
   // Manages people; only their own projects and tasks.
@@ -106,7 +144,8 @@ const demoUsers = [
       Permission.inbox,
     },
   ),
-  // Sees all projects and tasks, creates and edits tasks.
+  // Sees all projects and tasks, creates and edits tasks, schedules
+  // meetings.
   DemoUser(
     'User 3',
     'user3@gmail.com',
@@ -117,6 +156,7 @@ const demoUsers = [
       Permission.tasksCreate,
       Permission.tasksUpdate,
       Permission.inbox,
+      Permission.meetingsCreate,
     },
   ),
   // Only the inbox, and their own work read-only (what a new user gets).
@@ -562,5 +602,132 @@ const demoStandaloneTasks = [
     priority: TaskPriority.medium,
     description: 'One course per person this year.',
     due: 14,
+  ),
+];
+
+const demoMeetings = [
+  DemoMeeting(
+    'Project kickoff',
+    day: -12,
+    hour: 10,
+    minutes: 60,
+    organizer: adminPerson,
+    required: [1, 3],
+    optional: [2, 4],
+    location: 'Room A',
+    description: 'Goals, roles and first milestones.',
+    project: 'Mobile App Launch',
+  ),
+  DemoMeeting(
+    'Budget wrap-up',
+    day: -5,
+    hour: 14,
+    minute: 30,
+    minutes: 45,
+    organizer: adminPerson,
+    required: [1],
+    optional: [2],
+    location: 'Room B',
+    project: 'Annual Budget Review',
+  ),
+  DemoMeeting(
+    'Design review',
+    day: -2,
+    hour: 11,
+    minutes: 60,
+    organizer: 1,
+    required: [3],
+    optional: [0, 5],
+    location: 'https://meet.example.com/design',
+    description: 'Homepage and navigation bar.',
+    project: 'Website Redesign',
+  ),
+  DemoMeeting(
+    'Daily stand-up',
+    day: 0,
+    hour: 9,
+    minute: 30,
+    minutes: 15,
+    organizer: 1,
+    required: [3, 4],
+    optional: [0],
+    location: 'https://meet.example.com/standup',
+    description: 'What is done, what is next, what is blocked.',
+  ),
+  DemoMeeting(
+    'One-to-one with User 3',
+    day: 0,
+    hour: 15,
+    minutes: 30,
+    organizer: 1,
+    required: [3],
+    location: 'Room C',
+  ),
+  DemoMeeting(
+    'Sprint planning',
+    day: 1,
+    hour: 10,
+    minutes: 90,
+    organizer: 1,
+    required: [0, 3, 4],
+    optional: [5],
+    location: 'Room A',
+    description: 'Pick the tasks of the next two weeks.',
+    project: 'Website Redesign',
+  ),
+  DemoMeeting(
+    'Support handover',
+    day: 2,
+    hour: 16,
+    minutes: 45,
+    organizer: 3,
+    required: [5],
+    optional: [2],
+    description: 'Open tickets and the new help center.',
+    project: 'Customer Support Portal',
+  ),
+  DemoMeeting(
+    'Security training',
+    day: 5,
+    hour: 13,
+    minute: 30,
+    minutes: 120,
+    organizer: adminPerson,
+    required: [1, 2, 3, 4, 5],
+    location: 'Main hall',
+    description: 'Passwords, phishing and lost devices.',
+  ),
+  DemoMeeting(
+    'App architecture workshop',
+    day: 7,
+    hour: 9,
+    minutes: 180,
+    organizer: 3,
+    required: [1],
+    optional: [0, 4],
+    location: 'Room B',
+    project: 'Mobile App Launch',
+  ),
+  DemoMeeting(
+    'Monthly all-hands',
+    day: 12,
+    hour: 11,
+    minutes: 60,
+    organizer: adminPerson,
+    required: [1, 2],
+    optional: [3, 4, 5],
+    location: 'Main hall',
+    description: 'News, results and questions.',
+  ),
+  DemoMeeting(
+    'Release go / no-go',
+    day: 20,
+    hour: 14,
+    minutes: 45,
+    organizer: 1,
+    required: [0, 3],
+    optional: [2],
+    location: 'https://meet.example.com/release',
+    project: 'Website Redesign',
   ),
 ];

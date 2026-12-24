@@ -9,8 +9,22 @@ import '../../services/attachment_service.dart';
 /// sandboxed CSP).
 Response attachmentResponse(AttachmentContent content) {
   final a = content.attachment;
-  final [primary, sub] = a.contentType.split('/');
-  final bytes = content.bytes;
+  return downloadResponse(
+    content.bytes,
+    contentType: a.contentType,
+    fileName: a.fileName,
+    cacheControl: 'private, max-age=3600',
+  );
+}
+
+/// [bytes] as a file named [fileName], to save and never to render.
+Response downloadResponse(
+  List<int> bytes, {
+  required String contentType,
+  required String fileName,
+  required String cacheControl,
+}) {
+  final [primary, sub] = contentType.split('/');
   return Response.ok(
     body: Body.fromData(
       bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
@@ -18,9 +32,9 @@ Response attachmentResponse(AttachmentContent content) {
     ),
     headers: Headers.build((h) {
       h['content-disposition'] = [
-        "attachment; filename*=UTF-8''${_rfc5987(a.fileName)}",
+        "attachment; filename*=UTF-8''${_rfc5987(fileName)}",
       ];
-      h['cache-control'] = ['private, max-age=3600'];
+      h['cache-control'] = [cacheControl];
       h['x-content-type-options'] = ['nosniff'];
       h['content-security-policy'] = ["default-src 'none'; sandbox"];
     }),

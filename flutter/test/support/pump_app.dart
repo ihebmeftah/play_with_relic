@@ -9,10 +9,13 @@ import 'package:taskflow/core/feedback/app_toaster.dart';
 import 'package:taskflow/core/network/auth_events.dart';
 import 'package:taskflow/features/attachments/controllers/attachments_controllers.dart';
 import 'package:taskflow/features/auth/controllers/session_controller.dart';
+import 'package:taskflow/features/calendar/controllers/calendar_controllers.dart';
 import 'package:taskflow/features/health/controllers/health_controller.dart';
 import 'package:taskflow/features/home/controllers/dashboard_controllers.dart';
 import 'package:taskflow/features/inbox/controllers/inbox_controllers.dart';
 import 'package:taskflow/features/projects/controllers/projects_controllers.dart';
+import 'package:taskflow/features/reports/controllers/reports_controllers.dart';
+import 'package:taskflow/features/search/controllers/search_controllers.dart';
 import 'package:taskflow/features/settings/controllers/settings_controllers.dart';
 import 'package:taskflow/features/tasks/controllers/tasks_controllers.dart';
 import 'package:taskflow/features/team/controllers/team_controllers.dart';
@@ -47,6 +50,9 @@ Future<void> pumpApp(
   FakeVoiceRecorder? recorder,
   FakeClipPlayer? player,
   FakeFileSaver? saver,
+  FakeCalendarRepository? calendar,
+  FakeSearchRepository? search,
+  FakeReportsRepository? reports,
   Size size = const Size(1440, 900),
 }) async {
   tester.view
@@ -94,6 +100,15 @@ Future<void> pumpApp(
         ),
         clipPlayerProvider.overrideWithValue(player ?? FakeClipPlayer()),
         fileSaverProvider.overrideWithValue(saver ?? FakeFileSaver()),
+        calendarRepositoryProvider.overrideWithValue(
+          calendar ?? FakeCalendarRepository(),
+        ),
+        searchRepositoryProvider.overrideWithValue(
+          search ?? FakeSearchRepository(),
+        ),
+        reportsRepositoryProvider.overrideWithValue(
+          reports ?? FakeReportsRepository(),
+        ),
         dashboardRepositoryProvider.overrideWithValue(
           dashboard ?? FakeDashboardRepository(),
         ),
