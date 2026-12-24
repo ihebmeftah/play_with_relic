@@ -11,6 +11,8 @@ A team workspace app: a REST API in Dart built on the [Relic](https://docs.dartr
 - **Dashboard, search, and reports** to download as CSV, Word or PDF
 - **Accounts**: sign-in with refresh tokens, sessions you can end remotely, profile photo
 
+![Nine screens of Taskflow: sign in, dashboard, tasks board, project details, calendar and meetings, inbox, search, reports and team](docs/images/screenshots.png)
+
 **How it is built:** layered **MVC**, **PostgreSQL** through [`package:orm`](https://github.com/medz/dart-orm), **Redis** for caching, rate limits and realtime, **acanthis** for validation and **freezed** for immutable data classes. Every endpoint is documented in **Swagger UI** at `/docs`.
 
 ---
